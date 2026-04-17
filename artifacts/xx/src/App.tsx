@@ -14,7 +14,7 @@ type PlacedShape = {
 
 const DEFAULT_SIZE = 80;
 const SNAP_DISTANCE = 24;
-const SCALE = 0.1; // px per mm  (e.g. 800mm → 80px)
+const SCALE = 100; // px per meter  (e.g. 0.8m → 80px)
 const MIN_PX = 24;
 const MAX_PX = 600;
 
@@ -305,7 +305,7 @@ function App() {
                 >
                   <ShapeGlyph kind={s.kind} width={w} height={h} />
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
-                    C{i + 1}
+                    C{i + 1} (m)
                   </div>
                 </div>
               );
@@ -334,7 +334,7 @@ function App() {
 
           <div className="p-4 flex-1 min-h-0 overflow-y-auto">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-              Dimensions (mm)
+              Dimensions (m)
             </div>
             {shapes.length === 0 ? (
               <p className="text-[11px] text-muted-foreground leading-relaxed">
@@ -419,7 +419,7 @@ function DimensionRow({
   return (
     <div className="rounded-md border border-border bg-card p-3">
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-medium">{label}</span>
+        <span className="text-xs font-medium">{label} (m)</span>
         <button
           type="button"
           onClick={onRemove}
@@ -464,6 +464,7 @@ function DimInput({
       <input
         type="number"
         min={0}
+        step={0.1}
         value={value === 0 ? "" : value}
         placeholder="0"
         onChange={(e) => {
