@@ -235,8 +235,11 @@ function AxesOverlay() {
   );
 }
 
+type Screen = "design" | "masters";
+
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [screen, setScreen] = useState<Screen>("design");
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
@@ -680,15 +683,174 @@ function App() {
   return (
     <div className="h-screen w-full bg-background text-foreground flex flex-col overflow-hidden">
       <header className="border-b border-border px-6 py-3 flex items-center justify-between">
-        <h1 className="text-sm font-medium tracking-wide">XX</h1>
-        <button
-          type="button"
-          onClick={clearCanvas}
-          className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors"
-        >
-          Clear
-        </button>
+        <div className="flex items-center gap-6">
+          <h1 className="text-sm font-medium tracking-wide">XX</h1>
+          <nav className="flex items-center gap-1">
+            {(
+              [
+                ["design", "Design"],
+                ["masters", "Masters"],
+              ] as [Screen, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setScreen(key)}
+                className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
+                  screen === key
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border hover:bg-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
+        {screen === "design" && (
+          <button
+            type="button"
+            onClick={clearCanvas}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors"
+          >
+            Clear
+          </button>
+        )}
       </header>
+
+      {screen === "masters" ? (
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+          <div className="max-w-2xl mx-auto">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+              Type Master
+            </div>
+            <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addType();
+                  }}
+                  placeholder="Type name (e.g. Carcas)"
+                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  value={newTypeShort}
+                  onChange={(e) =>
+                    setNewTypeShort(e.target.value.slice(0, 2).toUpperCase())
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addType();
+                  }}
+                  maxLength={2}
+                  placeholder="SD"
+                  className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 text-xs">
+                  {(["x", "y", "z"] as DimAxis[]).map((ax) => (
+                    <label
+                      key={ax}
+                      className="flex items-center gap-1 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={newTypeDims[ax]}
+                        onChange={(e) =>
+                          setNewTypeDims((d) => ({
+                            ...d,
+                            [ax]: e.target.checked,
+                          }))
+                        }
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="uppercase">{ax}</span>
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={addType}
+                  disabled={
+                    !newTypeName.trim() ||
+                    !/^[A-Za-z]{2}$/.test(newTypeShort.trim())
+                  }
+                  className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                >
+                  Add
+                </button>
+              </div>
+              {newTypeName.trim() &&
+                !/^[A-Za-z]{2}$/.test(newTypeShort.trim()) && (
+                  <p className="text-[11px] text-destructive">
+                    Short code must be exactly 2 letters.
+                  </p>
+                )}
+            </div>
+            {types.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No types yet. Add some — they'll show up in every B# dropdown
+                on the Design screen.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {types.map((t) => (
+                  <li
+                    key={t.id}
+                    className="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={t.name}
+                        onChange={(e) => renameType(t.id, e.target.value)}
+                        className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <input
+                        type="text"
+                        value={t.short}
+                        onChange={(e) => setTypeShort(t.id, e.target.value)}
+                        maxLength={2}
+                        placeholder="SD"
+                        className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 text-xs">
+                        {(["x", "y", "z"] as DimAxis[]).map((ax) => (
+                          <label
+                            key={ax}
+                            className="flex items-center gap-1 cursor-pointer select-none"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={t.dims[ax]}
+                              onChange={() => toggleTypeDim(t.id, ax)}
+                              className="h-3.5 w-3.5"
+                            />
+                            <span className="uppercase">{ax}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeType(t.id)}
+                        className="text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      ) : (
 
       <div className="flex flex-1 min-h-0">
         <div className="flex-1 p-6 min-h-0">
@@ -779,168 +941,37 @@ function App() {
             </div>
           </div>
 
-          <div>
-            <div className="p-4 border-b border-border">
-              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-                Type Master
-              </div>
-              <div className="flex flex-col gap-2 mb-3 rounded-md border border-border bg-card p-2">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={newTypeName}
-                    onChange={(e) => setNewTypeName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addType();
-                    }}
-                    placeholder="Type name (e.g. Carcas)"
-                    className="flex-1 min-w-0 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
-                  <input
-                    type="text"
-                    value={newTypeShort}
-                    onChange={(e) =>
-                      setNewTypeShort(e.target.value.slice(0, 2).toUpperCase())
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addType();
-                    }}
-                    maxLength={2}
-                    placeholder="SD"
-                    className="w-12 shrink-0 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
-                  />
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3 text-[11px]">
-                    {(["x", "y", "z"] as DimAxis[]).map((ax) => (
-                      <label
-                        key={ax}
-                        className="flex items-center gap-1 cursor-pointer select-none"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={newTypeDims[ax]}
-                          onChange={(e) =>
-                            setNewTypeDims((d) => ({
-                              ...d,
-                              [ax]: e.target.checked,
-                            }))
-                          }
-                          className="h-3 w-3"
-                        />
-                        <span className="uppercase">{ax}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={addType}
-                    disabled={
-                      !newTypeName.trim() ||
-                      !/^[A-Za-z]{2}$/.test(newTypeShort.trim())
-                    }
-                    className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                  >
-                    Add
-                  </button>
-                </div>
-                {newTypeName.trim() &&
-                  !/^[A-Za-z]{2}$/.test(newTypeShort.trim()) && (
-                    <p className="text-[10px] text-destructive">
-                      Short code must be exactly 2 letters.
-                    </p>
-                  )}
-              </div>
-              {types.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground">
-                  No types yet. Add some — they'll show up in every B# dropdown
-                  below.
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {types.map((t) => (
-                    <li
-                      key={t.id}
-                      className="flex flex-col gap-2 rounded-md border border-border bg-card p-2"
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={t.name}
-                          onChange={(e) => renameType(t.id, e.target.value)}
-                          className="flex-1 min-w-0 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                        />
-                        <input
-                          type="text"
-                          value={t.short}
-                          onChange={(e) => setTypeShort(t.id, e.target.value)}
-                          maxLength={2}
-                          placeholder="SD"
-                          className="w-12 shrink-0 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-3 text-[11px]">
-                          {(["x", "y", "z"] as DimAxis[]).map((ax) => (
-                            <label
-                              key={ax}
-                              className="flex items-center gap-1 cursor-pointer select-none"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={t.dims[ax]}
-                                onChange={() => toggleTypeDim(t.id, ax)}
-                                className="h-3 w-3"
-                              />
-                              <span className="uppercase">{ax}</span>
-                            </label>
-                          ))}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => removeType(t.id)}
-                          className="text-[10px] text-muted-foreground hover:text-foreground"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
+          <div className="p-4">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+              Dimensions (m)
             </div>
-
-            <div className="p-4">
-              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-                Dimensions (m)
+            {shapes.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Drop shapes onto the canvas to set their X, Y and Z
+                dimensions here. Boxes will scale to match.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {shapes.map((s, i) => (
+                  <DimensionRow
+                    key={s.id}
+                    label={`B${i + 1}`}
+                    shape={s}
+                    types={types}
+                    canvasH={canvasSize.h}
+                    onChange={(k, v) => updateDim(s.id, k, v)}
+                    onTypeChange={(tid) => setShapeType(s.id, tid)}
+                    onToggleLock={() => toggleLock(s.id)}
+                    onMove={(ax, v) => moveShape(s.id, ax, v)}
+                    onRemove={() => removeShape(s.id)}
+                  />
+                ))}
               </div>
-              {shapes.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Drop shapes onto the canvas to set their X, Y and Z
-                  dimensions here. Boxes will scale to match.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {shapes.map((s, i) => (
-                    <DimensionRow
-                      key={s.id}
-                      label={`B${i + 1}`}
-                      shape={s}
-                      types={types}
-                      canvasH={canvasSize.h}
-                      onChange={(k, v) => updateDim(s.id, k, v)}
-                      onTypeChange={(tid) => setShapeType(s.id, tid)}
-                      onToggleLock={() => toggleLock(s.id)}
-                      onMove={(ax, v) => moveShape(s.id, ax, v)}
-                      onRemove={() => removeShape(s.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+            )}
           </div>
         </aside>
       </div>
+      )}
 
       {ghost && (
         <div
