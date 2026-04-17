@@ -305,7 +305,7 @@ function App() {
                 >
                   <ShapeGlyph kind={s.kind} width={w} height={h} />
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
-                    C{i + 1}
+                    B{i + 1}
                   </div>
                 </div>
               );
@@ -346,7 +346,7 @@ function App() {
                 {shapes.map((s, i) => (
                   <DimensionRow
                     key={s.id}
-                    label={`C${i + 1}`}
+                    label={`B${i + 1}`}
                     shape={s}
                     onChange={(k, v) => updateDim(s.id, k, v)}
                     onRemove={() => removeShape(s.id)}
