@@ -864,7 +864,7 @@ function App() {
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-2xl mx-auto">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-              Type Master
+              Type
             </div>
             <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
               <div className="flex gap-2">
