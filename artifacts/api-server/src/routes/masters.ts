@@ -71,7 +71,7 @@ router.get("/shelf-types", async (_req, res) => {
       id: r.id,
       name: r.name,
       short: r.short,
-      dims: { x: r.dimX, y: r.dimY, z: r.dimZ },
+      dims: { length: r.dimX, distance: r.dimY, depth: r.dimZ },
     })),
   );
 });
@@ -87,9 +87,9 @@ router.post("/shelf-types", async (req, res) => {
       id: id.trim(),
       name: name.trim(),
       short: short.trim().toUpperCase(),
-      dimX: dims?.x !== false,
-      dimY: dims?.y !== false,
-      dimZ: dims?.z !== false,
+      dimX: dims?.length !== false,
+      dimY: dims?.distance !== false,
+      dimZ: dims?.depth !== false,
     })
     .onConflictDoNothing();
   res.json({ ok: true });
@@ -102,9 +102,9 @@ router.patch("/shelf-types/:id", async (req, res) => {
   if (typeof name === "string") update.name = name;
   if (isShort(short)) update.short = short.trim().toUpperCase();
   if (dims && typeof dims === "object") {
-    if (typeof dims.x === "boolean") update.dimX = dims.x;
-    if (typeof dims.y === "boolean") update.dimY = dims.y;
-    if (typeof dims.z === "boolean") update.dimZ = dims.z;
+    if (typeof dims.length === "boolean") update.dimX = dims.length;
+    if (typeof dims.distance === "boolean") update.dimY = dims.distance;
+    if (typeof dims.depth === "boolean") update.dimZ = dims.depth;
   }
   if (Object.keys(update).length === 0) return res.json({ ok: true });
   await db.update(shelfTypesTable).set(update).where(eq(shelfTypesTable.id, id));

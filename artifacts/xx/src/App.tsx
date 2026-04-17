@@ -22,12 +22,20 @@ type TypeItem = {
   dims: { x: boolean; y: boolean; z: boolean };
 };
 
+type ShelfFieldKey = "length" | "distance" | "depth";
+
 type ShelfType = {
   id: string;
   name: string;
   short: string; // 2-letter short form
-  dims: { x: boolean; y: boolean; z: boolean };
+  dims: { length: boolean; distance: boolean; depth: boolean };
 };
+
+const SHELF_FIELDS: { key: ShelfFieldKey; label: string }[] = [
+  { key: "length", label: "Length" },
+  { key: "distance", label: "Distance" },
+  { key: "depth", label: "Depth" },
+];
 
 type DimAxis = "x" | "y" | "z";
 
@@ -371,9 +379,9 @@ function App() {
           name: s.name,
           short: typeof s.short === "string" ? s.short : "",
           dims: {
-            x: s?.dims?.x ?? true,
-            y: s?.dims?.y ?? true,
-            z: s?.dims?.z ?? true,
+            length: s?.dims?.length ?? true,
+            distance: s?.dims?.distance ?? true,
+            depth: s?.dims?.depth ?? true,
           },
         }));
     } catch {
@@ -382,11 +390,6 @@ function App() {
   });
   const [newShelfName, setNewShelfName] = useState("");
   const [newShelfShort, setNewShelfShort] = useState("");
-  const [newShelfDims, setNewShelfDims] = useState<{
-    x: boolean;
-    y: boolean;
-    z: boolean;
-  }>({ x: true, y: true, z: true });
 
   useEffect(() => {
     try {
@@ -406,9 +409,9 @@ function App() {
           name: String(s.name ?? ""),
           short: String(s.short ?? ""),
           dims: {
-            x: s?.dims?.x ?? true,
-            y: s?.dims?.y ?? true,
-            z: s?.dims?.z ?? true,
+            length: s?.dims?.length ?? true,
+            distance: s?.dims?.distance ?? true,
+            depth: s?.dims?.depth ?? true,
           },
         }));
         setShelfTypes(normalized);
@@ -427,12 +430,11 @@ function App() {
       id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name,
       short,
-      dims: { ...newShelfDims },
+      dims: { length: true, distance: true, depth: true },
     };
     setShelfTypes((prev) => [...prev, row]);
     setNewShelfName("");
     setNewShelfShort("");
-    setNewShelfDims({ x: true, y: true, z: true });
     fetch(`${API_BASE}shelf-types`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -464,13 +466,18 @@ function App() {
     );
   }
 
-  function toggleShelfDim(id: string, axis: DimAxis) {
-    let nextDims: { x: boolean; y: boolean; z: boolean } | null = null;
+  function toggleShelfDim(id: string, field: ShelfFieldKey) {
+    let nextDims: {
+      length: boolean;
+      distance: boolean;
+      depth: boolean;
+    } | null = null;
     setShelfTypes((prev) =>
       prev.map((s) => {
         if (s.id !== id) return s;
-        const cur = s.dims ?? { x: true, y: true, z: true };
-        nextDims = { ...cur, [axis]: !cur[axis] };
+        const cur =
+          s.dims ?? { length: true, distance: true, depth: true };
+        nextDims = { ...cur, [field]: !cur[field] };
         return { ...s, dims: nextDims };
       }),
     );
@@ -1063,28 +1070,7 @@ function App() {
                   className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
                 />
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 text-xs">
-                  {(["x", "y", "z"] as DimAxis[]).map((ax) => (
-                    <label
-                      key={ax}
-                      className="flex items-center gap-1 cursor-pointer select-none"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={newShelfDims[ax]}
-                        onChange={(e) =>
-                          setNewShelfDims((d) => ({
-                            ...d,
-                            [ax]: e.target.checked,
-                          }))
-                        }
-                        className="h-3.5 w-3.5"
-                      />
-                      <span className="uppercase">{ax}</span>
-                    </label>
-                  ))}
-                </div>
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={addShelfType}
@@ -1134,20 +1120,20 @@ function App() {
                         className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
                       />
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 text-xs">
-                        {(["x", "y", "z"] as DimAxis[]).map((ax) => (
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-3 text-xs flex-wrap">
+                        {SHELF_FIELDS.map((f) => (
                           <label
-                            key={ax}
+                            key={f.key}
                             className="flex items-center gap-1 cursor-pointer select-none"
                           >
                             <input
                               type="checkbox"
-                              checked={sh.dims?.[ax] ?? true}
-                              onChange={() => toggleShelfDim(sh.id, ax)}
+                              checked={sh.dims?.[f.key] ?? true}
+                              onChange={() => toggleShelfDim(sh.id, f.key)}
                               className="h-3.5 w-3.5"
                             />
-                            <span className="uppercase">{ax}</span>
+                            <span>{f.label}</span>
                           </label>
                         ))}
                       </div>
