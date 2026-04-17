@@ -2013,7 +2013,7 @@ function App() {
                         addAdjacent(s.id, "right");
                       }}
                       style={{ right: -22, top: "50%", transform: "translateY(-50%)" }}
-                      className="absolute h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
+                      className="absolute h-2.5 w-2.5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-[8px] leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
                     >
                       +
                     </button>
@@ -2027,7 +2027,7 @@ function App() {
                           e.stopPropagation();
                           addAdjacent(s.id, lineDir);
                         }}
-                        className={`absolute ${centerBtnPos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
+                        className={`absolute ${centerBtnPos} h-2.5 w-2.5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-[8px] leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
                       >
                         +
                       </button>
@@ -2072,7 +2072,7 @@ function App() {
                             e.stopPropagation();
                             addAdjacent(s.id, dir);
                           }}
-                          className={`absolute ${pos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer`}
+                          className={`absolute ${pos} h-2.5 w-2.5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-[8px] leading-none flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer`}
                         >
                           +
                         </button>
