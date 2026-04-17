@@ -267,7 +267,43 @@ function App() {
       }),
     );
   }
-  const [types, setTypes] = useState<TypeItem[]>([]);
+  const [types, setTypes] = useState<TypeItem[]>(() => {
+    try {
+      const raw = localStorage.getItem("xx.types");
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(
+          (t) =>
+            t &&
+            typeof t.id === "string" &&
+            typeof t.name === "string" &&
+            typeof t.short === "string",
+        )
+        .map((t) => ({
+          id: t.id,
+          name: t.name,
+          short: t.short,
+          dims: {
+            x: t?.dims?.x ?? true,
+            y: t?.dims?.y ?? true,
+            z: t?.dims?.z ?? true,
+          },
+        }));
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("xx.types", JSON.stringify(types));
+    } catch {
+      // ignore quota / unavailable storage
+    }
+  }, [types]);
+
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
 
