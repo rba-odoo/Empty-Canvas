@@ -421,6 +421,70 @@ function App() {
     setShapes([]);
   }
 
+  function addAdjacent(
+    srcId: string,
+    dir: "left" | "right" | "top" | "bottom",
+  ) {
+    if (!canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    const canvasH = rect.height;
+    setShapes((prev) => {
+      const src = prev.find((s) => s.id === srcId);
+      if (!src) return prev;
+      const sw = shapeWidth(src);
+      const sh = shapeHeight(src);
+      const newW = DEFAULT_SIZE;
+      const newH = DEFAULT_SIZE;
+      let shifted = prev;
+      let newX = src.x;
+      let newY = src.y;
+
+      if (dir === "right") {
+        newX = src.x + sw;
+        newY = src.y + sh - newH; // bottom-aligned with source
+      } else if (dir === "left") {
+        const desiredX = src.x - newW;
+        if (desiredX < 0) {
+          const shift = -desiredX;
+          shifted = prev.map((s) => ({ ...s, x: s.x + shift }));
+          newX = 0;
+        } else {
+          newX = desiredX;
+        }
+        newY = src.y + sh - newH;
+      } else if (dir === "top") {
+        newX = src.x;
+        newY = src.y - newH;
+        if (newY < 0) newY = 0; // keep on canvas
+      } else {
+        // bottom (negative Y direction)
+        newX = src.x;
+        const desiredY = src.y + sh;
+        if (desiredY + newH > canvasH) {
+          const shift = desiredY + newH - canvasH;
+          shifted = prev.map((s) => ({ ...s, y: s.y - shift }));
+          newY = canvasH - newH;
+        } else {
+          newY = desiredY;
+        }
+      }
+
+      return [
+        ...shifted,
+        {
+          id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          kind: src.kind,
+          x: newX,
+          y: newY,
+          dimX: 0,
+          dimY: 0,
+          dimZ: 0,
+          typeId: "",
+        },
+      ];
+    });
+  }
+
   function updateDim(id: string, key: "dimX" | "dimY" | "dimZ", value: number) {
     setShapes((prev) =>
       prev.map((s) => (s.id === id ? { ...s, [key]: value } : s)),
@@ -484,6 +548,28 @@ function App() {
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
                     {label}
                   </div>
+                  {(
+                    [
+                      ["top", "left-1/2 -top-3 -translate-x-1/2"],
+                      ["bottom", "left-1/2 -bottom-3 -translate-x-1/2"],
+                      ["left", "-left-3 top-1/2 -translate-y-1/2"],
+                      ["right", "-right-3 top-1/2 -translate-y-1/2"],
+                    ] as const
+                  ).map(([dir, pos]) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      title={`Add ${dir}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addAdjacent(s.id, dir);
+                      }}
+                      className={`absolute ${pos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
+                    >
+                      +
+                    </button>
+                  ))}
                 </div>
               );
             })}
