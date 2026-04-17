@@ -15,15 +15,28 @@ const SHAPE_SIZE = 80;
 function ShapeGlyph({ kind, size = SHAPE_SIZE }: { kind: ShapeKind; size?: number }) {
   if (kind === "square") {
     return (
-      <div
-        style={{ width: size, height: size }}
-        className="bg-foreground/85 rounded-sm"
-      />
+      <svg width={size} height={size} viewBox="0 0 100 100">
+        <rect
+          x="4"
+          y="4"
+          width="92"
+          height="92"
+          fill="none"
+          className="stroke-foreground"
+          strokeWidth="4"
+        />
+      </svg>
     );
   }
   return (
     <svg width={size} height={size} viewBox="0 0 100 100">
-      <polygon points="0,100 100,100 0,0" className="fill-foreground/85" />
+      <polygon
+        points="4,96 96,96 4,4"
+        fill="none"
+        className="stroke-foreground"
+        strokeWidth="4"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
