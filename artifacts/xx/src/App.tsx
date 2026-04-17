@@ -555,6 +555,7 @@ function App() {
   }, []);
 
   const [contractors, setContractors] = useState<Contractor[]>([]);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [expandedContractorId, setExpandedContractorId] = useState<
     string | null
   >(null);
@@ -1839,19 +1840,25 @@ function App() {
                             <div className="flex items-center gap-2 flex-wrap">
                               {photoData ? (
                                 <>
-                                  <img
-                                    src={photoData}
-                                    alt={`${f.label} photo`}
-                                    className="h-12 w-12 object-cover rounded border border-border"
-                                  />
-                                  <a
-                                    href={photoData}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                  <button
+                                    type="button"
+                                    onClick={() => setPhotoPreview(photoData)}
+                                    className="h-12 w-12 rounded border border-border overflow-hidden hover:opacity-80"
+                                    title="Click to view"
+                                  >
+                                    <img
+                                      src={photoData}
+                                      alt={`${f.label} photo`}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setPhotoPreview(photoData)}
                                     className="text-xs text-primary underline"
                                   >
                                     View
-                                  </a>
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -2041,19 +2048,29 @@ function App() {
                                         <div className="flex items-center gap-2 flex-wrap">
                                           {photoData ? (
                                             <>
-                                              <img
-                                                src={photoData}
-                                                alt={`${f.label} photo`}
-                                                className="h-12 w-12 object-cover rounded border border-border"
-                                              />
-                                              <a
-                                                href={photoData}
-                                                target="_blank"
-                                                rel="noreferrer"
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setPhotoPreview(photoData)
+                                                }
+                                                className="h-12 w-12 rounded border border-border overflow-hidden hover:opacity-80"
+                                                title="Click to view"
+                                              >
+                                                <img
+                                                  src={photoData}
+                                                  alt={`${f.label} photo`}
+                                                  className="h-full w-full object-cover"
+                                                />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setPhotoPreview(photoData)
+                                                }
                                                 className="text-xs text-primary underline"
                                               >
                                                 View
-                                              </a>
+                                              </button>
                                               <label className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted cursor-pointer">
                                                 Replace
                                                 <input
@@ -2434,6 +2451,30 @@ function App() {
             setLinePicker(null);
           }}
         />
+      )}
+      {photoPreview && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-6"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setPhotoPreview(null);
+          }}
+        >
+          <div className="relative max-w-[90vw] max-h-[90vh]">
+            <img
+              src={photoPreview}
+              alt="Preview"
+              className="max-w-[90vw] max-h-[90vh] object-contain rounded shadow-lg"
+            />
+            <button
+              type="button"
+              onClick={() => setPhotoPreview(null)}
+              className="absolute -top-3 -right-3 h-8 w-8 rounded-full bg-background border border-border text-sm shadow"
+              aria-label="Close"
+            >
+              ×
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
