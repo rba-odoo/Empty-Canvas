@@ -398,7 +398,17 @@ function App() {
     fetch(`${API_BASE}shelf-types`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        if (Array.isArray(rows)) setShelfTypes(rows as ShelfType[]);
+        if (!Array.isArray(rows)) return;
+        const normalized = rows.map((s: Partial<ShelfType>) => ({
+          id: String(s.id ?? ""),
+          name: String(s.name ?? ""),
+          short: String(s.short ?? ""),
+          dims: {
+            y: s?.dims?.y ?? true,
+            z: s?.dims?.z ?? true,
+          },
+        }));
+        setShelfTypes(normalized);
       })
       .catch(() => {
         // offline — fall back to localStorage cache
@@ -456,7 +466,8 @@ function App() {
     setShelfTypes((prev) =>
       prev.map((s) => {
         if (s.id !== id) return s;
-        nextDims = { ...s.dims, [axis]: !s.dims[axis] };
+        const cur = s.dims ?? { y: true, z: true };
+        nextDims = { ...cur, [axis]: !cur[axis] };
         return { ...s, dims: nextDims };
       }),
     );
@@ -1129,7 +1140,7 @@ function App() {
                           >
                             <input
                               type="checkbox"
-                              checked={sh.dims[ax]}
+                              checked={sh.dims?.[ax] ?? true}
                               onChange={() => toggleShelfDim(sh.id, ax)}
                               className="h-3.5 w-3.5"
                             />
