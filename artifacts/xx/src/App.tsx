@@ -22,6 +22,11 @@ type TypeItem = {
   dims: { x: boolean; y: boolean; z: boolean };
 };
 
+type ShelfType = {
+  id: string;
+  name: string;
+};
+
 type DimAxis = "x" | "y" | "z";
 
 const DEFAULT_SIZE = 80;
@@ -315,6 +320,55 @@ function App() {
     y: boolean;
     z: boolean;
   }>({ x: true, y: true, z: true });
+
+  const [shelfTypes, setShelfTypes] = useState<ShelfType[]>(() => {
+    try {
+      const raw = localStorage.getItem("xx.shelfTypes");
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(
+          (s) =>
+            s && typeof s.id === "string" && typeof s.name === "string",
+        )
+        .map((s) => ({ id: s.id, name: s.name }));
+    } catch {
+      return [];
+    }
+  });
+  const [newShelfName, setNewShelfName] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("xx.shelfTypes", JSON.stringify(shelfTypes));
+    } catch {
+      // ignore
+    }
+  }, [shelfTypes]);
+
+  function addShelfType() {
+    const name = newShelfName.trim();
+    if (!name) return;
+    setShelfTypes((prev) => [
+      ...prev,
+      {
+        id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+      },
+    ]);
+    setNewShelfName("");
+  }
+
+  function renameShelfType(id: string, name: string) {
+    setShelfTypes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, name } : s)),
+    );
+  }
+
+  function removeShelfType(id: string) {
+    setShelfTypes((prev) => prev.filter((s) => s.id !== id));
+  }
 
   function addType() {
     const name = newTypeName.trim();
@@ -844,6 +898,61 @@ function App() {
                         Remove
                       </button>
                     </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mt-8 mb-3">
+              Shelf Types
+            </div>
+            <div className="flex gap-2 mb-4 rounded-md border border-border bg-card p-3">
+              <input
+                type="text"
+                value={newShelfName}
+                onChange={(e) => setNewShelfName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") addShelfType();
+                }}
+                placeholder="Shelf name (e.g. Glass, Wood)"
+                className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <button
+                type="button"
+                onClick={addShelfType}
+                disabled={!newShelfName.trim()}
+                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              >
+                Add
+              </button>
+            </div>
+            {shelfTypes.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No shelves yet. Add some — they'll be available to place
+                inside boxes later.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {shelfTypes.map((sh) => (
+                  <li
+                    key={sh.id}
+                    className="flex items-center gap-2 rounded-md border border-border bg-card p-3"
+                  >
+                    <input
+                      type="text"
+                      value={sh.name}
+                      onChange={(e) =>
+                        renameShelfType(sh.id, e.target.value)
+                      }
+                      className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeShelfType(sh.id)}
+                      className="text-xs text-muted-foreground hover:text-foreground shrink-0"
+                    >
+                      Remove
+                    </button>
                   </li>
                 ))}
               </ul>
