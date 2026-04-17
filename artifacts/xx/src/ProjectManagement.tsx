@@ -136,6 +136,27 @@ export default function ProjectManagement() {
     return pmMasters.filter((m) => m.kind === kind);
   }
 
+  function codeFor(kind: PmKind, name: string) {
+    if (!name) return "";
+    const m = pmMasters.find((x) => x.kind === kind && x.name === name);
+    return (m?.code ?? "").trim();
+  }
+
+  function buildProjectCode(p: Pick<
+    Project,
+    "type" | "location" | "phase" | "blockNo" | "flatNo"
+  >) {
+    return [
+      codeFor("type", p.type),
+      codeFor("location", p.location),
+      codeFor("phase", p.phase),
+      (p.blockNo ?? "").trim(),
+      (p.flatNo ?? "").trim(),
+    ]
+      .filter((s) => s.length > 0)
+      .join("-");
+  }
+
   function addPmMaster(kind: PmKind) {
     const name = (newByKind[kind] ?? "").trim();
     const code = (newCodeByKind[kind] ?? "").trim();
@@ -349,6 +370,7 @@ export default function ProjectManagement() {
               setDraft={setDraft}
               onSubmit={addProject}
               optionsFor={optionsFor}
+              projectCode={buildProjectCode(draft)}
               submitLabel="Create Project"
             />
 
@@ -367,6 +389,7 @@ export default function ProjectManagement() {
                     const fullName =
                       `${p.clientFirstName} ${p.clientLastName}`.trim() ||
                       "(unnamed client)";
+                    const projectCode = buildProjectCode(p);
                     return (
                       <li
                         key={p.id}
@@ -379,10 +402,17 @@ export default function ProjectManagement() {
                           }
                           className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/40 rounded-t-md"
                         >
-                          <span className="text-sm font-medium">
-                            {fullName}
+                          <span className="flex items-center gap-3 min-w-0">
+                            {projectCode && (
+                              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-muted text-foreground shrink-0">
+                                {projectCode}
+                              </span>
+                            )}
+                            <span className="text-sm font-medium truncate">
+                              {fullName}
+                            </span>
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground shrink-0">
                             {[p.type, p.bhk, p.location]
                               .filter(Boolean)
                               .join(" · ")}{" "}
@@ -397,6 +427,7 @@ export default function ProjectManagement() {
                                 updateProject(p.id, field, value)
                               }
                               optionsFor={optionsFor}
+                              projectCode={projectCode}
                             />
                             <div className="flex justify-end mt-3">
                               <button
@@ -552,11 +583,25 @@ function ProjectFields({ value, onField, optionsFor }: ProjectFieldsProps) {
   );
 }
 
+function ProjectCodeBanner({ code }: { code: string }) {
+  return (
+    <div className="mb-4 flex items-center gap-3 rounded border border-border bg-muted/40 px-3 py-2">
+      <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        Project Code
+      </span>
+      <span className="text-sm font-mono font-semibold">
+        {code || <span className="text-muted-foreground">—</span>}
+      </span>
+    </div>
+  );
+}
+
 function ProjectForm({
   draft,
   setDraft,
   onSubmit,
   optionsFor,
+  projectCode,
   submitLabel,
 }: {
   draft: Omit<Project, "id">;
@@ -565,10 +610,12 @@ function ProjectForm({
   ) => void;
   onSubmit: () => void;
   optionsFor: (kind: PmKind) => PmMaster[];
+  projectCode: string;
   submitLabel: string;
 }) {
   return (
     <div className="rounded-md border border-border bg-card p-5">
+      <ProjectCodeBanner code={projectCode} />
       <ProjectFields
         value={draft}
         onField={(field, value) =>
@@ -593,6 +640,7 @@ function ProjectFormInline({
   project,
   onChange,
   optionsFor,
+  projectCode,
 }: {
   project: Project;
   onChange: <K extends Exclude<keyof Project, "id">>(
@@ -600,9 +648,17 @@ function ProjectFormInline({
     value: Project[K],
   ) => void;
   optionsFor: (kind: PmKind) => PmMaster[];
+  projectCode: string;
 }) {
   return (
-    <ProjectFields value={project} onField={onChange} optionsFor={optionsFor} />
+    <>
+      <ProjectCodeBanner code={projectCode} />
+      <ProjectFields
+        value={project}
+        onField={onChange}
+        optionsFor={optionsFor}
+      />
+    </>
   );
 }
 
