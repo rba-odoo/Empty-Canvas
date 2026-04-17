@@ -2213,7 +2213,7 @@ function App() {
                   ln.side === "top" || ln.side === "bottom";
                 const edgeLenPx = isHorizontalEdge ? w : h;
                 const lenPx = isFull ? edgeLenPx : ln.length * SCALE;
-                const thick = Math.max(2, Math.min(12, ln.depth * SCALE * 0.1));
+                const thick = 2;
                 const dirSign = ln.sign === "+" ? 1 : -1;
                 let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
                 if (isHorizontalEdge) {
@@ -2257,7 +2257,7 @@ function App() {
                       y1={y1}
                       x2={x2}
                       y2={y2}
-                      stroke="#dc2626"
+                      className="stroke-foreground"
                       strokeWidth={thick}
                       strokeLinecap="round"
                       pointerEvents="none"
