@@ -4,6 +4,7 @@ export const pmMastersTable = pgTable("pm_masters", {
   id: text("id").primaryKey(),
   kind: text("kind").notNull(),
   name: text("name").notNull(),
+  code: text("code").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

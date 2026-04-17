@@ -21,7 +21,12 @@ const PM_KINDS: { kind: PmKind; label: string }[] = [
   { kind: "projectManager", label: "Project Manager" },
 ];
 
-type PmMaster = { id: string; kind: PmKind; name: string };
+type PmMaster = { id: string; kind: PmKind; name: string; code: string };
+
+const KINDS_REQUIRING_CODE: PmKind[] = ["type", "location", "phase"];
+function requiresCode(kind: PmKind) {
+  return KINDS_REQUIRING_CODE.includes(kind);
+}
 
 type Project = {
   id: string;
@@ -68,6 +73,9 @@ export default function ProjectManagement() {
   const [tab, setTab] = useState<Tab>("projects");
   const [pmMasters, setPmMasters] = useState<PmMaster[]>([]);
   const [newByKind, setNewByKind] = useState<Record<string, string>>({});
+  const [newCodeByKind, setNewCodeByKind] = useState<Record<string, string>>(
+    {},
+  );
   const [projects, setProjects] = useState<Project[]>([]);
   const [draft, setDraft] = useState<Omit<Project, "id">>(EMPTY_PROJECT);
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(
@@ -93,7 +101,15 @@ export default function ProjectManagement() {
     fetch(`${API_BASE}pm-masters`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        if (Array.isArray(rows)) setPmMasters(rows as PmMaster[]);
+        if (Array.isArray(rows))
+          setPmMasters(
+            (rows as Partial<PmMaster>[]).map((r) => ({
+              id: String(r.id ?? ""),
+              kind: r.kind as PmKind,
+              name: String(r.name ?? ""),
+              code: String(r.code ?? ""),
+            })),
+          );
       })
       .catch(() => {});
     fetch(`${API_BASE}projects`)
@@ -122,14 +138,18 @@ export default function ProjectManagement() {
 
   function addPmMaster(kind: PmKind) {
     const name = (newByKind[kind] ?? "").trim();
+    const code = (newCodeByKind[kind] ?? "").trim();
     if (!name) return;
+    if (requiresCode(kind) && !code) return;
     const row: PmMaster = {
       id: `pm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       kind,
       name,
+      code,
     };
     setPmMasters((prev) => [...prev, row]);
     setNewByKind((m) => ({ ...m, [kind]: "" }));
+    setNewCodeByKind((m) => ({ ...m, [kind]: "" }));
     fetch(`${API_BASE}pm-masters`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -142,6 +162,13 @@ export default function ProjectManagement() {
       prev.map((m) => (m.id === id ? { ...m, name } : m)),
     );
     debouncedPatch(`pm-masters/${id}`, { name });
+  }
+
+  function recodePmMaster(id: string, code: string) {
+    setPmMasters((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, code } : m)),
+    );
+    debouncedPatch(`pm-masters/${id}`, { code });
   }
 
   function removePmMaster(id: string) {
@@ -212,6 +239,12 @@ export default function ProjectManagement() {
           <div className="flex flex-col gap-5">
             {PM_KINDS.map(({ kind, label }) => {
               const items = optionsFor(kind);
+              const needsCode = requiresCode(kind);
+              const nameVal = newByKind[kind] ?? "";
+              const codeVal = newCodeByKind[kind] ?? "";
+              const canAdd =
+                nameVal.trim().length > 0 &&
+                (!needsCode || codeVal.trim().length > 0);
               return (
                 <section
                   key={kind}
@@ -223,7 +256,7 @@ export default function ProjectManagement() {
                   <div className="flex gap-2 mb-3">
                     <input
                       type="text"
-                      value={newByKind[kind] ?? ""}
+                      value={nameVal}
                       onChange={(e) =>
                         setNewByKind((m) => ({
                           ...m,
@@ -231,20 +264,42 @@ export default function ProjectManagement() {
                         }))
                       }
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") addPmMaster(kind);
+                        if (e.key === "Enter" && canAdd) addPmMaster(kind);
                       }}
                       placeholder={`Add ${label.toLowerCase()}…`}
                       className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
                     />
+                    {needsCode && (
+                      <input
+                        type="text"
+                        value={codeVal}
+                        onChange={(e) =>
+                          setNewCodeByKind((m) => ({
+                            ...m,
+                            [kind]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && canAdd) addPmMaster(kind);
+                        }}
+                        placeholder="Code *"
+                        className="w-28 shrink-0 px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                    )}
                     <button
                       type="button"
                       onClick={() => addPmMaster(kind)}
-                      disabled={!(newByKind[kind] ?? "").trim()}
+                      disabled={!canAdd}
                       className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                     >
                       Add
                     </button>
                   </div>
+                  {needsCode && nameVal.trim() && !codeVal.trim() && (
+                    <p className="text-[11px] text-destructive mb-2">
+                      Code is required for {label}.
+                    </p>
+                  )}
                   {items.length === 0 ? (
                     <p className="text-xs text-muted-foreground">None yet.</p>
                   ) : (
@@ -259,6 +314,17 @@ export default function ProjectManagement() {
                             }
                             className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
                           />
+                          {needsCode && (
+                            <input
+                              type="text"
+                              value={m.code}
+                              onChange={(e) =>
+                                recodePmMaster(m.id, e.target.value)
+                              }
+                              placeholder="Code"
+                              className="w-28 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                            />
+                          )}
                           <button
                             type="button"
                             onClick={() => removePmMaster(m.id)}

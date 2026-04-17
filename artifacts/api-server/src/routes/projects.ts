@@ -41,28 +41,47 @@ router.get("/pm-masters", async (req, res) => {
         .select()
         .from(pmMastersTable)
         .orderBy(pmMastersTable.createdAt);
-  res.json(rows.map((r) => ({ id: r.id, kind: r.kind, name: r.name })));
+  res.json(
+    rows.map((r) => ({ id: r.id, kind: r.kind, name: r.name, code: r.code })),
+  );
 });
 
+const KINDS_REQUIRING_CODE: readonly PmMasterKind[] = [
+  "type",
+  "location",
+  "phase",
+];
+
 router.post("/pm-masters", async (req, res) => {
-  const { id, kind, name } = req.body ?? {};
+  const { id, kind, name, code } = req.body ?? {};
   if (!isNonEmpty(id) || !isKind(kind) || !isNonEmpty(name)) {
     return res.status(400).json({ error: "invalid payload" });
   }
+  if (KINDS_REQUIRING_CODE.includes(kind) && !isNonEmpty(code)) {
+    return res.status(400).json({ error: "code is required" });
+  }
   await db
     .insert(pmMastersTable)
-    .values({ id: id.trim(), kind, name: name.trim() })
+    .values({
+      id: id.trim(),
+      kind,
+      name: name.trim(),
+      code: typeof code === "string" ? code.trim() : "",
+    })
     .onConflictDoNothing();
   res.json({ ok: true });
 });
 
 router.patch("/pm-masters/:id", async (req, res) => {
-  if (typeof req.body?.name !== "string") {
+  const update: Record<string, unknown> = {};
+  if (typeof req.body?.name === "string") update.name = req.body.name;
+  if (typeof req.body?.code === "string") update.code = req.body.code;
+  if (Object.keys(update).length === 0) {
     return res.status(400).json({ error: "invalid payload" });
   }
   await db
     .update(pmMastersTable)
-    .set({ name: req.body.name })
+    .set(update)
     .where(eq(pmMastersTable.id, req.params.id));
   res.json({ ok: true });
 });
