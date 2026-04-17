@@ -104,6 +104,7 @@ function App() {
     function onPointerUp(e: PointerEvent) {
       if (createRef.current && canvasRef.current) {
         const rect = canvasRef.current.getBoundingClientRect();
+        const kind = createRef.current.kind;
         if (
           e.clientX >= rect.left &&
           e.clientX <= rect.right &&
@@ -112,16 +113,14 @@ function App() {
         ) {
           const x = e.clientX - rect.left - SHAPE_SIZE / 2;
           const y = e.clientY - rect.top - SHAPE_SIZE / 2;
-          setShapes((prev) => [
-            ...prev,
-            {
-              id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              kind: createRef.current!.kind,
-              x: Math.max(0, Math.min(rect.width - SHAPE_SIZE, x)),
-              y: Math.max(0, Math.min(rect.height - SHAPE_SIZE, y)),
-              size: SHAPE_SIZE,
-            },
-          ]);
+          const newShape: PlacedShape = {
+            id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            kind,
+            x: Math.max(0, Math.min(rect.width - SHAPE_SIZE, x)),
+            y: Math.max(0, Math.min(rect.height - SHAPE_SIZE, y)),
+            size: SHAPE_SIZE,
+          };
+          setShapes((prev) => [...prev, newShape]);
         }
       }
       moveRef.current = null;
