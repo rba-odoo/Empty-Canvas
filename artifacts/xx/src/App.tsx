@@ -12,6 +12,7 @@ type PlacedShape = {
   dimZ: number; // height (m)
   typeId: string; // references TypeItem.id
   locked: boolean; // pinned in place, ignored by neighbor shifts
+  moveZ: number; // Z offset (depth) — informational, used in 3D later
 };
 
 type TypeItem = {
@@ -237,6 +238,35 @@ function AxesOverlay() {
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
+  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    if (!canvasRef.current) return;
+    const el = canvasRef.current;
+    const ro = new ResizeObserver(() =>
+      setCanvasSize({ w: el.clientWidth, h: el.clientHeight }),
+    );
+    ro.observe(el);
+    setCanvasSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  function moveShape(id: string, axis: DimAxis, valueMeters: number) {
+    setShapes((prev) =>
+      prev.map((s) => {
+        if (s.id !== id) return s;
+        if (axis === "x") {
+          return { ...s, x: Math.max(0, valueMeters * SCALE) };
+        }
+        if (axis === "y") {
+          const h = shapeHeight(s);
+          const screenY = canvasSize.h - valueMeters * SCALE - h;
+          return { ...s, y: Math.max(0, screenY) };
+        }
+        return { ...s, moveZ: Math.max(0, valueMeters) };
+      }),
+    );
+  }
   const [types, setTypes] = useState<TypeItem[]>([]);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
@@ -383,6 +413,7 @@ function App() {
                 dimZ: 0,
                 typeId: "",
                 locked: false,
+                moveZ: 0,
               },
             ];
           });
@@ -488,6 +519,7 @@ function App() {
           dimZ: 0,
           typeId: "",
           locked: false,
+          moveZ: 0,
         },
       ];
     });
@@ -859,9 +891,11 @@ function App() {
                       label={`B${i + 1}`}
                       shape={s}
                       types={types}
+                      canvasH={canvasSize.h}
                       onChange={(k, v) => updateDim(s.id, k, v)}
                       onTypeChange={(tid) => setShapeType(s.id, tid)}
                       onToggleLock={() => toggleLock(s.id)}
+                      onMove={(ax, v) => moveShape(s.id, ax, v)}
                       onRemove={() => removeShape(s.id)}
                     />
                   ))}
@@ -923,19 +957,29 @@ function DimensionRow({
   label,
   shape,
   types,
+  canvasH,
   onChange,
   onTypeChange,
   onToggleLock,
+  onMove,
   onRemove,
 }: {
   label: string;
   shape: PlacedShape;
   types: TypeItem[];
+  canvasH: number;
   onChange: (key: "dimX" | "dimY" | "dimZ", value: number) => void;
   onTypeChange: (typeId: string) => void;
   onToggleLock: () => void;
+  onMove: (axis: DimAxis, value: number) => void;
   onRemove: () => void;
 }) {
+  const moveX = +(shape.x / SCALE).toFixed(2);
+  const moveY = +(
+    (canvasH - shape.y - shapeHeight(shape)) /
+    SCALE
+  ).toFixed(2);
+  const moveZ = shape.moveZ;
   return (
     <div
       className={`rounded-md border bg-card p-3 ${
@@ -1022,6 +1066,26 @@ function DimensionRow({
           </div>
         );
       })()}
+
+      <div className="mt-3 pt-3 border-t border-border">
+        <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">
+          Move (m)
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {(["x", "y", "z"] as DimAxis[]).map((ax) => {
+            const val = ax === "x" ? moveX : ax === "y" ? moveY : moveZ;
+            return (
+              <DimInput
+                key={ax}
+                label={ax.toUpperCase()}
+                value={val}
+                onChange={(v) => onMove(ax, v)}
+                tone="danger"
+              />
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1030,14 +1094,23 @@ function DimInput({
   label,
   value,
   onChange,
+  tone = "default",
 }: {
   label: string;
   value: number;
   onChange: (v: number) => void;
+  tone?: "default" | "danger";
 }) {
+  const danger = tone === "danger";
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] text-muted-foreground">{label}</span>
+      <span
+        className={`text-[10px] ${
+          danger ? "text-red-500" : "text-muted-foreground"
+        }`}
+      >
+        {label}
+      </span>
       <input
         type="number"
         min={0}
@@ -1048,7 +1121,11 @@ function DimInput({
           const n = Number(e.target.value);
           onChange(Number.isFinite(n) && n >= 0 ? n : 0);
         }}
-        className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+        className={`w-full px-2 py-1 text-xs rounded border bg-background focus:outline-none focus:ring-1 ${
+          danger
+            ? "border-red-500 text-red-600 dark:text-red-400 focus:ring-red-500"
+            : "border-border focus:ring-ring"
+        }`}
       />
     </label>
   );
