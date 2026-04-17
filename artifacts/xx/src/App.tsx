@@ -302,11 +302,11 @@ function App() {
       /* ignore */
     }
   }, [copyLines]);
-  const [linePicker, setLinePicker] = useState<{
-    shapeId: string;
-    side: Side;
-    sign: "+" | "-";
-  } | null>(null);
+  const [linePicker, setLinePicker] = useState<
+    | { mode: "create"; shapeId: string; side: Side; sign: "+" | "-" }
+    | { mode: "edit"; line: CopyLine }
+    | null
+  >(null);
 
   const patchTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
@@ -1259,12 +1259,17 @@ function App() {
                 if (!sh) return null;
                 const w = shapeWidth(sh);
                 const h = shapeHeight(sh);
+                const shelf = shelfTypes.find((t) => t.id === ln.shelfTypeId);
+                const isFull = (shelf?.name ?? "").toLowerCase().includes("full");
                 const distPx = ln.distance * SCALE;
-                const lenPx = ln.length * SCALE;
+                const isHorizontalEdge =
+                  ln.side === "top" || ln.side === "bottom";
+                const edgeLenPx = isHorizontalEdge ? w : h;
+                const lenPx = isFull ? edgeLenPx : ln.length * SCALE;
                 const thick = Math.max(2, Math.min(12, ln.depth * SCALE * 0.1));
                 const dirSign = ln.sign === "+" ? 1 : -1;
                 let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
-                if (ln.side === "top" || ln.side === "bottom") {
+                if (isHorizontalEdge) {
                   const baseY =
                     ln.side === "top" ? sh.y : sh.y + h;
                   const cy = baseY - dirSign * distPx * (ln.side === "top" ? 1 : -1);
@@ -1282,16 +1287,31 @@ function App() {
                   x1 = x2 = cx;
                 }
                 return (
-                  <line
-                    key={ln.id}
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke="#dc2626"
-                    strokeWidth={thick}
-                    strokeLinecap="round"
-                  />
+                  <g key={ln.id}>
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke="transparent"
+                      strokeWidth={Math.max(thick + 10, 14)}
+                      strokeLinecap="round"
+                      style={{ pointerEvents: "stroke", cursor: "pointer" }}
+                      onClick={() =>
+                        setLinePicker({ mode: "edit", line: ln })
+                      }
+                    />
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke="#dc2626"
+                      strokeWidth={thick}
+                      strokeLinecap="round"
+                      style={{ pointerEvents: "none" }}
+                    />
+                  </g>
                 );
               })}
             </svg>
@@ -1332,28 +1352,6 @@ function App() {
                   </div>
                   {(
                     [
-                      ["top", "left-1/2 -top-3 -translate-x-1/2"],
-                      ["bottom", "left-1/2 -bottom-3 -translate-x-1/2"],
-                      ["left", "-left-3 top-1/2 -translate-y-1/2"],
-                      ["right", "-right-3 top-1/2 -translate-y-1/2"],
-                    ] as const
-                  ).map(([dir, pos]) => (
-                    <button
-                      key={dir}
-                      type="button"
-                      title={`Add ${dir}`}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addAdjacent(s.id, dir);
-                      }}
-                      className={`absolute ${pos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
-                    >
-                      +
-                    </button>
-                  ))}
-                  {(
-                    [
                       ["top", "-top-9 left-1/2 -translate-x-1/2 flex-row"],
                       ["bottom", "-bottom-9 left-1/2 -translate-x-1/2 flex-row"],
                       ["left", "-left-9 top-1/2 -translate-y-1/2 flex-col"],
@@ -1372,7 +1370,12 @@ function App() {
                           onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setLinePicker({ shapeId: s.id, side, sign });
+                            setLinePicker({
+                              mode: "create",
+                              shapeId: s.id,
+                              side,
+                              sign,
+                            });
                           }}
                           className="h-7 w-7 rounded-full bg-red-600 hover:bg-red-700 text-white text-lg font-bold leading-none flex items-center justify-center shadow-md cursor-pointer"
                         >
@@ -1464,7 +1467,19 @@ function App() {
           shelfTypes={shelfTypes}
           onClose={() => setLinePicker(null)}
           onConfirm={(line) => {
-            setCopyLines((prev) => [...prev, line]);
+            setCopyLines((prev) => {
+              const idx = prev.findIndex((l) => l.id === line.id);
+              if (idx >= 0) {
+                const next = prev.slice();
+                next[idx] = line;
+                return next;
+              }
+              return [...prev, line];
+            });
+            setLinePicker(null);
+          }}
+          onDelete={(id) => {
+            setCopyLines((prev) => prev.filter((l) => l.id !== id));
             setLinePicker(null);
           }}
         />
@@ -1478,25 +1493,38 @@ function CopyLinePicker({
   shelfTypes,
   onClose,
   onConfirm,
+  onDelete,
 }: {
-  picker: { shapeId: string; side: Side; sign: "+" | "-" };
+  picker:
+    | { mode: "create"; shapeId: string; side: Side; sign: "+" | "-" }
+    | { mode: "edit"; line: CopyLine };
   shelfTypes: ShelfType[];
   onClose: () => void;
   onConfirm: (line: CopyLine) => void;
+  onDelete: (id: string) => void;
 }) {
-  const [shelfId, setShelfId] = useState<string>("");
+  const isEdit = picker.mode === "edit";
+  const existing = isEdit ? picker.line : null;
+  const side = isEdit ? picker.line.side : picker.side;
+  const sign = isEdit ? picker.line.sign : picker.sign;
+  const shapeId = isEdit ? picker.line.shapeId : picker.shapeId;
+
+  const [shelfId, setShelfId] = useState<string>(existing?.shelfTypeId ?? "");
   const [vals, setVals] = useState<{
     length: string;
     distance: string;
     depth: string;
-  }>({ length: "1", distance: "0.5", depth: "0.2" });
-  const [axes, setAxes] = useState<{ x: boolean; y: boolean; z: boolean }>({
-    x: false,
-    y: false,
-    z: false,
+  }>({
+    length: existing ? String(existing.length) : "1",
+    distance: existing ? String(existing.distance) : "0.5",
+    depth: existing ? String(existing.depth) : "0.2",
   });
+  const [axes, setAxes] = useState<{ x: boolean; y: boolean; z: boolean }>(
+    existing?.axes ?? { x: false, y: false, z: false },
+  );
 
   const shelf = shelfTypes.find((s) => s.id === shelfId);
+  const isFull = (shelf?.name ?? "").toLowerCase().includes("full");
   const fields = shelf ? getShelfFields(shelf.name) : [];
   const enabledFields = fields.filter((f) => shelf?.dims?.[f.key] ?? true);
   const enabledAxes = (["x", "y", "z"] as DimAxis[]).filter(
@@ -1505,9 +1533,12 @@ function CopyLinePicker({
 
   function handleConfirm() {
     if (!shelf) return;
-    const length = enabledFields.some((f) => f.key === "length")
-      ? Number(vals.length) || 0
-      : 1;
+    const length =
+      isFull
+        ? 0
+        : enabledFields.some((f) => f.key === "length")
+          ? Number(vals.length) || 0
+          : 1;
     const distance = enabledFields.some((f) => f.key === "distance")
       ? Number(vals.distance) || 0
       : 0;
@@ -1516,10 +1547,12 @@ function CopyLinePicker({
       : 0.1;
     if (enabledAxes.length > 0 && !enabledAxes.some((a) => axes[a])) return;
     onConfirm({
-      id: `ln_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      shapeId: picker.shapeId,
-      side: picker.side,
-      sign: picker.sign,
+      id:
+        existing?.id ??
+        `ln_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      shapeId,
+      side,
+      sign,
       shelfTypeId: shelf.id,
       length,
       distance,
@@ -1539,7 +1572,7 @@ function CopyLinePicker({
       >
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold">
-            {picker.sign === "+" ? "Add" : "Remove"} shelf — {picker.side}
+            {isEdit ? "Edit" : sign === "+" ? "Add" : "Remove"} shelf — {side}
           </h2>
           <button
             type="button"
@@ -1571,7 +1604,9 @@ function CopyLinePicker({
         {shelf && (
           <>
             <div className="grid grid-cols-3 gap-2">
-              {enabledFields.map((f) => (
+              {enabledFields
+                .filter((f) => !(isFull && f.key === "length"))
+                .map((f) => (
                 <label key={f.key} className="flex flex-col gap-1 text-xs">
                   <span className="text-muted-foreground uppercase tracking-wider text-[10px]">
                     {f.label} (m)
@@ -1617,25 +1652,38 @@ function CopyLinePicker({
           </>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleConfirm}
-            disabled={
-              !shelf ||
-              (enabledAxes.length > 0 && !enabledAxes.some((a) => axes[a]))
-            }
-            className="text-xs px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            Confirm
-          </button>
+        <div className="flex items-center justify-between gap-2 pt-2">
+          <div>
+            {isEdit && existing && (
+              <button
+                type="button"
+                onClick={() => onDelete(existing.id)}
+                className="text-xs px-3 py-1.5 rounded-md border border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+              >
+                Delete
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={
+                !shelf ||
+                (enabledAxes.length > 0 && !enabledAxes.some((a) => axes[a]))
+              }
+              className="text-xs px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {isEdit ? "Save" : "Confirm"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
