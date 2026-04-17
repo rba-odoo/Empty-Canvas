@@ -14,6 +14,7 @@ type PlacedShape = {
   typeId: string; // references TypeItem.id
   locked: boolean; // pinned in place, ignored by neighbor shifts
   moveZ: number; // Z offset (depth) — informational, used in 3D later
+  orientation?: "h" | "v"; // line only — horizontal or vertical
 };
 
 type TypeItem = {
@@ -149,11 +150,28 @@ const SCALE = 100; // px per meter  (e.g. 0.8m → 80px)
 const MIN_PX = 24;
 const MAX_PX = 600;
 
+const LINE_THIN_PX = 6;
+function lineLengthPx(s: PlacedShape) {
+  if (s.dimX > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimX * SCALE));
+  return DEFAULT_SIZE;
+}
+function lineDepthPx(s: PlacedShape) {
+  if (s.dimY > 0) return Math.max(LINE_THIN_PX, Math.min(MAX_PX, s.dimY * SCALE));
+  return LINE_THIN_PX;
+}
 function shapeWidth(s: PlacedShape) {
+  if (s.kind === "line") {
+    const o = s.orientation ?? "h";
+    return o === "h" ? lineLengthPx(s) : lineDepthPx(s);
+  }
   if (s.dimX > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimX * SCALE));
   return DEFAULT_SIZE;
 }
 function shapeHeight(s: PlacedShape) {
+  if (s.kind === "line") {
+    const o = s.orientation ?? "h";
+    return o === "v" ? lineLengthPx(s) : lineDepthPx(s);
+  }
   if (s.dimY > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimY * SCALE));
   return DEFAULT_SIZE;
 }
@@ -185,14 +203,12 @@ function ShapeGlyph({
   if (kind === "line") {
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        <line
-          x1="2"
-          y1={height / 2}
-          x2={width - 2}
-          y2={height / 2}
-          className="stroke-foreground"
-          strokeWidth="2"
-          strokeLinecap="round"
+        <rect
+          x="0"
+          y="0"
+          width={width}
+          height={height}
+          className="fill-foreground"
         />
       </svg>
     );
@@ -1053,6 +1069,7 @@ function App() {
                 typeId: "",
                 locked: false,
                 moveZ: 0,
+                ...(kind === "line" ? { orientation: "h" as const } : {}),
               },
             ];
           });
@@ -1159,6 +1176,9 @@ function App() {
           typeId: "",
           locked: false,
           moveZ: 0,
+          ...(src.kind === "line"
+            ? { orientation: src.orientation ?? "h" }
+            : {}),
         },
       ];
     });
@@ -1167,6 +1187,16 @@ function App() {
   function toggleLock(id: string) {
     setShapes((prev) =>
       prev.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)),
+    );
+  }
+
+  function toggleOrientation(id: string) {
+    setShapes((prev) =>
+      prev.map((s) =>
+        s.id === id && s.kind === "line"
+          ? { ...s, orientation: (s.orientation ?? "h") === "h" ? "v" : "h" }
+          : s,
+      ),
     );
   }
 
@@ -2288,13 +2318,31 @@ function App() {
                 to origin (0, 0)
               </div>
             )}
-            {shapes.map((s, i) => {
+            {(() => {
+              const counters: Record<ShapeKind, number> = {
+                square: 0,
+                triangle: 0,
+                line: 0,
+              };
+              return shapes.map((s) => {
+              counters[s.kind] += 1;
+              const kindIndex = counters[s.kind];
+              const prefix =
+                s.kind === "square" ? "B" : s.kind === "line" ? "L" : "T";
               const w = shapeWidth(s);
               const h = shapeHeight(s);
               const type = types.find((t) => t.id === s.typeId);
+              const baseLabel = `${prefix}${kindIndex}`;
               const label = type?.short
-                ? `B${i + 1} · ${type.short}`
-                : `B${i + 1}`;
+                ? `${baseLabel} · ${type.short}`
+                : baseLabel;
+              const isLine = s.kind === "line";
+              const lineDir: "right" | "bottom" =
+                (s.orientation ?? "h") === "h" ? "right" : "bottom";
+              const lineBtnPos =
+                lineDir === "right"
+                  ? "-right-3 top-1/2 -translate-y-1/2"
+                  : "left-1/2 -bottom-3 -translate-x-1/2";
               return (
                 <div
                   key={s.id}
@@ -2314,67 +2362,122 @@ function App() {
                   }}
                 >
                   <ShapeGlyph kind={s.kind} width={w} height={h} />
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
-                    {label}
-                  </div>
-                  {(
-                    [
-                      ["top", "left-1/2 -top-3 -translate-x-1/2"],
-                      ["bottom", "left-1/2 -bottom-3 -translate-x-1/2"],
-                      ["left", "-left-3 top-1/2 -translate-y-1/2"],
-                      ["right", "-right-3 top-1/2 -translate-y-1/2"],
-                    ] as const
-                  ).map(([dir, pos]) => (
-                    <button
-                      key={dir}
-                      type="button"
-                      title={`Add ${dir}`}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addAdjacent(s.id, dir);
-                      }}
-                      className={`absolute ${pos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
-                    >
-                      +
-                    </button>
-                  ))}
-                  {(
-                    [
-                      ["bottom", "bottom-0.5 left-1/4 -translate-x-1/2 flex-row"],
-                      ["left", "left-0.5 top-1/4 -translate-y-1/2 flex-col"],
-                    ] as const
-                  ).map(([side, pos]) => (
+                  {!isLine && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
+                      {label}
+                    </div>
+                  )}
+                  {isLine && (
                     <div
-                      key={`copy-${side}`}
-                      className={`absolute ${pos} flex gap-[2px]`}
+                      className="absolute pointer-events-none text-[10px] font-medium text-foreground whitespace-nowrap"
+                      style={
+                        (s.orientation ?? "h") === "h"
+                          ? { left: "50%", top: -14, transform: "translateX(-50%)" }
+                          : { top: "50%", left: -4, transform: "translate(-100%, -50%)" }
+                      }
                     >
-                      {(["+", "-"] as const).map((sign) => (
+                      {label}
+                    </div>
+                  )}
+                  {isLine ? (
+                    <>
+                      <button
+                        type="button"
+                        title={`Add ${lineDir}`}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addAdjacent(s.id, lineDir);
+                        }}
+                        className={`absolute ${lineBtnPos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
+                      >
+                        +
+                      </button>
+                      <button
+                        type="button"
+                        title={
+                          (s.orientation ?? "h") === "h"
+                            ? "Rotate to vertical"
+                            : "Rotate to horizontal"
+                        }
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleOrientation(s.id);
+                        }}
+                        style={
+                          (s.orientation ?? "h") === "h"
+                            ? { right: -22, top: "50%", transform: "translateY(-50%)" }
+                            : { bottom: -22, left: "50%", transform: "translateX(-50%)" }
+                        }
+                        className="absolute h-5 w-5 rounded-md border border-border bg-background text-foreground text-[11px] leading-none flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity cursor-pointer"
+                      >
+                        ⟲
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {(
+                        [
+                          ["top", "left-1/2 -top-3 -translate-x-1/2"],
+                          ["bottom", "left-1/2 -bottom-3 -translate-x-1/2"],
+                          ["left", "-left-3 top-1/2 -translate-y-1/2"],
+                          ["right", "-right-3 top-1/2 -translate-y-1/2"],
+                        ] as const
+                      ).map(([dir, pos]) => (
                         <button
-                          key={sign}
+                          key={dir}
                           type="button"
-                          title={`${sign === "+" ? "Add" : "Remove"} shelf ${side}`}
+                          title={`Add ${dir}`}
                           onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
-                            setLinePicker({
-                              mode: "create",
-                              shapeId: s.id,
-                              side,
-                              sign,
-                            });
+                            addAdjacent(s.id, dir);
                           }}
-                          style={{ height: 9, width: 9, fontSize: 8 }}
-                          className="rounded-full bg-red-600 hover:bg-red-700 text-white font-bold leading-none flex items-center justify-center shadow cursor-pointer"
+                          className={`absolute ${pos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
                         >
-                          {sign}
+                          +
                         </button>
                       ))}
-                    </div>
-                  ))}
+                      {(
+                        [
+                          ["bottom", "bottom-0.5 left-1/4 -translate-x-1/2 flex-row"],
+                          ["left", "left-0.5 top-1/4 -translate-y-1/2 flex-col"],
+                        ] as const
+                      ).map(([side, pos]) => (
+                        <div
+                          key={`copy-${side}`}
+                          className={`absolute ${pos} flex gap-[2px]`}
+                        >
+                          {(["+", "-"] as const).map((sign) => (
+                            <button
+                              key={sign}
+                              type="button"
+                              title={`${sign === "+" ? "Add" : "Remove"} shelf ${side}`}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLinePicker({
+                                  mode: "create",
+                                  shapeId: s.id,
+                                  side,
+                                  sign,
+                                });
+                              }}
+                              style={{ height: 9, width: 9, fontSize: 8 }}
+                              className="rounded-full bg-red-600 hover:bg-red-700 text-white font-bold leading-none flex items-center justify-center shadow cursor-pointer"
+                            >
+                              {sign}
+                            </button>
+                          ))}
+                        </div>
+                      ))}
+                    </>
+                  )}
                 </div>
               );
-            })}
+              });
+            })()}
           </div>
         </div>
 
@@ -2408,20 +2511,36 @@ function App() {
               </p>
             ) : (
               <div className="flex flex-col gap-3">
-                {shapes.map((s, i) => (
-                  <DimensionRow
-                    key={s.id}
-                    label={`B${i + 1}`}
-                    shape={s}
-                    types={types}
-                    canvasH={canvasSize.h}
-                    onChange={(k, v) => updateDim(s.id, k, v)}
-                    onTypeChange={(tid) => setShapeType(s.id, tid)}
-                    onToggleLock={() => toggleLock(s.id)}
-                    onMove={(ax, v) => moveShape(s.id, ax, v)}
-                    onRemove={() => removeShape(s.id)}
-                  />
-                ))}
+                {(() => {
+                  const counters: Record<ShapeKind, number> = {
+                    square: 0,
+                    triangle: 0,
+                    line: 0,
+                  };
+                  return shapes.map((s) => {
+                    counters[s.kind] += 1;
+                    const prefix =
+                      s.kind === "square"
+                        ? "B"
+                        : s.kind === "line"
+                          ? "L"
+                          : "T";
+                    return (
+                      <DimensionRow
+                        key={s.id}
+                        label={`${prefix}${counters[s.kind]}`}
+                        shape={s}
+                        types={types}
+                        canvasH={canvasSize.h}
+                        onChange={(k, v) => updateDim(s.id, k, v)}
+                        onTypeChange={(tid) => setShapeType(s.id, tid)}
+                        onToggleLock={() => toggleLock(s.id)}
+                        onMove={(ax, v) => moveShape(s.id, ax, v)}
+                        onRemove={() => removeShape(s.id)}
+                      />
+                    );
+                  });
+                })()}
               </div>
             )}
           </div>
@@ -2786,22 +2905,59 @@ function DimensionRow({
           </button>
         </div>
       </div>
-      <label className="flex flex-col gap-1 mb-2">
-        <span className="text-[10px] text-muted-foreground">Type</span>
-        <select
-          value={shape.typeId}
-          onChange={(e) => onTypeChange(e.target.value)}
-          className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-        >
-          <option value="">— Select type —</option>
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.short ? `${t.short} — ${t.name || "(unnamed)"}` : t.name || "(unnamed)"}
-            </option>
-          ))}
-        </select>
-      </label>
-      {(() => {
+      {shape.kind !== "line" && (
+        <label className="flex flex-col gap-1 mb-2">
+          <span className="text-[10px] text-muted-foreground">Type</span>
+          <select
+            value={shape.typeId}
+            onChange={(e) => onTypeChange(e.target.value)}
+            className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            <option value="">— Select type —</option>
+            {types.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.short ? `${t.short} — ${t.name || "(unnamed)"}` : t.name || "(unnamed)"}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {shape.kind === "line" ? (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <DimInput
+              label="Length"
+              value={shape.dimX}
+              onChange={(v) => onChange("dimX", v)}
+            />
+            <DimInput
+              label="Depth"
+              value={shape.dimY}
+              onChange={(v) => onChange("dimY", v)}
+            />
+          </div>
+          <div className="mt-3 pt-3 border-t border-border">
+            <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">
+              Move (m)
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(["x", "y", "z"] as DimAxis[]).map((ax) => {
+                const val =
+                  ax === "x" ? moveX : ax === "y" ? moveY : moveZ;
+                return (
+                  <DimInput
+                    key={ax}
+                    label={ax.toUpperCase()}
+                    value={val}
+                    onChange={(v) => onMove(ax, v)}
+                    tone="danger"
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </>
+      ) : (() => {
         const selected = types.find((t) => t.id === shape.typeId);
         if (!selected) {
           return (
