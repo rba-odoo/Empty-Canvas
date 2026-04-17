@@ -58,20 +58,24 @@ type Contractor = {
   panNo: string;
   gstNo: string;
   aadharNo: string;
-  workNature: string;
+  activity: string;
   email: string;
   phoneNumber: string;
 };
 
-const CONTRACTOR_FIELD_DEFS: { key: keyof Omit<Contractor, "id">; label: string }[] = [
-  { key: "name", label: "Name" },
-  { key: "address", label: "Address" },
-  { key: "panNo", label: "PanNo" },
-  { key: "gstNo", label: "GstNo" },
-  { key: "aadharNo", label: "AadharNo" },
-  { key: "workNature", label: "Work Nature" },
-  { key: "email", label: "Email" },
-  { key: "phoneNumber", label: "PhoneNumber" },
+const CONTRACTOR_FIELD_DEFS: {
+  key: keyof Omit<Contractor, "id">;
+  label: string;
+  kind: "text" | "activity";
+}[] = [
+  { key: "name", label: "Name", kind: "text" },
+  { key: "address", label: "Address", kind: "text" },
+  { key: "panNo", label: "PanNo", kind: "text" },
+  { key: "gstNo", label: "GstNo", kind: "text" },
+  { key: "aadharNo", label: "AadharNo", kind: "text" },
+  { key: "activity", label: "Activity", kind: "activity" },
+  { key: "email", label: "Email", kind: "text" },
+  { key: "phoneNumber", label: "PhoneNumber", kind: "text" },
 ];
 
 const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
@@ -80,9 +84,15 @@ const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
   panNo: "",
   gstNo: "",
   aadharNo: "",
-  workNature: "",
+  activity: "",
   email: "",
   phoneNumber: "",
+};
+
+type Activity = {
+  id: string;
+  name: string;
+  subactivities: string[];
 };
 
 type DimAxis = "x" | "y" | "z";
@@ -315,7 +325,7 @@ function AxesOverlay() {
 }
 
 type Screen = "design" | "masters";
-type MastersTab = "types" | "shelves" | "contractors";
+type MastersTab = "types" | "shelves" | "contractors" | "activities";
 
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -565,6 +575,91 @@ function App() {
     fetch(`${API_BASE}contractors/${id}`, { method: "DELETE" }).catch(
       () => {},
     );
+  }
+
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [newActivityName, setNewActivityName] = useState("");
+  const [expandedActivityId, setExpandedActivityId] = useState<string | null>(
+    null,
+  );
+  const [newSubByActivity, setNewSubByActivity] = useState<
+    Record<string, string>
+  >({});
+
+  useEffect(() => {
+    fetch(`${API_BASE}activities`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setActivities(rows as Activity[]);
+      })
+      .catch(() => {});
+  }, []);
+
+  function addActivity() {
+    const name = newActivityName.trim();
+    if (!name) return;
+    const row: Activity = {
+      id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      subactivities: [],
+    };
+    setActivities((prev) => [...prev, row]);
+    setNewActivityName("");
+    fetch(`${API_BASE}activities`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
+  }
+
+  function renameActivity(id: string, name: string) {
+    setActivities((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, name } : a)),
+    );
+    debouncedPatch(`activities/${id}`, { name });
+  }
+
+  function removeActivity(id: string) {
+    setActivities((prev) => prev.filter((a) => a.id !== id));
+    if (expandedActivityId === id) setExpandedActivityId(null);
+    fetch(`${API_BASE}activities/${id}`, { method: "DELETE" }).catch(
+      () => {},
+    );
+  }
+
+  function addSubactivity(activityId: string) {
+    const v = (newSubByActivity[activityId] ?? "").trim();
+    if (!v) return;
+    let nextSubs: string[] = [];
+    setActivities((prev) =>
+      prev.map((a) => {
+        if (a.id !== activityId) return a;
+        nextSubs = [...a.subactivities, v];
+        return { ...a, subactivities: nextSubs };
+      }),
+    );
+    setNewSubByActivity((m) => ({ ...m, [activityId]: "" }));
+    fetch(`${API_BASE}activities/${activityId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subactivities: nextSubs }),
+    }).catch(() => {});
+  }
+
+  function removeSubactivity(activityId: string, idx: number) {
+    let nextSubs: string[] = [];
+    setActivities((prev) =>
+      prev.map((a) => {
+        if (a.id !== activityId) return a;
+        nextSubs = a.subactivities.filter((_, i) => i !== idx);
+        return { ...a, subactivities: nextSubs };
+      }),
+    );
+    fetch(`${API_BASE}activities/${activityId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ subactivities: nextSubs }),
+    }).catch(() => {});
   }
 
   function addShelfType() {
@@ -1084,6 +1179,7 @@ function App() {
                 [
                   ["types", "Type"],
                   ["shelves", "Shelf Types"],
+                  ["activities", "Activity"],
                   ["contractors", "Contractor"],
                 ] as [MastersTab, string][]
               ).map(([key, label]) => (
@@ -1360,6 +1456,142 @@ function App() {
             )}
               </>
             )}
+            {mastersTab === "activities" && (
+              <>
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+                  Activity
+                </div>
+                <div className="flex gap-2 mb-4 rounded-md border border-border bg-card p-3">
+                  <input
+                    type="text"
+                    value={newActivityName}
+                    onChange={(e) => setNewActivityName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addActivity();
+                    }}
+                    placeholder="Activity name (e.g. Plumbing)"
+                    className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <button
+                    type="button"
+                    onClick={addActivity}
+                    disabled={!newActivityName.trim()}
+                    className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  >
+                    Add
+                  </button>
+                </div>
+                {activities.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No activities yet. Add one — it'll show up in the
+                    Contractor activity dropdown.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {activities.map((a) => {
+                      const expanded = expandedActivityId === a.id;
+                      return (
+                        <li
+                          key={a.id}
+                          className="rounded-md border border-border bg-card"
+                        >
+                          <div className="flex items-center gap-2 px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedActivityId(
+                                  expanded ? null : a.id,
+                                )
+                              }
+                              className="text-xs text-muted-foreground w-4 text-left"
+                            >
+                              {expanded ? "▾" : "▸"}
+                            </button>
+                            <input
+                              type="text"
+                              value={a.name}
+                              onChange={(e) =>
+                                renameActivity(a.id, e.target.value)
+                              }
+                              className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                            />
+                            <span className="text-[11px] text-muted-foreground shrink-0">
+                              {a.subactivities.length} sub
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeActivity(a.id)}
+                              className="text-xs text-muted-foreground hover:text-destructive shrink-0"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                          {expanded && (
+                            <div className="border-t border-border p-3 flex flex-col gap-2">
+                              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                                Subactivities
+                              </div>
+                              {a.subactivities.length === 0 && (
+                                <p className="text-[11px] text-muted-foreground">
+                                  None yet.
+                                </p>
+                              )}
+                              {a.subactivities.map((sub, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-2"
+                                >
+                                  <span className="text-sm flex-1 px-2 py-1 rounded border border-border bg-background">
+                                    {sub}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      removeSubactivity(a.id, idx)
+                                    }
+                                    className="text-xs text-muted-foreground hover:text-destructive"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              ))}
+                              <div className="flex gap-2 mt-1">
+                                <input
+                                  type="text"
+                                  value={newSubByActivity[a.id] ?? ""}
+                                  onChange={(e) =>
+                                    setNewSubByActivity((m) => ({
+                                      ...m,
+                                      [a.id]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter")
+                                      addSubactivity(a.id);
+                                  }}
+                                  placeholder="Add subactivity"
+                                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => addSubactivity(a.id)}
+                                  disabled={
+                                    !(newSubByActivity[a.id] ?? "").trim()
+                                  }
+                                  className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                >
+                                  Add
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
+            )}
             {mastersTab === "contractors" && (
               <>
                 <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
@@ -1373,23 +1605,40 @@ function App() {
                     >
                       <label className="text-xs font-medium">{f.label}</label>
                       <span className="text-xs text-muted-foreground">:</span>
-                      <input
-                        type="text"
-                        value={newContractor[f.key]}
-                        onChange={(e) =>
-                          setNewContractor((c) => ({
-                            ...c,
-                            [f.key]: e.target.value,
-                          }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") addContractor();
-                        }}
-                        placeholder={
-                          f.key === "workNature" ? "Find items" : ""
-                        }
-                        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                      />
+                      {f.kind === "activity" ? (
+                        <select
+                          value={newContractor[f.key]}
+                          onChange={(e) =>
+                            setNewContractor((c) => ({
+                              ...c,
+                              [f.key]: e.target.value,
+                            }))
+                          }
+                          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                        >
+                          <option value="">Select activity…</option>
+                          {activities.map((a) => (
+                            <option key={a.id} value={a.name}>
+                              {a.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={newContractor[f.key]}
+                          onChange={(e) =>
+                            setNewContractor((c) => ({
+                              ...c,
+                              [f.key]: e.target.value,
+                            }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") addContractor();
+                          }}
+                          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                        />
+                      )}
                     </div>
                   ))}
                   <div className="flex justify-end">
@@ -1444,18 +1693,41 @@ function App() {
                                   <span className="text-xs text-muted-foreground">
                                     :
                                   </span>
-                                  <input
-                                    type="text"
-                                    value={c[f.key]}
-                                    onChange={(e) =>
-                                      updateContractor(
-                                        c.id,
-                                        f.key,
-                                        e.target.value,
-                                      )
-                                    }
-                                    className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                                  />
+                                  {f.kind === "activity" ? (
+                                    <select
+                                      value={c[f.key]}
+                                      onChange={(e) =>
+                                        updateContractor(
+                                          c.id,
+                                          f.key,
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                    >
+                                      <option value="">
+                                        Select activity…
+                                      </option>
+                                      {activities.map((a) => (
+                                        <option key={a.id} value={a.name}>
+                                          {a.name}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <input
+                                      type="text"
+                                      value={c[f.key]}
+                                      onChange={(e) =>
+                                        updateContractor(
+                                          c.id,
+                                          f.key,
+                                          e.target.value,
+                                        )
+                                      }
+                                      className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                    />
+                                  )}
                                 </div>
                               ))}
                               <div className="flex justify-end">

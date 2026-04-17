@@ -1,4 +1,4 @@
-import { pgTable, text, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, boolean, timestamp, jsonb } from "drizzle-orm/pg-core";
 
 export const typesTable = pgTable("types", {
   id: text("id").primaryKey(),
@@ -36,6 +36,14 @@ export const contractorsTable = pgTable("contractors", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const activitiesTable = pgTable("activities", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  subactivities: jsonb("subactivities").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type TypeRow = typeof typesTable.$inferSelect;
 export type ShelfTypeRow = typeof shelfTypesTable.$inferSelect;
 export type ContractorRow = typeof contractorsTable.$inferSelect;
+export type ActivityRow = typeof activitiesTable.$inferSelect;

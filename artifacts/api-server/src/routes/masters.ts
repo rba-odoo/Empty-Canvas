@@ -1,5 +1,11 @@
 import { Router, type IRouter } from "express";
-import { db, typesTable, shelfTypesTable, contractorsTable } from "@workspace/db";
+import {
+  db,
+  typesTable,
+  shelfTypesTable,
+  contractorsTable,
+  activitiesTable,
+} from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -189,6 +195,58 @@ router.delete("/contractors/:id", async (req, res) => {
   await db
     .delete(contractorsTable)
     .where(eq(contractorsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/activities", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(activitiesTable)
+    .orderBy(activitiesTable.createdAt);
+  res.json(
+    rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      subactivities: Array.isArray(r.subactivities) ? r.subactivities : [],
+    })),
+  );
+});
+
+router.post("/activities", async (req, res) => {
+  const { id, name, subactivities } = req.body ?? {};
+  if (!isNonEmpty(id) || !isNonEmpty(name)) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  const subs = Array.isArray(subactivities)
+    ? subactivities.filter((s): s is string => typeof s === "string")
+    : [];
+  await db
+    .insert(activitiesTable)
+    .values({ id: id.trim(), name: name.trim(), subactivities: subs })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/activities/:id", async (req, res) => {
+  const update: Record<string, unknown> = {};
+  if (typeof req.body?.name === "string") update.name = req.body.name;
+  if (Array.isArray(req.body?.subactivities)) {
+    update.subactivities = req.body.subactivities.filter(
+      (s: unknown): s is string => typeof s === "string",
+    );
+  }
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(activitiesTable)
+    .set(update)
+    .where(eq(activitiesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/activities/:id", async (req, res) => {
+  await db
+    .delete(activitiesTable)
+    .where(eq(activitiesTable.id, req.params.id));
   res.json({ ok: true });
 });
 
