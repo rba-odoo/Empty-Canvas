@@ -168,24 +168,25 @@ function ShapeGlyph({
     );
   }
   if (kind === "drawer") {
-    const fontSize = Math.max(12, Math.min(width, height) * 0.85);
+    const dh = Math.min(width, height) * 0.75;
+    const dw = dh * 0.7;
+    const cx = width / 2;
+    const cy = height / 2;
+    const x1 = cx - dw / 2;
+    const y1 = cy - dh / 2;
+    const y2 = cy + dh / 2;
+    const rx = dw;
+    const ry = dh / 2;
+    const d = `M ${x1} ${y1} L ${x1} ${y2} A ${rx} ${ry} 0 0 0 ${x1} ${y1} Z`;
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        <text
-          x="50%"
-          y="50%"
-          textAnchor="middle"
-          dominantBaseline="central"
+        <path
+          d={d}
           fill="none"
           className="stroke-foreground"
           strokeWidth="2"
           strokeLinejoin="round"
-          fontSize={fontSize}
-          fontWeight="400"
-          fontFamily="ui-sans-serif, system-ui, sans-serif"
-        >
-          D
-        </text>
+        />
       </svg>
     );
   }
