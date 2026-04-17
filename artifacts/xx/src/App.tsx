@@ -53,6 +53,20 @@ function getShelfFields(
 
 type DimAxis = "x" | "y" | "z";
 
+type Side = "top" | "bottom" | "left" | "right";
+
+type CopyLine = {
+  id: string;
+  shapeId: string;
+  side: Side;
+  sign: "+" | "-";
+  shelfTypeId: string;
+  length: number; // m, omitted for "full" (uses shape edge length)
+  distance: number; // m, offset from side
+  depth: number; // m, informational / line thickness
+  axes: { x: boolean; y: boolean; z: boolean };
+};
+
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
 const DEFAULT_SIZE = 80;
@@ -273,6 +287,26 @@ function App() {
   const [screen, setScreen] = useState<Screen>("design");
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
+  const [copyLines, setCopyLines] = useState<CopyLine[]>(() => {
+    try {
+      const raw = localStorage.getItem("xx.copyLines");
+      return raw ? (JSON.parse(raw) as CopyLine[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("xx.copyLines", JSON.stringify(copyLines));
+    } catch {
+      /* ignore */
+    }
+  }, [copyLines]);
+  const [linePicker, setLinePicker] = useState<{
+    shapeId: string;
+    side: Side;
+    sign: "+" | "-";
+  } | null>(null);
 
   const patchTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
@@ -1219,6 +1253,48 @@ function App() {
             className="relative w-full h-full rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
             <AxesOverlay />
+            <svg className="absolute inset-0 w-full h-full pointer-events-none">
+              {copyLines.map((ln) => {
+                const sh = shapes.find((s) => s.id === ln.shapeId);
+                if (!sh) return null;
+                const w = shapeWidth(sh);
+                const h = shapeHeight(sh);
+                const distPx = ln.distance * SCALE;
+                const lenPx = ln.length * SCALE;
+                const thick = Math.max(2, Math.min(12, ln.depth * SCALE * 0.1));
+                const dirSign = ln.sign === "+" ? 1 : -1;
+                let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+                if (ln.side === "top" || ln.side === "bottom") {
+                  const baseY =
+                    ln.side === "top" ? sh.y : sh.y + h;
+                  const cy = baseY - dirSign * distPx * (ln.side === "top" ? 1 : -1);
+                  const cx = sh.x + w / 2;
+                  x1 = cx - lenPx / 2;
+                  x2 = cx + lenPx / 2;
+                  y1 = y2 = cy;
+                } else {
+                  const baseX =
+                    ln.side === "left" ? sh.x : sh.x + w;
+                  const cx = baseX - dirSign * distPx * (ln.side === "left" ? 1 : -1);
+                  const cy = sh.y + h / 2;
+                  y1 = cy - lenPx / 2;
+                  y2 = cy + lenPx / 2;
+                  x1 = x2 = cx;
+                }
+                return (
+                  <line
+                    key={ln.id}
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="#dc2626"
+                    strokeWidth={thick}
+                    strokeLinecap="round"
+                  />
+                );
+              })}
+            </svg>
             {shapes.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground pointer-events-none">
                 Drag a shape from the right onto this canvas — first one snaps
@@ -1275,6 +1351,35 @@ function App() {
                     >
                       +
                     </button>
+                  ))}
+                  {(
+                    [
+                      ["top", "-top-9 left-1/2 -translate-x-1/2 flex-row"],
+                      ["bottom", "-bottom-9 left-1/2 -translate-x-1/2 flex-row"],
+                      ["left", "-left-9 top-1/2 -translate-y-1/2 flex-col"],
+                      ["right", "-right-9 top-1/2 -translate-y-1/2 flex-col"],
+                    ] as const
+                  ).map(([side, pos]) => (
+                    <div
+                      key={`copy-${side}`}
+                      className={`absolute ${pos} flex gap-1`}
+                    >
+                      {(["+", "-"] as const).map((sign) => (
+                        <button
+                          key={sign}
+                          type="button"
+                          title={`${sign === "+" ? "Add" : "Remove"} shelf ${side}`}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLinePicker({ shapeId: s.id, side, sign });
+                          }}
+                          className="h-7 w-7 rounded-full bg-red-600 hover:bg-red-700 text-white text-lg font-bold leading-none flex items-center justify-center shadow-md cursor-pointer"
+                        >
+                          {sign}
+                        </button>
+                      ))}
+                    </div>
                   ))}
                 </div>
               );
@@ -1353,6 +1458,186 @@ function App() {
           />
         </div>
       )}
+      {linePicker && (
+        <CopyLinePicker
+          picker={linePicker}
+          shelfTypes={shelfTypes}
+          onClose={() => setLinePicker(null)}
+          onConfirm={(line) => {
+            setCopyLines((prev) => [...prev, line]);
+            setLinePicker(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function CopyLinePicker({
+  picker,
+  shelfTypes,
+  onClose,
+  onConfirm,
+}: {
+  picker: { shapeId: string; side: Side; sign: "+" | "-" };
+  shelfTypes: ShelfType[];
+  onClose: () => void;
+  onConfirm: (line: CopyLine) => void;
+}) {
+  const [shelfId, setShelfId] = useState<string>("");
+  const [vals, setVals] = useState<{
+    length: string;
+    distance: string;
+    depth: string;
+  }>({ length: "1", distance: "0.5", depth: "0.2" });
+  const [axes, setAxes] = useState<{ x: boolean; y: boolean; z: boolean }>({
+    x: false,
+    y: false,
+    z: false,
+  });
+
+  const shelf = shelfTypes.find((s) => s.id === shelfId);
+  const fields = shelf ? getShelfFields(shelf.name) : [];
+  const enabledFields = fields.filter((f) => shelf?.dims?.[f.key] ?? true);
+  const enabledAxes = (["x", "y", "z"] as DimAxis[]).filter(
+    (a) => shelf?.axes?.[a] ?? true,
+  );
+
+  function handleConfirm() {
+    if (!shelf) return;
+    const length = enabledFields.some((f) => f.key === "length")
+      ? Number(vals.length) || 0
+      : 1;
+    const distance = enabledFields.some((f) => f.key === "distance")
+      ? Number(vals.distance) || 0
+      : 0;
+    const depth = enabledFields.some((f) => f.key === "depth")
+      ? Number(vals.depth) || 0
+      : 0.1;
+    if (enabledAxes.length > 0 && !enabledAxes.some((a) => axes[a])) return;
+    onConfirm({
+      id: `ln_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      shapeId: picker.shapeId,
+      side: picker.side,
+      sign: picker.sign,
+      shelfTypeId: shelf.id,
+      length,
+      distance,
+      depth,
+      axes: { ...axes },
+    });
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm bg-background rounded-lg border border-border shadow-xl p-5 flex flex-col gap-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold">
+            {picker.sign === "+" ? "Add" : "Remove"} shelf — {picker.side}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Close
+          </button>
+        </div>
+
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-muted-foreground uppercase tracking-wider text-[10px]">
+            Shelf Type
+          </span>
+          <select
+            value={shelfId}
+            onChange={(e) => setShelfId(e.target.value)}
+            className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            <option value="">Select…</option>
+            {shelfTypes.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} ({s.short})
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {shelf && (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              {enabledFields.map((f) => (
+                <label key={f.key} className="flex flex-col gap-1 text-xs">
+                  <span className="text-muted-foreground uppercase tracking-wider text-[10px]">
+                    {f.label} (m)
+                  </span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={vals[f.key]}
+                    onChange={(e) =>
+                      setVals((v) => ({ ...v, [f.key]: e.target.value }))
+                    }
+                    className="px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                </label>
+              ))}
+            </div>
+
+            {enabledAxes.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted-foreground uppercase tracking-wider text-[10px]">
+                  Direction
+                </span>
+                <div className="flex items-center gap-3 text-xs">
+                  {enabledAxes.map((ax) => (
+                    <label
+                      key={ax}
+                      className="flex items-center gap-1 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={axes[ax]}
+                        onChange={(e) =>
+                          setAxes((a) => ({ ...a, [ax]: e.target.checked }))
+                        }
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="uppercase">{ax}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleConfirm}
+            disabled={
+              !shelf ||
+              (enabledAxes.length > 0 && !enabledAxes.some((a) => axes[a]))
+            }
+            className="text-xs px-3 py-1.5 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
