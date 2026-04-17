@@ -25,6 +25,7 @@ type TypeItem = {
 type ShelfType = {
   id: string;
   name: string;
+  short: string; // 2-letter short form
 };
 
 type DimAxis = "x" | "y" | "z";
@@ -332,12 +333,17 @@ function App() {
           (s) =>
             s && typeof s.id === "string" && typeof s.name === "string",
         )
-        .map((s) => ({ id: s.id, name: s.name }));
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          short: typeof s.short === "string" ? s.short : "",
+        }));
     } catch {
       return [];
     }
   });
   const [newShelfName, setNewShelfName] = useState("");
+  const [newShelfShort, setNewShelfShort] = useState("");
 
   useEffect(() => {
     try {
@@ -349,20 +355,31 @@ function App() {
 
   function addShelfType() {
     const name = newShelfName.trim();
+    const short = newShelfShort.trim().toUpperCase();
     if (!name) return;
+    if (short.length !== 2 || !/^[A-Z]{2}$/.test(short)) return;
     setShelfTypes((prev) => [
       ...prev,
       {
         id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name,
+        short,
       },
     ]);
     setNewShelfName("");
+    setNewShelfShort("");
   }
 
   function renameShelfType(id: string, name: string) {
     setShelfTypes((prev) =>
       prev.map((s) => (s.id === id ? { ...s, name } : s)),
+    );
+  }
+
+  function setShelfShort(id: string, short: string) {
+    const cleaned = short.slice(0, 2).toUpperCase();
+    setShelfTypes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, short: cleaned } : s)),
     );
   }
 
@@ -906,25 +923,49 @@ function App() {
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mt-8 mb-3">
               Shelf Types
             </div>
-            <div className="flex gap-2 mb-4 rounded-md border border-border bg-card p-3">
-              <input
-                type="text"
-                value={newShelfName}
-                onChange={(e) => setNewShelfName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") addShelfType();
-                }}
-                placeholder="Shelf name (e.g. Glass, Wood)"
-                className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-              />
-              <button
-                type="button"
-                onClick={addShelfType}
-                disabled={!newShelfName.trim()}
-                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-              >
-                Add
-              </button>
+            <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newShelfName}
+                  onChange={(e) => setNewShelfName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addShelfType();
+                  }}
+                  placeholder="Shelf name (e.g. Glass, Wood)"
+                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  value={newShelfShort}
+                  onChange={(e) =>
+                    setNewShelfShort(e.target.value.slice(0, 2).toUpperCase())
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addShelfType();
+                  }}
+                  maxLength={2}
+                  placeholder="SH"
+                  className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                />
+                <button
+                  type="button"
+                  onClick={addShelfType}
+                  disabled={
+                    !newShelfName.trim() ||
+                    !/^[A-Za-z]{2}$/.test(newShelfShort.trim())
+                  }
+                  className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                >
+                  Add
+                </button>
+              </div>
+              {newShelfName.trim() &&
+                !/^[A-Za-z]{2}$/.test(newShelfShort.trim()) && (
+                  <p className="text-[11px] text-destructive">
+                    Short code must be exactly 2 letters.
+                  </p>
+                )}
             </div>
             {shelfTypes.length === 0 ? (
               <p className="text-xs text-muted-foreground">
@@ -945,6 +986,14 @@ function App() {
                         renameShelfType(sh.id, e.target.value)
                       }
                       className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <input
+                      type="text"
+                      value={sh.short}
+                      onChange={(e) => setShelfShort(sh.id, e.target.value)}
+                      maxLength={2}
+                      placeholder="SH"
+                      className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
                     />
                     <button
                       type="button"
