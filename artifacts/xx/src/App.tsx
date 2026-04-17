@@ -168,7 +168,7 @@ function ShapeGlyph({
     );
   }
   if (kind === "drawer") {
-    const dh = Math.min(width, height) * 0.75;
+    const dh = Math.min(width, height) * 0.15;
     const dw = dh * 0.7;
     const cx = width / 2;
     const cy = height / 2;
