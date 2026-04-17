@@ -11,6 +11,7 @@ type PlacedShape = {
   dimY: number; // depth  (m)  — informational, not visualized in 2D
   dimZ: number; // height (m)
   typeId: string; // references TypeItem.id
+  locked: boolean; // pinned in place, ignored by neighbor shifts
 };
 
 type TypeItem = {
@@ -381,6 +382,7 @@ function App() {
                 dimY: 0,
                 dimZ: 0,
                 typeId: "",
+                locked: false,
               },
             ];
           });
@@ -406,6 +408,7 @@ function App() {
   }
 
   function startMoveDrag(e: React.PointerEvent, shape: PlacedShape) {
+    if (shape.locked) return;
     e.preventDefault();
     e.stopPropagation();
     if (!canvasRef.current) return;
@@ -446,7 +449,9 @@ function App() {
         const desiredX = src.x - newW;
         if (desiredX < 0) {
           const shift = -desiredX;
-          shifted = prev.map((s) => ({ ...s, x: s.x + shift }));
+          shifted = prev.map((s) =>
+            s.locked ? s : { ...s, x: s.x + shift },
+          );
           newX = 0;
         } else {
           newX = desiredX;
@@ -462,7 +467,9 @@ function App() {
         const desiredY = src.y + sh;
         if (desiredY + newH > canvasH) {
           const shift = desiredY + newH - canvasH;
-          shifted = prev.map((s) => ({ ...s, y: s.y - shift }));
+          shifted = prev.map((s) =>
+            s.locked ? s : { ...s, y: s.y - shift },
+          );
           newY = canvasH - newH;
         } else {
           newY = desiredY;
@@ -480,9 +487,16 @@ function App() {
           dimY: 0,
           dimZ: 0,
           typeId: "",
+          locked: false,
         },
       ];
     });
+  }
+
+  function toggleLock(id: string) {
+    setShapes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)),
+    );
   }
 
   function updateDim(id: string, key: "dimX" | "dimY" | "dimZ", value: number) {
@@ -523,7 +537,7 @@ function App() {
         while (queue.length) {
           const c = queue.shift()!;
           for (const o of prev) {
-            if (o.id === c.id || rightShift.has(o.id)) continue;
+            if (o.id === c.id || rightShift.has(o.id) || o.locked) continue;
             const oW = shapeWidth(o);
             const oH = shapeHeight(o);
             const yOverlap = !(o.y + oH <= c.top || o.y >= c.bottom);
@@ -560,7 +574,7 @@ function App() {
         while (queue.length) {
           const c = queue.shift()!;
           for (const o of prev) {
-            if (o.id === c.id || topShift.has(o.id)) continue;
+            if (o.id === c.id || topShift.has(o.id) || o.locked) continue;
             const oW = shapeWidth(o);
             const oH = shapeHeight(o);
             const xOverlap = !(o.x + oW <= c.left || o.x >= c.right);
@@ -638,7 +652,7 @@ function App() {
                     top: s.y,
                     width: w,
                     height: h,
-                    cursor: "grab",
+                    cursor: s.locked ? "not-allowed" : "grab",
                     touchAction: "none",
                     transition:
                       moveRef.current?.id === s.id
@@ -847,6 +861,7 @@ function App() {
                       types={types}
                       onChange={(k, v) => updateDim(s.id, k, v)}
                       onTypeChange={(tid) => setShapeType(s.id, tid)}
+                      onToggleLock={() => toggleLock(s.id)}
                       onRemove={() => removeShape(s.id)}
                     />
                   ))}
@@ -910,6 +925,7 @@ function DimensionRow({
   types,
   onChange,
   onTypeChange,
+  onToggleLock,
   onRemove,
 }: {
   label: string;
@@ -917,19 +933,39 @@ function DimensionRow({
   types: TypeItem[];
   onChange: (key: "dimX" | "dimY" | "dimZ", value: number) => void;
   onTypeChange: (typeId: string) => void;
+  onToggleLock: () => void;
   onRemove: () => void;
 }) {
   return (
-    <div className="rounded-md border border-border bg-card p-3">
-      <div className="flex items-center justify-between mb-2">
+    <div
+      className={`rounded-md border bg-card p-3 ${
+        shape.locked ? "border-amber-500" : "border-border"
+      }`}
+    >
+      <div className="flex items-center justify-between mb-2 gap-2">
         <span className="text-xs font-medium">{label} (m)</span>
-        <button
-          type="button"
-          onClick={onRemove}
-          className="text-[10px] text-muted-foreground hover:text-foreground"
-        >
-          Remove
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleLock}
+            title={shape.locked ? "Unlock position" : "Lock position"}
+            aria-pressed={shape.locked}
+            className={`text-sm leading-none h-6 w-6 rounded-md border flex items-center justify-center transition-colors ${
+              shape.locked
+                ? "bg-amber-500/20 border-amber-500 text-amber-600 dark:text-amber-300"
+                : "border-border text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            <span aria-hidden>🔨</span>
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            className="text-[10px] text-muted-foreground hover:text-foreground"
+          >
+            Remove
+          </button>
+        </div>
       </div>
       <label className="flex flex-col gap-1 mb-2">
         <span className="text-[10px] text-muted-foreground">Type</span>
