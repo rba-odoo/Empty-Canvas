@@ -1272,7 +1272,8 @@ function App() {
                 if (isHorizontalEdge) {
                   const baseY =
                     ln.side === "top" ? sh.y : sh.y + h;
-                  const cy = baseY - dirSign * distPx * (ln.side === "top" ? 1 : -1);
+                  // + always moves in +Y (up on screen)
+                  const cy = baseY - dirSign * distPx;
                   const cx = sh.x + w / 2;
                   x1 = cx - lenPx / 2;
                   x2 = cx + lenPx / 2;
@@ -1280,7 +1281,8 @@ function App() {
                 } else {
                   const baseX =
                     ln.side === "left" ? sh.x : sh.x + w;
-                  const cx = baseX - dirSign * distPx * (ln.side === "left" ? 1 : -1);
+                  // + always moves in +X (right on screen)
+                  const cx = baseX + dirSign * distPx;
                   const cy = sh.y + h / 2;
                   y1 = cy - lenPx / 2;
                   y2 = cy + lenPx / 2;
@@ -1375,7 +1377,7 @@ function App() {
                   {(
                     [
                       ["bottom", "bottom-0.5 left-1/2 -translate-x-1/2 flex-row"],
-                      ["right", "right-0.5 top-1/2 -translate-y-1/2 flex-col"],
+                      ["left", "left-0.5 top-1/2 -translate-y-1/2 flex-col"],
                     ] as const
                   ).map(([side, pos]) => (
                     <div
