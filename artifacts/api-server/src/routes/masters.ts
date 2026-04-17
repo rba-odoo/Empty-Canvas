@@ -72,12 +72,13 @@ router.get("/shelf-types", async (_req, res) => {
       name: r.name,
       short: r.short,
       dims: { length: r.dimX, distance: r.dimY, depth: r.dimZ },
+      axes: { x: r.axisX, y: r.axisY, z: r.axisZ },
     })),
   );
 });
 
 router.post("/shelf-types", async (req, res) => {
-  const { id, name, short, dims } = req.body ?? {};
+  const { id, name, short, dims, axes } = req.body ?? {};
   if (!isNonEmpty(id) || !isNonEmpty(name) || !isShort(short)) {
     return res.status(400).json({ error: "invalid payload" });
   }
@@ -90,6 +91,9 @@ router.post("/shelf-types", async (req, res) => {
       dimX: dims?.length !== false,
       dimY: dims?.distance !== false,
       dimZ: dims?.depth !== false,
+      axisX: axes?.x !== false,
+      axisY: axes?.y !== false,
+      axisZ: axes?.z !== false,
     })
     .onConflictDoNothing();
   res.json({ ok: true });
@@ -97,7 +101,7 @@ router.post("/shelf-types", async (req, res) => {
 
 router.patch("/shelf-types/:id", async (req, res) => {
   const { id } = req.params;
-  const { name, short, dims } = req.body ?? {};
+  const { name, short, dims, axes } = req.body ?? {};
   const update: Record<string, unknown> = {};
   if (typeof name === "string") update.name = name;
   if (isShort(short)) update.short = short.trim().toUpperCase();
@@ -105,6 +109,11 @@ router.patch("/shelf-types/:id", async (req, res) => {
     if (typeof dims.length === "boolean") update.dimX = dims.length;
     if (typeof dims.distance === "boolean") update.dimY = dims.distance;
     if (typeof dims.depth === "boolean") update.dimZ = dims.depth;
+  }
+  if (axes && typeof axes === "object") {
+    if (typeof axes.x === "boolean") update.axisX = axes.x;
+    if (typeof axes.y === "boolean") update.axisY = axes.y;
+    if (typeof axes.z === "boolean") update.axisZ = axes.z;
   }
   if (Object.keys(update).length === 0) return res.json({ ok: true });
   await db.update(shelfTypesTable).set(update).where(eq(shelfTypesTable.id, id));

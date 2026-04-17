@@ -17,6 +17,9 @@ export const shelfTypesTable = pgTable("shelf_types", {
   dimX: boolean("dim_x").notNull().default(true),
   dimY: boolean("dim_y").notNull().default(true),
   dimZ: boolean("dim_z").notNull().default(true),
+  axisX: boolean("axis_x").notNull().default(true),
+  axisY: boolean("axis_y").notNull().default(true),
+  axisZ: boolean("axis_z").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

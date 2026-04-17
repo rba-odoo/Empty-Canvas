@@ -29,6 +29,7 @@ type ShelfType = {
   name: string;
   short: string; // 2-letter short form
   dims: { length: boolean; distance: boolean; depth: boolean };
+  axes: { x: boolean; y: boolean; z: boolean };
 };
 
 function getShelfFields(
@@ -396,6 +397,11 @@ function App() {
             distance: s?.dims?.distance ?? true,
             depth: s?.dims?.depth ?? true,
           },
+          axes: {
+            x: s?.axes?.x ?? true,
+            y: s?.axes?.y ?? true,
+            z: s?.axes?.z ?? true,
+          },
         }));
     } catch {
       return [];
@@ -426,6 +432,11 @@ function App() {
             distance: s?.dims?.distance ?? true,
             depth: s?.dims?.depth ?? true,
           },
+          axes: {
+            x: s?.axes?.x ?? true,
+            y: s?.axes?.y ?? true,
+            z: s?.axes?.z ?? true,
+          },
         }));
         setShelfTypes(normalized);
       })
@@ -444,6 +455,7 @@ function App() {
       name,
       short,
       dims: { length: true, distance: true, depth: true },
+      axes: { x: true, y: true, z: true },
     };
     setShelfTypes((prev) => [...prev, row]);
     setNewShelfName("");
@@ -499,6 +511,25 @@ function App() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dims: nextDims }),
+      }).catch(() => {});
+    }
+  }
+
+  function toggleShelfAxis(id: string, axis: DimAxis) {
+    let nextAxes: { x: boolean; y: boolean; z: boolean } | null = null;
+    setShelfTypes((prev) =>
+      prev.map((s) => {
+        if (s.id !== id) return s;
+        const cur = s.axes ?? { x: true, y: true, z: true };
+        nextAxes = { ...cur, [axis]: !cur[axis] };
+        return { ...s, axes: nextAxes };
+      }),
+    );
+    if (nextAxes) {
+      fetch(`${API_BASE}shelf-types/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ axes: nextAxes }),
       }).catch(() => {});
     }
   }
@@ -1147,6 +1178,21 @@ function App() {
                               className="h-3.5 w-3.5"
                             />
                             <span>{f.label}</span>
+                          </label>
+                        ))}
+                        <span className="mx-1 text-muted-foreground">|</span>
+                        {(["x", "y", "z"] as DimAxis[]).map((ax) => (
+                          <label
+                            key={ax}
+                            className="flex items-center gap-1 cursor-pointer select-none"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={sh.axes?.[ax] ?? true}
+                              onChange={() => toggleShelfAxis(sh.id, ax)}
+                              className="h-3.5 w-3.5"
+                            />
+                            <span className="uppercase">{ax}</span>
                           </label>
                         ))}
                       </div>
