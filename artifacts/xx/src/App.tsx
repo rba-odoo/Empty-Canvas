@@ -5,12 +5,11 @@ type ShapeKind = "square" | "triangle";
 type PlacedShape = {
   id: string;
   kind: ShapeKind;
-  x: number;
-  y: number;
-  size: number;
 };
 
 const SHAPE_SIZE = 80;
+const GAP = 12;
+const PAD = 16;
 
 function ShapeGlyph({ kind, size = SHAPE_SIZE }: { kind: ShapeKind; size?: number }) {
   if (kind === "square") {
@@ -41,21 +40,27 @@ function ShapeGlyph({ kind, size = SHAPE_SIZE }: { kind: ShapeKind; size?: numbe
   );
 }
 
+function computeLayout(count: number, canvasWidth: number) {
+  const cols = Math.max(
+    1,
+    Math.floor((canvasWidth - PAD * 2 + GAP) / (SHAPE_SIZE + GAP)),
+  );
+  return Array.from({ length: count }, (_, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    return {
+      x: PAD + col * (SHAPE_SIZE + GAP),
+      y: PAD + row * (SHAPE_SIZE + GAP),
+    };
+  });
+}
+
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
+  const [canvasWidth, setCanvasWidth] = useState(0);
 
-  // Drag state for moving an existing shape on the canvas
-  const moveRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(
-    null,
-  );
-  // Drag state for dragging a new shape from the palette onto the canvas
-  const createRef = useRef<{
-    kind: ShapeKind;
-    x: number;
-    y: number;
-    inside: boolean;
-  } | null>(null);
+  const createRef = useRef<{ kind: ShapeKind } | null>(null);
   const [ghost, setGhost] = useState<{
     kind: ShapeKind;
     x: number;
@@ -63,36 +68,19 @@ function App() {
   } | null>(null);
 
   useEffect(() => {
+    if (!canvasRef.current) return;
+    const el = canvasRef.current;
+    const ro = new ResizeObserver(() => {
+      setCanvasWidth(el.clientWidth);
+    });
+    ro.observe(el);
+    setCanvasWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
     function onPointerMove(e: PointerEvent) {
-      if (moveRef.current && canvasRef.current) {
-        const rect = canvasRef.current.getBoundingClientRect();
-        const id = moveRef.current.id;
-        const nx = e.clientX - rect.left - moveRef.current.offsetX;
-        const ny = e.clientY - rect.top - moveRef.current.offsetY;
-        setShapes((prev) =>
-          prev.map((s) =>
-            s.id === id
-              ? {
-                  ...s,
-                  x: Math.max(0, Math.min(rect.width - s.size, nx)),
-                  y: Math.max(0, Math.min(rect.height - s.size, ny)),
-                }
-              : s,
-          ),
-        );
-      }
       if (createRef.current) {
-        createRef.current.x = e.clientX;
-        createRef.current.y = e.clientY;
-        if (canvasRef.current) {
-          const rect = canvasRef.current.getBoundingClientRect();
-          const inside =
-            e.clientX >= rect.left &&
-            e.clientX <= rect.right &&
-            e.clientY >= rect.top &&
-            e.clientY <= rect.bottom;
-          createRef.current.inside = inside;
-        }
         setGhost({
           kind: createRef.current.kind,
           x: e.clientX,
@@ -111,19 +99,13 @@ function App() {
           e.clientY >= rect.top &&
           e.clientY <= rect.bottom
         ) {
-          const x = e.clientX - rect.left - SHAPE_SIZE / 2;
-          const y = e.clientY - rect.top - SHAPE_SIZE / 2;
           const newShape: PlacedShape = {
             id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
             kind,
-            x: Math.max(0, Math.min(rect.width - SHAPE_SIZE, x)),
-            y: Math.max(0, Math.min(rect.height - SHAPE_SIZE, y)),
-            size: SHAPE_SIZE,
           };
           setShapes((prev) => [...prev, newShape]);
         }
       }
-      moveRef.current = null;
       createRef.current = null;
       setGhost(null);
     }
@@ -138,25 +120,15 @@ function App() {
 
   function startCreateDrag(e: React.PointerEvent, kind: ShapeKind) {
     e.preventDefault();
-    createRef.current = { kind, x: e.clientX, y: e.clientY, inside: false };
+    createRef.current = { kind };
     setGhost({ kind, x: e.clientX, y: e.clientY });
-  }
-
-  function startMoveDrag(e: React.PointerEvent, shape: PlacedShape) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!canvasRef.current) return;
-    const rect = canvasRef.current.getBoundingClientRect();
-    moveRef.current = {
-      id: shape.id,
-      offsetX: e.clientX - rect.left - shape.x,
-      offsetY: e.clientY - rect.top - shape.y,
-    };
   }
 
   function clearCanvas() {
     setShapes([]);
   }
+
+  const layout = computeLayout(shapes.length, canvasWidth);
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
@@ -172,7 +144,6 @@ function App() {
       </header>
 
       <div className="flex flex-1 min-h-0">
-        {/* Canvas area */}
         <div className="flex-1 p-6 min-h-0">
           <div
             ref={canvasRef}
@@ -188,27 +159,27 @@ function App() {
                 Drag a shape from the right onto this canvas
               </div>
             )}
-            {shapes.map((s) => (
-              <div
-                key={s.id}
-                onPointerDown={(e) => startMoveDrag(e, s)}
-                style={{
-                  position: "absolute",
-                  left: s.x,
-                  top: s.y,
-                  width: s.size,
-                  height: s.size,
-                  cursor: "grab",
-                  touchAction: "none",
-                }}
-              >
-                <ShapeGlyph kind={s.kind} size={s.size} />
-              </div>
-            ))}
+            {shapes.map((s, i) => {
+              const pos = layout[i] ?? { x: PAD, y: PAD };
+              return (
+                <div
+                  key={s.id}
+                  style={{
+                    position: "absolute",
+                    left: pos.x,
+                    top: pos.y,
+                    width: SHAPE_SIZE,
+                    height: SHAPE_SIZE,
+                    transition: "left 220ms ease, top 220ms ease",
+                  }}
+                >
+                  <ShapeGlyph kind={s.kind} size={SHAPE_SIZE} />
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        {/* Right palette */}
         <aside className="w-56 border-l border-border bg-sidebar p-4 flex flex-col gap-4">
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Shapes
@@ -224,12 +195,12 @@ function App() {
             onPointerDown={startCreateDrag}
           />
           <p className="text-[11px] text-muted-foreground mt-auto leading-relaxed">
-            Drag a shape onto the canvas. Drag placed shapes to rearrange.
+            Drag a shape onto the canvas. Shapes snap into place in the order
+            you drop them.
           </p>
         </aside>
       </div>
 
-      {/* Floating ghost while creating */}
       {ghost && (
         <div
           style={{
