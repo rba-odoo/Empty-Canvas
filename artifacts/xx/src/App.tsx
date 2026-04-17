@@ -2257,7 +2257,8 @@ function App() {
                       y1={y1}
                       x2={x2}
                       y2={y2}
-                      className="stroke-foreground"
+                      stroke="currentColor"
+                      className="text-foreground"
                       strokeWidth={thick}
                       strokeLinecap="round"
                       pointerEvents="none"
