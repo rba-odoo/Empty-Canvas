@@ -26,7 +26,7 @@ type ShelfType = {
   id: string;
   name: string;
   short: string; // 2-letter short form
-  dims: { y: boolean; z: boolean };
+  dims: { x: boolean; y: boolean; z: boolean };
 };
 
 type DimAxis = "x" | "y" | "z";
@@ -371,6 +371,7 @@ function App() {
           name: s.name,
           short: typeof s.short === "string" ? s.short : "",
           dims: {
+            x: s?.dims?.x ?? true,
             y: s?.dims?.y ?? true,
             z: s?.dims?.z ?? true,
           },
@@ -382,9 +383,10 @@ function App() {
   const [newShelfName, setNewShelfName] = useState("");
   const [newShelfShort, setNewShelfShort] = useState("");
   const [newShelfDims, setNewShelfDims] = useState<{
+    x: boolean;
     y: boolean;
     z: boolean;
-  }>({ y: true, z: true });
+  }>({ x: true, y: true, z: true });
 
   useEffect(() => {
     try {
@@ -404,6 +406,7 @@ function App() {
           name: String(s.name ?? ""),
           short: String(s.short ?? ""),
           dims: {
+            x: s?.dims?.x ?? true,
             y: s?.dims?.y ?? true,
             z: s?.dims?.z ?? true,
           },
@@ -429,7 +432,7 @@ function App() {
     setShelfTypes((prev) => [...prev, row]);
     setNewShelfName("");
     setNewShelfShort("");
-    setNewShelfDims({ y: true, z: true });
+    setNewShelfDims({ x: true, y: true, z: true });
     fetch(`${API_BASE}shelf-types`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -461,12 +464,12 @@ function App() {
     );
   }
 
-  function toggleShelfDim(id: string, axis: "y" | "z") {
-    let nextDims: { y: boolean; z: boolean } | null = null;
+  function toggleShelfDim(id: string, axis: DimAxis) {
+    let nextDims: { x: boolean; y: boolean; z: boolean } | null = null;
     setShelfTypes((prev) =>
       prev.map((s) => {
         if (s.id !== id) return s;
-        const cur = s.dims ?? { y: true, z: true };
+        const cur = s.dims ?? { x: true, y: true, z: true };
         nextDims = { ...cur, [axis]: !cur[axis] };
         return { ...s, dims: nextDims };
       }),
@@ -1062,7 +1065,7 @@ function App() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 text-xs">
-                  {(["y", "z"] as const).map((ax) => (
+                  {(["x", "y", "z"] as DimAxis[]).map((ax) => (
                     <label
                       key={ax}
                       className="flex items-center gap-1 cursor-pointer select-none"
@@ -1133,7 +1136,7 @@ function App() {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-3 text-xs">
-                        {(["y", "z"] as const).map((ax) => (
+                        {(["x", "y", "z"] as DimAxis[]).map((ax) => (
                           <label
                             key={ax}
                             className="flex items-center gap-1 cursor-pointer select-none"
