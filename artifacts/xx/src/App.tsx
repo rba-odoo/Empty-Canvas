@@ -2354,6 +2354,7 @@ function App() {
                     height: h + padY * 2,
                     cursor: s.locked ? "not-allowed" : "grab",
                     touchAction: "none",
+                    zIndex: 40,
                     transition:
                       moveRef.current?.id === s.id
                         ? "none"
