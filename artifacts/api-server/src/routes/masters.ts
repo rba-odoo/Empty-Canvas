@@ -131,7 +131,7 @@ router.delete("/shelf-types/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
-const CONTRACTOR_FIELDS = [
+const CONTRACTOR_TEXT_FIELDS = [
   "name",
   "address",
   "panNo",
@@ -140,6 +140,9 @@ const CONTRACTOR_FIELDS = [
   "workNature",
   "email",
   "phoneNumber",
+  "aadharPhoto",
+  "panPhoto",
+  "gstPhoto",
 ] as const;
 
 router.get("/contractors", async (_req, res) => {
@@ -158,6 +161,10 @@ router.get("/contractors", async (_req, res) => {
       workNature: r.workNature,
       email: r.email,
       phoneNumber: r.phoneNumber,
+      extraPhones: Array.isArray(r.extraPhones) ? r.extraPhones : [],
+      aadharPhoto: r.aadharPhoto,
+      panPhoto: r.panPhoto,
+      gstPhoto: r.gstPhoto,
     })),
   );
 });
@@ -167,21 +174,31 @@ router.post("/contractors", async (req, res) => {
   if (!isNonEmpty(id) || !isNonEmpty(name)) {
     return res.status(400).json({ error: "invalid payload" });
   }
-  const row: Record<string, string> = { id: id.trim(), name: name.trim() };
-  for (const f of CONTRACTOR_FIELDS) {
+  const row: Record<string, unknown> = { id: id.trim(), name: name.trim() };
+  for (const f of CONTRACTOR_TEXT_FIELDS) {
     if (f === "name") continue;
     const v = req.body?.[f];
     if (typeof v === "string") row[f] = v;
+  }
+  if (Array.isArray(req.body?.extraPhones)) {
+    row.extraPhones = req.body.extraPhones.filter(
+      (s: unknown): s is string => typeof s === "string",
+    );
   }
   await db.insert(contractorsTable).values(row).onConflictDoNothing();
   res.json({ ok: true });
 });
 
 router.patch("/contractors/:id", async (req, res) => {
-  const update: Record<string, string> = {};
-  for (const f of CONTRACTOR_FIELDS) {
+  const update: Record<string, unknown> = {};
+  for (const f of CONTRACTOR_TEXT_FIELDS) {
     const v = req.body?.[f];
     if (typeof v === "string") update[f] = v;
+  }
+  if (Array.isArray(req.body?.extraPhones)) {
+    update.extraPhones = req.body.extraPhones.filter(
+      (s: unknown): s is string => typeof s === "string",
+    );
   }
   if (Object.keys(update).length === 0) return res.json({ ok: true });
   await db

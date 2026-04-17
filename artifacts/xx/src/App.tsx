@@ -56,23 +56,38 @@ type Contractor = {
   name: string;
   address: string;
   panNo: string;
+  panPhoto: string;
   gstNo: string;
+  gstPhoto: string;
   aadharNo: string;
+  aadharPhoto: string;
   activity: string;
   email: string;
   phoneNumber: string;
+  extraPhones: string[];
 };
 
+type ContractorTextField = Exclude<
+  keyof Contractor,
+  "id" | "extraPhones"
+>;
+
 const CONTRACTOR_FIELD_DEFS: {
-  key: keyof Omit<Contractor, "id">;
+  key: ContractorTextField;
   label: string;
   kind: "text" | "activity";
+  photoKey?: "panPhoto" | "gstPhoto" | "aadharPhoto";
 }[] = [
   { key: "name", label: "Name", kind: "text" },
   { key: "address", label: "Address", kind: "text" },
-  { key: "panNo", label: "PanNo", kind: "text" },
-  { key: "gstNo", label: "GstNo", kind: "text" },
-  { key: "aadharNo", label: "AadharNo", kind: "text" },
+  { key: "panNo", label: "PanNo", kind: "text", photoKey: "panPhoto" },
+  { key: "gstNo", label: "GstNo", kind: "text", photoKey: "gstPhoto" },
+  {
+    key: "aadharNo",
+    label: "AadharNo",
+    kind: "text",
+    photoKey: "aadharPhoto",
+  },
   { key: "activity", label: "Activity", kind: "activity" },
   { key: "email", label: "Email", kind: "text" },
   { key: "phoneNumber", label: "PhoneNumber", kind: "text" },
@@ -82,12 +97,25 @@ const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
   name: "",
   address: "",
   panNo: "",
+  panPhoto: "",
   gstNo: "",
+  gstPhoto: "",
   aadharNo: "",
+  aadharPhoto: "",
   activity: "",
   email: "",
   phoneNumber: "",
+  extraPhones: [],
 };
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
 
 type Activity = {
   id: string;
@@ -537,7 +565,16 @@ function App() {
     fetch(`${API_BASE}contractors`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        if (Array.isArray(rows)) setContractors(rows as Contractor[]);
+        if (Array.isArray(rows)) {
+          setContractors(
+            (rows as Partial<Contractor>[]).map((r) => ({
+              ...EMPTY_CONTRACTOR,
+              ...r,
+              id: String(r.id ?? ""),
+              extraPhones: Array.isArray(r.extraPhones) ? r.extraPhones : [],
+            })),
+          );
+        }
       })
       .catch(() => {});
   }, []);
@@ -559,15 +596,57 @@ function App() {
     }).catch(() => {});
   }
 
-  function updateContractor(
+  function updateContractor<K extends Exclude<keyof Contractor, "id">>(
     id: string,
-    field: keyof Omit<Contractor, "id">,
-    value: string,
+    field: K,
+    value: Contractor[K],
   ) {
     setContractors((prev) =>
       prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)),
     );
     debouncedPatch(`contractors/${id}`, { [field]: value });
+  }
+
+  function addExtraPhone(id: string) {
+    const target = contractors.find((c) => c.id === id);
+    if (!target) return;
+    updateContractor(id, "extraPhones", [...target.extraPhones, ""]);
+  }
+
+  function setExtraPhone(id: string, idx: number, value: string) {
+    const target = contractors.find((c) => c.id === id);
+    if (!target) return;
+    const next = target.extraPhones.map((p, i) => (i === idx ? value : p));
+    updateContractor(id, "extraPhones", next);
+  }
+
+  function removeExtraPhone(id: string, idx: number) {
+    const target = contractors.find((c) => c.id === id);
+    if (!target) return;
+    updateContractor(
+      id,
+      "extraPhones",
+      target.extraPhones.filter((_, i) => i !== idx),
+    );
+  }
+
+  async function pickPhotoForNew(
+    field: "panPhoto" | "gstPhoto" | "aadharPhoto",
+    file: File | null | undefined,
+  ) {
+    if (!file) return;
+    const data = await readFileAsDataUrl(file);
+    setNewContractor((c) => ({ ...c, [field]: data }));
+  }
+
+  async function pickPhotoForExisting(
+    id: string,
+    field: "panPhoto" | "gstPhoto" | "aadharPhoto",
+    file: File | null | undefined,
+  ) {
+    if (!file) return;
+    const data = await readFileAsDataUrl(file);
+    updateContractor(id, field, data);
   }
 
   function removeContractor(id: string) {
@@ -1705,49 +1784,163 @@ function App() {
                   Contractor
                 </div>
                 <div className="flex flex-col gap-3 mb-4 rounded-md border border-border bg-card p-4">
-                  {CONTRACTOR_FIELD_DEFS.map((f) => (
+                  {CONTRACTOR_FIELD_DEFS.map((f) => {
+                    const photoData = f.photoKey
+                      ? newContractor[f.photoKey]
+                      : "";
+                    return (
+                      <div key={f.key} className="flex flex-col gap-1.5">
+                        <div className="grid grid-cols-[120px_12px_1fr] items-center gap-2">
+                          <label className="text-xs font-medium">
+                            {f.label}
+                          </label>
+                          <span className="text-xs text-muted-foreground">
+                            :
+                          </span>
+                          {f.kind === "activity" ? (
+                            <select
+                              value={newContractor[f.key]}
+                              onChange={(e) =>
+                                setNewContractor((c) => ({
+                                  ...c,
+                                  [f.key]: e.target.value,
+                                }))
+                              }
+                              className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="">Select activity…</option>
+                              {activities.map((a) => (
+                                <option key={a.id} value={a.name}>
+                                  {a.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              type="text"
+                              value={newContractor[f.key]}
+                              onChange={(e) =>
+                                setNewContractor((c) => ({
+                                  ...c,
+                                  [f.key]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") addContractor();
+                              }}
+                              className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                            />
+                          )}
+                        </div>
+                        {f.photoKey && (
+                          <div className="grid grid-cols-[120px_12px_1fr] items-center gap-2">
+                            <span />
+                            <span />
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {photoData ? (
+                                <>
+                                  <img
+                                    src={photoData}
+                                    alt={`${f.label} photo`}
+                                    className="h-12 w-12 object-cover rounded border border-border"
+                                  />
+                                  <a
+                                    href={photoData}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-xs text-primary underline"
+                                  >
+                                    View
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setNewContractor((c) => ({
+                                        ...c,
+                                        [f.photoKey!]: "",
+                                      }))
+                                    }
+                                    className="text-xs text-muted-foreground hover:text-destructive"
+                                  >
+                                    Remove
+                                  </button>
+                                </>
+                              ) : (
+                                <label className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted cursor-pointer">
+                                  Attach photo
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) =>
+                                      pickPhotoForNew(
+                                        f.photoKey!,
+                                        e.target.files?.[0],
+                                      )
+                                    }
+                                  />
+                                </label>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {(newContractor.extraPhones ?? []).map((ph, idx) => (
                     <div
-                      key={f.key}
-                      className="grid grid-cols-[120px_12px_1fr] items-center gap-2"
+                      key={idx}
+                      className="grid grid-cols-[120px_12px_1fr_auto] items-center gap-2"
                     >
-                      <label className="text-xs font-medium">{f.label}</label>
+                      <label className="text-xs font-medium">
+                        Phone {idx + 2}
+                      </label>
                       <span className="text-xs text-muted-foreground">:</span>
-                      {f.kind === "activity" ? (
-                        <select
-                          value={newContractor[f.key]}
-                          onChange={(e) =>
-                            setNewContractor((c) => ({
-                              ...c,
-                              [f.key]: e.target.value,
-                            }))
-                          }
-                          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                        >
-                          <option value="">Select activity…</option>
-                          {activities.map((a) => (
-                            <option key={a.id} value={a.name}>
-                              {a.name}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          value={newContractor[f.key]}
-                          onChange={(e) =>
-                            setNewContractor((c) => ({
-                              ...c,
-                              [f.key]: e.target.value,
-                            }))
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") addContractor();
-                          }}
-                          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                        />
-                      )}
+                      <input
+                        type="text"
+                        value={ph}
+                        onChange={(e) =>
+                          setNewContractor((c) => ({
+                            ...c,
+                            extraPhones: c.extraPhones.map((p, i) =>
+                              i === idx ? e.target.value : p,
+                            ),
+                          }))
+                        }
+                        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewContractor((c) => ({
+                            ...c,
+                            extraPhones: c.extraPhones.filter(
+                              (_, i) => i !== idx,
+                            ),
+                          }))
+                        }
+                        className="text-xs text-muted-foreground hover:text-destructive"
+                      >
+                        Remove
+                      </button>
                     </div>
                   ))}
+                  <div className="grid grid-cols-[120px_12px_1fr] items-center gap-2">
+                    <span />
+                    <span />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewContractor((c) => ({
+                          ...c,
+                          extraPhones: [...c.extraPhones, ""],
+                        }))
+                      }
+                      className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted self-start w-fit"
+                    >
+                      + Add phone number
+                    </button>
+                  </div>
                   <div className="flex justify-end">
                     <button
                       type="button"
@@ -1789,54 +1982,171 @@ function App() {
                           </button>
                           {expanded && (
                             <div className="border-t border-border p-4 flex flex-col gap-3">
-                              {CONTRACTOR_FIELD_DEFS.map((f) => (
+                              {CONTRACTOR_FIELD_DEFS.map((f) => {
+                                const photoData = f.photoKey
+                                  ? c[f.photoKey]
+                                  : "";
+                                return (
+                                  <div
+                                    key={f.key}
+                                    className="flex flex-col gap-1.5"
+                                  >
+                                    <div className="grid grid-cols-[120px_12px_1fr] items-center gap-2">
+                                      <label className="text-xs font-medium">
+                                        {f.label}
+                                      </label>
+                                      <span className="text-xs text-muted-foreground">
+                                        :
+                                      </span>
+                                      {f.kind === "activity" ? (
+                                        <select
+                                          value={c[f.key]}
+                                          onChange={(e) =>
+                                            updateContractor(
+                                              c.id,
+                                              f.key,
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                        >
+                                          <option value="">
+                                            Select activity…
+                                          </option>
+                                          {activities.map((a) => (
+                                            <option key={a.id} value={a.name}>
+                                              {a.name}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      ) : (
+                                        <input
+                                          type="text"
+                                          value={c[f.key]}
+                                          onChange={(e) =>
+                                            updateContractor(
+                                              c.id,
+                                              f.key,
+                                              e.target.value,
+                                            )
+                                          }
+                                          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                        />
+                                      )}
+                                    </div>
+                                    {f.photoKey && (
+                                      <div className="grid grid-cols-[120px_12px_1fr] items-center gap-2">
+                                        <span />
+                                        <span />
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          {photoData ? (
+                                            <>
+                                              <img
+                                                src={photoData}
+                                                alt={`${f.label} photo`}
+                                                className="h-12 w-12 object-cover rounded border border-border"
+                                              />
+                                              <a
+                                                href={photoData}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="text-xs text-primary underline"
+                                              >
+                                                View
+                                              </a>
+                                              <label className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted cursor-pointer">
+                                                Replace
+                                                <input
+                                                  type="file"
+                                                  accept="image/*"
+                                                  className="hidden"
+                                                  onChange={(e) =>
+                                                    pickPhotoForExisting(
+                                                      c.id,
+                                                      f.photoKey!,
+                                                      e.target.files?.[0],
+                                                    )
+                                                  }
+                                                />
+                                              </label>
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  updateContractor(
+                                                    c.id,
+                                                    f.photoKey!,
+                                                    "",
+                                                  )
+                                                }
+                                                className="text-xs text-muted-foreground hover:text-destructive"
+                                              >
+                                                Remove
+                                              </button>
+                                            </>
+                                          ) : (
+                                            <label className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted cursor-pointer">
+                                              Attach photo
+                                              <input
+                                                type="file"
+                                                accept="image/*"
+                                                className="hidden"
+                                                onChange={(e) =>
+                                                  pickPhotoForExisting(
+                                                    c.id,
+                                                    f.photoKey!,
+                                                    e.target.files?.[0],
+                                                  )
+                                                }
+                                              />
+                                            </label>
+                                          )}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                              {(c.extraPhones ?? []).map((ph, idx) => (
                                 <div
-                                  key={f.key}
-                                  className="grid grid-cols-[120px_12px_1fr] items-center gap-2"
+                                  key={idx}
+                                  className="grid grid-cols-[120px_12px_1fr_auto] items-center gap-2"
                                 >
                                   <label className="text-xs font-medium">
-                                    {f.label}
+                                    Phone {idx + 2}
                                   </label>
                                   <span className="text-xs text-muted-foreground">
                                     :
                                   </span>
-                                  {f.kind === "activity" ? (
-                                    <select
-                                      value={c[f.key]}
-                                      onChange={(e) =>
-                                        updateContractor(
-                                          c.id,
-                                          f.key,
-                                          e.target.value,
-                                        )
-                                      }
-                                      className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                                    >
-                                      <option value="">
-                                        Select activity…
-                                      </option>
-                                      {activities.map((a) => (
-                                        <option key={a.id} value={a.name}>
-                                          {a.name}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  ) : (
-                                    <input
-                                      type="text"
-                                      value={c[f.key]}
-                                      onChange={(e) =>
-                                        updateContractor(
-                                          c.id,
-                                          f.key,
-                                          e.target.value,
-                                        )
-                                      }
-                                      className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                                    />
-                                  )}
+                                  <input
+                                    type="text"
+                                    value={ph}
+                                    onChange={(e) =>
+                                      setExtraPhone(c.id, idx, e.target.value)
+                                    }
+                                    className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      removeExtraPhone(c.id, idx)
+                                    }
+                                    className="text-xs text-muted-foreground hover:text-destructive"
+                                  >
+                                    Remove
+                                  </button>
                                 </div>
                               ))}
+                              <div className="grid grid-cols-[120px_12px_1fr] items-center gap-2">
+                                <span />
+                                <span />
+                                <button
+                                  type="button"
+                                  onClick={() => addExtraPhone(c.id)}
+                                  className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted self-start w-fit"
+                                >
+                                  + Add phone number
+                                </button>
+                              </div>
                               <div className="flex justify-end">
                                 <button
                                   type="button"

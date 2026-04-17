@@ -33,6 +33,10 @@ export const contractorsTable = pgTable("contractors", {
   workNature: text("work_nature").notNull().default(""),
   email: text("email").notNull().default(""),
   phoneNumber: text("phone_number").notNull().default(""),
+  extraPhones: jsonb("extra_phones").$type<string[]>().notNull().default([]),
+  aadharPhoto: text("aadhar_photo").notNull().default(""),
+  panPhoto: text("pan_photo").notNull().default(""),
+  gstPhoto: text("gst_photo").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
