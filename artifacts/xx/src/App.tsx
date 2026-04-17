@@ -170,28 +170,21 @@ function ShapeGlyph({
     );
   }
   if (kind === "drawer") {
-    const handleY = 2 + (height - 4) * 0.28;
-    const handleInset = Math.max(6, width * 0.25);
+    const fontSize = Math.max(12, Math.min(width, height) * 0.7);
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        <rect
-          x="2"
-          y="2"
-          width={width - 4}
-          height={height - 4}
-          fill="none"
-          className="stroke-foreground"
-          strokeWidth="2"
-        />
-        <line
-          x1={handleInset}
-          y1={handleY}
-          x2={width - handleInset}
-          y2={handleY}
-          className="stroke-foreground"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
+        <text
+          x="50%"
+          y="50%"
+          textAnchor="middle"
+          dominantBaseline="central"
+          className="fill-foreground"
+          fontSize={fontSize}
+          fontWeight="600"
+          fontFamily="ui-sans-serif, system-ui, sans-serif"
+        >
+          D
+        </text>
       </svg>
     );
   }
@@ -1951,9 +1944,10 @@ function App() {
                 ? `${baseLabel} · ${type.short}`
                 : baseLabel;
               const isLine = s.kind === "line";
+              const isDrawer = s.kind === "drawer";
               const lineDir: "right" | "bottom" =
                 (s.orientation ?? "h") === "h" ? "right" : "bottom";
-              const lineBtnPos =
+              const centerBtnPos =
                 "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2";
               const HIT_PAD = 8;
               const isHorizLine = isLine && (s.orientation ?? "h") === "h";
@@ -1990,8 +1984,16 @@ function App() {
                   >
                     <ShapeGlyph kind={s.kind} width={w} height={h} />
                   </div>
-                  {!isLine && (
+                  {!isLine && !isDrawer && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
+                      {label}
+                    </div>
+                  )}
+                  {isDrawer && (
+                    <div
+                      className="absolute pointer-events-none text-[10px] font-medium text-foreground whitespace-nowrap"
+                      style={{ left: "50%", top: -14, transform: "translateX(-50%)" }}
+                    >
                       {label}
                     </div>
                   )}
@@ -2007,7 +2009,20 @@ function App() {
                       {label}
                     </div>
                   )}
-                  {isLine ? (
+                  {isDrawer ? (
+                    <button
+                      type="button"
+                      title="Add right"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addAdjacent(s.id, "right");
+                      }}
+                      className={`absolute ${centerBtnPos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
+                    >
+                      +
+                    </button>
+                  ) : isLine ? (
                     <>
                       <button
                         type="button"
@@ -2017,7 +2032,7 @@ function App() {
                           e.stopPropagation();
                           addAdjacent(s.id, lineDir);
                         }}
-                        className={`absolute ${lineBtnPos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
+                        className={`absolute ${centerBtnPos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
                       >
                         +
                       </button>
