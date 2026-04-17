@@ -2336,9 +2336,7 @@ function App() {
               const lineDir: "right" | "bottom" =
                 (s.orientation ?? "h") === "h" ? "right" : "bottom";
               const lineBtnPos =
-                lineDir === "right"
-                  ? "-right-3 top-1/2 -translate-y-1/2"
-                  : "left-1/2 -bottom-3 -translate-x-1/2";
+                "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2";
               const HIT_PAD = 8;
               const isHorizLine = isLine && (s.orientation ?? "h") === "h";
               const isVertLine = isLine && (s.orientation ?? "h") === "v";
@@ -2400,7 +2398,7 @@ function App() {
                           e.stopPropagation();
                           addAdjacent(s.id, lineDir);
                         }}
-                        className={`absolute ${lineBtnPos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
+                        className={`absolute ${lineBtnPos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
                       >
                         +
                       </button>
@@ -2421,7 +2419,7 @@ function App() {
                             ? { right: -22, top: "50%", transform: "translateY(-50%)" }
                             : { bottom: -22, left: "50%", transform: "translateX(-50%)" }
                         }
-                        className="absolute h-5 w-5 rounded-md border border-border bg-background text-foreground text-[11px] leading-none flex items-center justify-center opacity-50 hover:opacity-100 transition-opacity cursor-pointer"
+                        className="absolute h-5 w-5 rounded-md border border-green-700 bg-green-500 hover:bg-green-600 text-white text-[11px] leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
                       >
                         ⟲
                       </button>
@@ -2445,7 +2443,7 @@ function App() {
                             e.stopPropagation();
                             addAdjacent(s.id, dir);
                           }}
-                          className={`absolute ${pos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
+                          className={`absolute ${pos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-60 hover:opacity-100 transition-opacity cursor-pointer`}
                         >
                           +
                         </button>
@@ -2476,7 +2474,7 @@ function App() {
                                 });
                               }}
                               style={{ height: 9, width: 9, fontSize: 8 }}
-                              className="rounded-full bg-red-600 hover:bg-red-700 text-white font-bold leading-none flex items-center justify-center shadow cursor-pointer"
+                              className="rounded-full bg-green-500 hover:bg-green-600 text-white font-bold leading-none flex items-center justify-center shadow cursor-pointer"
                             >
                               {sign}
                             </button>
