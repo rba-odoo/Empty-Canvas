@@ -150,7 +150,7 @@ const SCALE = 100; // px per meter  (e.g. 0.8m → 80px)
 const MIN_PX = 24;
 const MAX_PX = 600;
 
-const LINE_THIN_PX = 6;
+const LINE_THIN_PX = 2;
 function lineLengthPx(s: PlacedShape) {
   if (s.dimX > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimX * SCALE));
   return DEFAULT_SIZE;
