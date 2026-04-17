@@ -144,13 +144,15 @@ function App() {
 
   function addType() {
     const name = newTypeName.trim();
+    const short = newTypeShort.trim().toUpperCase();
     if (!name) return;
+    if (short.length !== 2 || !/^[A-Z]{2}$/.test(short)) return;
     setTypes((prev) => [
       ...prev,
       {
         id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name,
-        short: newTypeShort.trim().slice(0, 2).toUpperCase(),
+        short,
         dims: { ...newTypeDims },
       },
     ]);
@@ -461,11 +463,21 @@ function App() {
                   <button
                     type="button"
                     onClick={addType}
-                    className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0"
+                    disabled={
+                      !newTypeName.trim() ||
+                      !/^[A-Za-z]{2}$/.test(newTypeShort.trim())
+                    }
+                    className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   >
                     Add
                   </button>
                 </div>
+                {newTypeName.trim() &&
+                  !/^[A-Za-z]{2}$/.test(newTypeShort.trim()) && (
+                    <p className="text-[10px] text-destructive">
+                      Short code must be exactly 2 letters.
+                    </p>
+                  )}
               </div>
               {types.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground">
