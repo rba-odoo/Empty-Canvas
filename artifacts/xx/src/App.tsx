@@ -30,6 +30,8 @@ type ShelfType = {
 
 type DimAxis = "x" | "y" | "z";
 
+const API_BASE = `${import.meta.env.BASE_URL}api/`;
+
 const DEFAULT_SIZE = 80;
 const SNAP_DISTANCE = 24;
 const SCALE = 100; // px per meter  (e.g. 0.8m → 80px)
@@ -249,6 +251,24 @@ function App() {
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
+  const patchTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
+  function debouncedPatch(path: string, body: Record<string, unknown>) {
+    const key = path;
+    const existing = patchTimers.current.get(key);
+    if (existing) clearTimeout(existing);
+    const t = setTimeout(() => {
+      patchTimers.current.delete(key);
+      fetch(`${API_BASE}${path}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).catch(() => {});
+    }, 400);
+    patchTimers.current.set(key, t);
+  }
+
   useEffect(() => {
     if (!canvasRef.current) return;
     const el = canvasRef.current;
@@ -313,6 +333,18 @@ function App() {
     }
   }, [types]);
 
+  // Load types from server on mount; server is the source of truth.
+  useEffect(() => {
+    fetch(`${API_BASE}types`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setTypes(rows as TypeItem[]);
+      })
+      .catch(() => {
+        // offline — fall back to localStorage cache already loaded
+      });
+  }, []);
+
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
 
@@ -353,27 +385,42 @@ function App() {
     }
   }, [shelfTypes]);
 
+  useEffect(() => {
+    fetch(`${API_BASE}shelf-types`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setShelfTypes(rows as ShelfType[]);
+      })
+      .catch(() => {
+        // offline — fall back to localStorage cache
+      });
+  }, []);
+
   function addShelfType() {
     const name = newShelfName.trim();
     const short = newShelfShort.trim().toUpperCase();
     if (!name) return;
     if (short.length !== 2 || !/^[A-Z]{2}$/.test(short)) return;
-    setShelfTypes((prev) => [
-      ...prev,
-      {
-        id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        short,
-      },
-    ]);
+    const row: ShelfType = {
+      id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      short,
+    };
+    setShelfTypes((prev) => [...prev, row]);
     setNewShelfName("");
     setNewShelfShort("");
+    fetch(`${API_BASE}shelf-types`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
   }
 
   function renameShelfType(id: string, name: string) {
     setShelfTypes((prev) =>
       prev.map((s) => (s.id === id ? { ...s, name } : s)),
     );
+    debouncedPatch(`shelf-types/${id}`, { name });
   }
 
   function setShelfShort(id: string, short: string) {
@@ -381,10 +428,16 @@ function App() {
     setShelfTypes((prev) =>
       prev.map((s) => (s.id === id ? { ...s, short: cleaned } : s)),
     );
+    if (/^[A-Z]{2}$/.test(cleaned)) {
+      debouncedPatch(`shelf-types/${id}`, { short: cleaned });
+    }
   }
 
   function removeShelfType(id: string) {
     setShelfTypes((prev) => prev.filter((s) => s.id !== id));
+    fetch(`${API_BASE}shelf-types/${id}`, { method: "DELETE" }).catch(
+      () => {},
+    );
   }
 
   function addType() {
@@ -392,26 +445,39 @@ function App() {
     const short = newTypeShort.trim().toUpperCase();
     if (!name) return;
     if (short.length !== 2 || !/^[A-Z]{2}$/.test(short)) return;
-    setTypes((prev) => [
-      ...prev,
-      {
-        id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        short,
-        dims: { ...newTypeDims },
-      },
-    ]);
+    const row: TypeItem = {
+      id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      short,
+      dims: { ...newTypeDims },
+    };
+    setTypes((prev) => [...prev, row]);
     setNewTypeName("");
     setNewTypeShort("");
     setNewTypeDims({ x: true, y: true, z: true });
+    fetch(`${API_BASE}types`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
   }
 
   function toggleTypeDim(id: string, axis: DimAxis) {
+    let nextDims: { x: boolean; y: boolean; z: boolean } | null = null;
     setTypes((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, dims: { ...t.dims, [axis]: !t.dims[axis] } } : t,
-      ),
+      prev.map((t) => {
+        if (t.id !== id) return t;
+        nextDims = { ...t.dims, [axis]: !t.dims[axis] };
+        return { ...t, dims: nextDims };
+      }),
     );
+    if (nextDims) {
+      fetch(`${API_BASE}types/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dims: nextDims }),
+      }).catch(() => {});
+    }
   }
 
   function removeType(id: string) {
@@ -419,10 +485,12 @@ function App() {
     setShapes((prev) =>
       prev.map((s) => (s.typeId === id ? { ...s, typeId: "" } : s)),
     );
+    fetch(`${API_BASE}types/${id}`, { method: "DELETE" }).catch(() => {});
   }
 
   function renameType(id: string, name: string) {
     setTypes((prev) => prev.map((t) => (t.id === id ? { ...t, name } : t)));
+    debouncedPatch(`types/${id}`, { name });
   }
 
   function setTypeShort(id: string, short: string) {
@@ -430,6 +498,9 @@ function App() {
     setTypes((prev) =>
       prev.map((t) => (t.id === id ? { ...t, short: cleaned } : t)),
     );
+    if (/^[A-Z]{2}$/.test(cleaned)) {
+      debouncedPatch(`types/${id}`, { short: cleaned });
+    }
   }
 
   function setShapeType(id: string, typeId: string) {
