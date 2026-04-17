@@ -7,9 +7,15 @@ type PlacedShape = {
   kind: ShapeKind;
   x: number;
   y: number;
-  dimX: number; // width  (mm)
-  dimY: number; // depth  (mm)  — informational, not visualized in 2D
-  dimZ: number; // height (mm)
+  dimX: number; // width  (m)
+  dimY: number; // depth  (m)  — informational, not visualized in 2D
+  dimZ: number; // height (m)
+  typeId: string; // references TypeItem.id
+};
+
+type TypeItem = {
+  id: string;
+  name: string;
 };
 
 const DEFAULT_SIZE = 80;
@@ -122,6 +128,35 @@ function snapToNeighbors(
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
+  const [types, setTypes] = useState<TypeItem[]>([]);
+  const [newTypeName, setNewTypeName] = useState("");
+
+  function addType() {
+    const name = newTypeName.trim();
+    if (!name) return;
+    setTypes((prev) => [
+      ...prev,
+      { id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name },
+    ]);
+    setNewTypeName("");
+  }
+
+  function removeType(id: string) {
+    setTypes((prev) => prev.filter((t) => t.id !== id));
+    setShapes((prev) =>
+      prev.map((s) => (s.typeId === id ? { ...s, typeId: "" } : s)),
+    );
+  }
+
+  function renameType(id: string, name: string) {
+    setTypes((prev) => prev.map((t) => (t.id === id ? { ...t, name } : t)));
+  }
+
+  function setShapeType(id: string, typeId: string) {
+    setShapes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, typeId } : s)),
+    );
+  }
 
   const moveRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(
     null,
@@ -203,6 +238,7 @@ function App() {
                 dimX: 0,
                 dimY: 0,
                 dimZ: 0,
+                typeId: "",
               },
             ];
           });
@@ -332,28 +368,83 @@ function App() {
             </div>
           </div>
 
-          <div className="p-4 flex-1 min-h-0 overflow-y-auto">
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-              Dimensions (m)
-            </div>
-            {shapes.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                Drop shapes onto the canvas to set their X, Y and Z dimensions
-                here. Boxes will scale to match.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {shapes.map((s, i) => (
-                  <DimensionRow
-                    key={s.id}
-                    label={`B${i + 1}`}
-                    shape={s}
-                    onChange={(k, v) => updateDim(s.id, k, v)}
-                    onRemove={() => removeShape(s.id)}
-                  />
-                ))}
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <div className="p-4 border-b border-border">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+                Type Master
               </div>
-            )}
+              <div className="flex gap-2 mb-2">
+                <input
+                  type="text"
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addType();
+                  }}
+                  placeholder="Add type (e.g. Single Door)"
+                  className="flex-1 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <button
+                  type="button"
+                  onClick={addType}
+                  className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted"
+                >
+                  Add
+                </button>
+              </div>
+              {types.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">
+                  No types yet. Add some — they'll show up in every B# dropdown
+                  below.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {types.map((t) => (
+                    <li key={t.id} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={t.name}
+                        onChange={(e) => renameType(t.id, e.target.value)}
+                        className="flex-1 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeType(t.id)}
+                        className="text-[10px] text-muted-foreground hover:text-foreground"
+                      >
+                        Remove
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="p-4">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+                Dimensions (m)
+              </div>
+              {shapes.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  Drop shapes onto the canvas to set their X, Y and Z
+                  dimensions here. Boxes will scale to match.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {shapes.map((s, i) => (
+                    <DimensionRow
+                      key={s.id}
+                      label={`B${i + 1}`}
+                      shape={s}
+                      types={types}
+                      onChange={(k, v) => updateDim(s.id, k, v)}
+                      onTypeChange={(tid) => setShapeType(s.id, tid)}
+                      onRemove={() => removeShape(s.id)}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </aside>
       </div>
@@ -408,12 +499,16 @@ function PaletteItem({
 function DimensionRow({
   label,
   shape,
+  types,
   onChange,
+  onTypeChange,
   onRemove,
 }: {
   label: string;
   shape: PlacedShape;
+  types: TypeItem[];
   onChange: (key: "dimX" | "dimY" | "dimZ", value: number) => void;
+  onTypeChange: (typeId: string) => void;
   onRemove: () => void;
 }) {
   return (
@@ -428,6 +523,21 @@ function DimensionRow({
           Remove
         </button>
       </div>
+      <label className="flex flex-col gap-1 mb-2">
+        <span className="text-[10px] text-muted-foreground">Type</span>
+        <select
+          value={shape.typeId}
+          onChange={(e) => onTypeChange(e.target.value)}
+          className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+        >
+          <option value="">— Select type —</option>
+          {types.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name || "(unnamed)"}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="grid grid-cols-3 gap-2">
         <DimInput
           label="X"
