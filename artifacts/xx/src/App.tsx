@@ -129,6 +129,110 @@ function snapToNeighbors(
   return { x: bestX, y: bestY };
 }
 
+function AxesOverlay() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+
+  useEffect(() => {
+    if (!ref.current) return;
+    const el = ref.current;
+    const ro = new ResizeObserver(() => {
+      setSize({ w: el.clientWidth, h: el.clientHeight });
+    });
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const xTicks: number[] = [];
+  const yTicks: number[] = [];
+  for (let i = 0; i * SCALE <= size.w; i++) xTicks.push(i);
+  for (let i = 0; i * SCALE <= size.h; i++) yTicks.push(i);
+
+  return (
+    <div ref={ref} className="absolute inset-0 pointer-events-none">
+      {size.w > 0 && size.h > 0 && (
+        <svg
+          width={size.w}
+          height={size.h}
+          className="absolute inset-0"
+          style={{ overflow: "visible" }}
+        >
+          <line
+            x1={0}
+            y1={0}
+            x2={size.w}
+            y2={0}
+            className="stroke-foreground"
+            strokeWidth={1.5}
+          />
+          <line
+            x1={0}
+            y1={0}
+            x2={0}
+            y2={size.h}
+            className="stroke-foreground"
+            strokeWidth={1.5}
+          />
+          {xTicks.map((i) => (
+            <g key={`x${i}`}>
+              <line
+                x1={i * SCALE}
+                y1={0}
+                x2={i * SCALE}
+                y2={i === 0 ? 8 : 5}
+                className="stroke-foreground"
+                strokeWidth={1}
+              />
+              {i > 0 && (
+                <text
+                  x={i * SCALE}
+                  y={16}
+                  textAnchor="middle"
+                  className="fill-muted-foreground"
+                  style={{ fontSize: 9 }}
+                >
+                  {i}m
+                </text>
+              )}
+            </g>
+          ))}
+          {yTicks.map((i) => (
+            <g key={`y${i}`}>
+              <line
+                x1={0}
+                y1={i * SCALE}
+                x2={i === 0 ? 8 : 5}
+                y2={i * SCALE}
+                className="stroke-foreground"
+                strokeWidth={1}
+              />
+              {i > 0 && (
+                <text
+                  x={8}
+                  y={i * SCALE + 3}
+                  className="fill-muted-foreground"
+                  style={{ fontSize: 9 }}
+                >
+                  {i}m
+                </text>
+              )}
+            </g>
+          ))}
+          <text
+            x={4}
+            y={-4}
+            className="fill-muted-foreground"
+            style={{ fontSize: 9 }}
+          >
+            0
+          </text>
+        </svg>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
@@ -254,15 +358,18 @@ function App() {
           const rawX = e.clientX - rect.left - DEFAULT_SIZE / 2;
           const rawY = e.clientY - rect.top - DEFAULT_SIZE / 2;
           setShapes((prev) => {
-            const snapped = snapToNeighbors(
-              rawX,
-              rawY,
-              DEFAULT_SIZE,
-              DEFAULT_SIZE,
-              prev,
-              rect.width,
-              rect.height,
-            );
+            const snapped =
+              prev.length === 0
+                ? { x: 0, y: 0 }
+                : snapToNeighbors(
+                    rawX,
+                    rawY,
+                    DEFAULT_SIZE,
+                    DEFAULT_SIZE,
+                    prev,
+                    rect.width,
+                    rect.height,
+                  );
             return [
               ...prev,
               {
@@ -345,12 +452,15 @@ function App() {
             style={{
               backgroundImage:
                 "radial-gradient(hsl(var(--border)) 1px, transparent 1px)",
-              backgroundSize: "20px 20px",
+              backgroundSize: `${SCALE}px ${SCALE}px`,
+              backgroundPosition: "0 0",
             }}
           >
+            <AxesOverlay />
             {shapes.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground pointer-events-none">
-                Drag a shape from the right onto this canvas
+                Drag a shape from the right onto this canvas — first one snaps
+                to origin (0, 0)
               </div>
             )}
             {shapes.map((s, i) => {
