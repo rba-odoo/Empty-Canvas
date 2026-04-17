@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import ProjectManagement from "./ProjectManagement";
 
-type ShapeKind = "square" | "triangle";
+type ShapeKind = "square" | "triangle" | "line";
 
 type PlacedShape = {
   id: string;
@@ -178,6 +178,21 @@ function ShapeGlyph({
           fill="none"
           className="stroke-foreground"
           strokeWidth="2"
+        />
+      </svg>
+    );
+  }
+  if (kind === "line") {
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        <line
+          x1="2"
+          y1={height / 2}
+          x2={width - 2}
+          y2={height / 2}
+          className="stroke-foreground"
+          strokeWidth="2"
+          strokeLinecap="round"
         />
       </svg>
     );
@@ -2375,8 +2390,8 @@ function App() {
                 onPointerDown={startCreateDrag}
               />
               <PaletteItem
-                label="Right Triangle"
-                kind="triangle"
+                label="Line"
+                kind="line"
                 onPointerDown={startCreateDrag}
               />
             </div>
