@@ -354,6 +354,10 @@ function App() {
             {shapes.map((s, i) => {
               const w = shapeWidth(s);
               const h = shapeHeight(s);
+              const type = types.find((t) => t.id === s.typeId);
+              const label = type?.short
+                ? `B${i + 1} · ${type.short}`
+                : `B${i + 1}`;
               return (
                 <div
                   key={s.id}
@@ -374,7 +378,7 @@ function App() {
                 >
                   <ShapeGlyph kind={s.kind} width={w} height={h} />
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
-                    B{i + 1}
+                    {label}
                   </div>
                 </div>
               );
