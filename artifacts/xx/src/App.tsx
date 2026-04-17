@@ -1064,64 +1064,78 @@ function DimensionRow({
       </label>
       {(() => {
         const selected = types.find((t) => t.id === shape.typeId);
-        const allowed = selected
-          ? selected.dims
-          : { x: true, y: true, z: true };
-        const visible: DimAxis[] = (["x", "y", "z"] as DimAxis[]).filter(
-          (ax) => allowed[ax],
-        );
-        if (visible.length === 0) {
+        if (!selected) {
           return (
             <p className="text-[11px] text-muted-foreground">
-              This type has no dimensions.
+              Select a type above to enter dimensions and move values.
             </p>
           );
         }
+        const allowed = selected.dims;
+        const visible: DimAxis[] = (["x", "y", "z"] as DimAxis[]).filter(
+          (ax) => allowed[ax],
+        );
         return (
-          <div
-            className="grid gap-2"
-            style={{
-              gridTemplateColumns: `repeat(${visible.length}, minmax(0, 1fr))`,
-            }}
-          >
-            {visible.map((ax) => {
-              const key = (ax === "x"
-                ? "dimX"
-                : ax === "y"
-                  ? "dimY"
-                  : "dimZ") as "dimX" | "dimY" | "dimZ";
-              return (
-                <DimInput
-                  key={ax}
-                  label={ax.toUpperCase()}
-                  value={shape[key]}
-                  onChange={(v) => onChange(key, v)}
-                />
-              );
-            })}
-          </div>
+          <>
+            {visible.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground">
+                This type has no dimensions.
+              </p>
+            ) : (
+              <div
+                className="grid gap-2"
+                style={{
+                  gridTemplateColumns: `repeat(${visible.length}, minmax(0, 1fr))`,
+                }}
+              >
+                {visible.map((ax) => {
+                  const key = (ax === "x"
+                    ? "dimX"
+                    : ax === "y"
+                      ? "dimY"
+                      : "dimZ") as "dimX" | "dimY" | "dimZ";
+                  return (
+                    <DimInput
+                      key={ax}
+                      label={ax.toUpperCase()}
+                      value={shape[key]}
+                      onChange={(v) => onChange(key, v)}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="mt-3 pt-3 border-t border-border">
+              <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">
+                Move (m)
+              </div>
+              <div
+                className="grid gap-2"
+                style={{
+                  gridTemplateColumns: `repeat(${
+                    visible.length || 1
+                  }, minmax(0, 1fr))`,
+                }}
+              >
+                {visible.map((ax) => {
+                  const val =
+                    ax === "x" ? moveX : ax === "y" ? moveY : moveZ;
+                  return (
+                    <DimInput
+                      key={ax}
+                      label={ax.toUpperCase()}
+                      value={val}
+                      onChange={(v) => onMove(ax, v)}
+                      tone="danger"
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </>
         );
       })()}
-
-      <div className="mt-3 pt-3 border-t border-border">
-        <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">
-          Move (m)
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {(["x", "y", "z"] as DimAxis[]).map((ax) => {
-            const val = ax === "x" ? moveX : ax === "y" ? moveY : moveZ;
-            return (
-              <DimInput
-                key={ax}
-                label={ax.toUpperCase()}
-                value={val}
-                onChange={(v) => onMove(ax, v)}
-                tone="danger"
-              />
-            );
-          })}
-        </div>
-      </div>
     </div>
   );
 }
