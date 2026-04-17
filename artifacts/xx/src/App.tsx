@@ -160,9 +160,9 @@ function AxesOverlay() {
         >
           <line
             x1={0}
-            y1={0}
+            y1={size.h}
             x2={size.w}
-            y2={0}
+            y2={size.h}
             stroke="#22d3ee"
             strokeWidth={2}
           />
@@ -178,16 +178,16 @@ function AxesOverlay() {
             <g key={`x${i}`}>
               <line
                 x1={i * SCALE}
-                y1={0}
+                y1={size.h}
                 x2={i * SCALE}
-                y2={i === 0 ? 8 : 5}
+                y2={size.h - (i === 0 ? 8 : 5)}
                 stroke="#22d3ee"
                 strokeWidth={1}
               />
               {i > 0 && (
                 <text
                   x={i * SCALE}
-                  y={16}
+                  y={size.h - 8}
                   textAnchor="middle"
                   className="fill-muted-foreground"
                   style={{ fontSize: 9 }}
@@ -201,16 +201,16 @@ function AxesOverlay() {
             <g key={`y${i}`}>
               <line
                 x1={0}
-                y1={i * SCALE}
+                y1={size.h - i * SCALE}
                 x2={i === 0 ? 8 : 5}
-                y2={i * SCALE}
+                y2={size.h - i * SCALE}
                 stroke="#22c55e"
                 strokeWidth={1}
               />
               {i > 0 && (
                 <text
                   x={8}
-                  y={i * SCALE + 3}
+                  y={size.h - i * SCALE + 3}
                   className="fill-muted-foreground"
                   style={{ fontSize: 9 }}
                 >
@@ -221,7 +221,7 @@ function AxesOverlay() {
           ))}
           <text
             x={4}
-            y={-4}
+            y={size.h - 4}
             className="fill-muted-foreground"
             style={{ fontSize: 9 }}
           >
@@ -360,7 +360,7 @@ function App() {
           setShapes((prev) => {
             const snapped =
               prev.length === 0
-                ? { x: 0, y: 0 }
+                ? { x: 0, y: rect.height - DEFAULT_SIZE }
                 : snapToNeighbors(
                     rawX,
                     rawY,
