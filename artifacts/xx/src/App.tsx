@@ -31,11 +31,24 @@ type ShelfType = {
   dims: { length: boolean; distance: boolean; depth: boolean };
 };
 
-const SHELF_FIELDS: { key: ShelfFieldKey; label: string }[] = [
-  { key: "length", label: "Length" },
-  { key: "distance", label: "Distance" },
-  { key: "depth", label: "Depth" },
-];
+function getShelfFields(
+  name: string,
+): { key: ShelfFieldKey; label: string }[] {
+  const n = name.trim().toLowerCase();
+  const isFull = n.includes("full");
+  const isVertical = n.includes("vertical");
+  if (isFull) {
+    return [
+      { key: "distance", label: "Distance" },
+      { key: "depth", label: "Depth" },
+    ];
+  }
+  return [
+    { key: "length", label: isVertical ? "Height" : "Length" },
+    { key: "distance", label: "Distance" },
+    { key: "depth", label: "Depth" },
+  ];
+}
 
 type DimAxis = "x" | "y" | "z";
 
@@ -1122,7 +1135,7 @@ function App() {
                     </div>
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-3 text-xs flex-wrap">
-                        {SHELF_FIELDS.map((f) => (
+                        {getShelfFields(sh.name).map((f) => (
                           <label
                             key={f.key}
                             className="flex items-center gap-1 cursor-pointer select-none"
