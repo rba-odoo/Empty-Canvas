@@ -1592,10 +1592,13 @@ function CopyLinePicker({
   return (
     <div
       className="fixed inset-0 z-[100] bg-black/40 flex items-center justify-center p-4"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         className="w-full max-w-sm bg-background rounded-lg border border-border shadow-xl p-5 flex flex-col gap-4"
+        onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
