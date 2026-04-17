@@ -154,17 +154,15 @@ function ShapeGlyph({
     );
   }
   if (kind === "line") {
-    const cy = height / 2;
+    const thick = 2;
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        <line
-          x1="2"
-          y1={cy}
-          x2={width - 2}
-          y2={cy}
-          className="stroke-foreground"
-          strokeWidth="2"
-          strokeLinecap="round"
+        <rect
+          x="0"
+          y={(height - thick) / 2}
+          width={width}
+          height={thick}
+          className="fill-foreground"
         />
       </svg>
     );
@@ -1989,14 +1987,6 @@ function App() {
                       {label}
                     </div>
                   )}
-                  {isDrawer && (
-                    <div
-                      className="absolute pointer-events-none text-[10px] font-medium text-foreground whitespace-nowrap"
-                      style={{ left: "50%", top: -14, transform: "translateX(-50%)" }}
-                    >
-                      {label}
-                    </div>
-                  )}
                   {isLine && (
                     <div
                       className="absolute pointer-events-none text-[10px] font-medium text-foreground whitespace-nowrap"
@@ -2018,7 +2008,8 @@ function App() {
                         e.stopPropagation();
                         addAdjacent(s.id, "right");
                       }}
-                      className={`absolute ${centerBtnPos} h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
+                      style={{ right: -22, top: "50%", transform: "translateY(-50%)" }}
+                      className="absolute h-5 w-5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-xs leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer"
                     >
                       +
                     </button>
