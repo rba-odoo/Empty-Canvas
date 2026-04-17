@@ -163,16 +163,16 @@ function AxesOverlay() {
             y1={0}
             x2={size.w}
             y2={0}
-            className="stroke-foreground"
-            strokeWidth={1.5}
+            stroke="#22d3ee"
+            strokeWidth={2}
           />
           <line
             x1={0}
             y1={0}
             x2={0}
             y2={size.h}
-            className="stroke-foreground"
-            strokeWidth={1.5}
+            stroke="#22c55e"
+            strokeWidth={2}
           />
           {xTicks.map((i) => (
             <g key={`x${i}`}>
@@ -181,7 +181,7 @@ function AxesOverlay() {
                 y1={0}
                 x2={i * SCALE}
                 y2={i === 0 ? 8 : 5}
-                className="stroke-foreground"
+                stroke="#22d3ee"
                 strokeWidth={1}
               />
               {i > 0 && (
@@ -204,7 +204,7 @@ function AxesOverlay() {
                 y1={i * SCALE}
                 x2={i === 0 ? 8 : 5}
                 y2={i * SCALE}
-                className="stroke-foreground"
+                stroke="#22c55e"
                 strokeWidth={1}
               />
               {i > 0 && (
@@ -448,13 +448,7 @@ function App() {
         <div className="flex-1 p-6 min-h-0">
           <div
             ref={canvasRef}
-            className="relative w-full h-full rounded-lg border border-dashed border-border bg-muted/30 overflow-hidden select-none"
-            style={{
-              backgroundImage:
-                "radial-gradient(hsl(var(--border)) 1px, transparent 1px)",
-              backgroundSize: `${SCALE}px ${SCALE}px`,
-              backgroundPosition: "0 0",
-            }}
+            className="relative w-full h-full rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
             <AxesOverlay />
             {shapes.length === 0 && (
