@@ -357,9 +357,7 @@ function App() {
               const w = shapeWidth(s);
               const h = shapeHeight(s);
               const type = types.find((t) => t.id === s.typeId);
-              const label = type?.short
-                ? `B${i + 1} · ${type.short}`
-                : `B${i + 1}`;
+              const label = type?.short ? type.short : `B${i + 1}`;
               return (
                 <div
                   key={s.id}
