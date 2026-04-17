@@ -304,7 +304,7 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
+    <div className="h-screen w-full bg-background text-foreground flex flex-col overflow-hidden">
       <header className="border-b border-border px-6 py-3 flex items-center justify-between">
         <h1 className="text-sm font-medium tracking-wide">XX</h1>
         <button
@@ -363,7 +363,7 @@ function App() {
           </div>
         </div>
 
-        <aside className="w-72 border-l border-border bg-sidebar flex flex-col min-h-0">
+        <aside className="w-72 border-l border-border bg-sidebar flex flex-col min-h-0 overflow-y-auto">
           <div className="p-4 border-b border-border">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
               Shapes
@@ -382,7 +382,7 @@ function App() {
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div>
             <div className="p-4 border-b border-border">
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
                 Type Master
