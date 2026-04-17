@@ -2339,16 +2339,21 @@ function App() {
                 lineDir === "right"
                   ? "-right-3 top-1/2 -translate-y-1/2"
                   : "left-1/2 -bottom-3 -translate-x-1/2";
+              const HIT_PAD = 8;
+              const isHorizLine = isLine && (s.orientation ?? "h") === "h";
+              const isVertLine = isLine && (s.orientation ?? "h") === "v";
+              const padX = isVertLine ? HIT_PAD : 0;
+              const padY = isHorizLine ? HIT_PAD : 0;
               return (
                 <div
                   key={s.id}
                   onPointerDown={(e) => startMoveDrag(e, s)}
                   style={{
                     position: "absolute",
-                    left: s.x,
-                    top: s.y,
-                    width: w,
-                    height: h,
+                    left: s.x - padX,
+                    top: s.y - padY,
+                    width: w + padX * 2,
+                    height: h + padY * 2,
                     cursor: s.locked ? "not-allowed" : "grab",
                     touchAction: "none",
                     transition:
@@ -2357,7 +2362,17 @@ function App() {
                         : "width 180ms ease, height 180ms ease",
                   }}
                 >
-                  <ShapeGlyph kind={s.kind} width={w} height={h} />
+                  <div
+                    style={{
+                      position: "absolute",
+                      left: padX,
+                      top: padY,
+                      width: w,
+                      height: h,
+                    }}
+                  >
+                    <ShapeGlyph kind={s.kind} width={w} height={h} />
+                  </div>
                   {!isLine && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
                       {label}
