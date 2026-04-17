@@ -67,10 +67,10 @@ const EMPTY_PROJECT: Omit<Project, "id"> = {
   flatNo: "",
 };
 
-type Tab = "projects" | "masters";
+type Tab = "newProject" | "projects" | "masters";
 
 export default function ProjectManagement() {
-  const [tab, setTab] = useState<Tab>("projects");
+  const [tab, setTab] = useState<Tab>("newProject");
   const [pmMasters, setPmMasters] = useState<PmMaster[]>([]);
   const [newByKind, setNewByKind] = useState<Record<string, string>>({});
   const [newCodeByKind, setNewCodeByKind] = useState<Record<string, string>>(
@@ -237,6 +237,7 @@ export default function ProjectManagement() {
         <div className="flex items-center gap-1 mb-5 border-b border-border">
           {(
             [
+              ["newProject", "New Project"],
               ["projects", "Projects"],
               ["masters", "Masters"],
             ] as [Tab, string][]
@@ -363,17 +364,22 @@ export default function ProjectManagement() {
           </div>
         )}
 
+        {tab === "newProject" && (
+          <ProjectForm
+            draft={draft}
+            setDraft={setDraft}
+            onSubmit={() => {
+              addProject();
+              setTab("projects");
+            }}
+            optionsFor={optionsFor}
+            projectCode={buildProjectCode(draft)}
+            submitLabel="Create Project"
+          />
+        )}
+
         {tab === "projects" && (
           <div className="flex flex-col gap-6">
-            <ProjectForm
-              draft={draft}
-              setDraft={setDraft}
-              onSubmit={addProject}
-              optionsFor={optionsFor}
-              projectCode={buildProjectCode(draft)}
-              submitLabel="Create Project"
-            />
-
             <div>
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
                 Projects ({projects.length})
