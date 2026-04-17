@@ -14,6 +14,8 @@ export const shelfTypesTable = pgTable("shelf_types", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   short: text("short").notNull(),
+  dimY: boolean("dim_y").notNull().default(true),
+  dimZ: boolean("dim_z").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

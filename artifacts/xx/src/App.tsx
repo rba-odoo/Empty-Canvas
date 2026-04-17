@@ -26,6 +26,7 @@ type ShelfType = {
   id: string;
   name: string;
   short: string; // 2-letter short form
+  dims: { y: boolean; z: boolean };
 };
 
 type DimAxis = "x" | "y" | "z";
@@ -369,6 +370,10 @@ function App() {
           id: s.id,
           name: s.name,
           short: typeof s.short === "string" ? s.short : "",
+          dims: {
+            y: s?.dims?.y ?? true,
+            z: s?.dims?.z ?? true,
+          },
         }));
     } catch {
       return [];
@@ -376,6 +381,10 @@ function App() {
   });
   const [newShelfName, setNewShelfName] = useState("");
   const [newShelfShort, setNewShelfShort] = useState("");
+  const [newShelfDims, setNewShelfDims] = useState<{
+    y: boolean;
+    z: boolean;
+  }>({ y: true, z: true });
 
   useEffect(() => {
     try {
@@ -405,10 +414,12 @@ function App() {
       id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name,
       short,
+      dims: { ...newShelfDims },
     };
     setShelfTypes((prev) => [...prev, row]);
     setNewShelfName("");
     setNewShelfShort("");
+    setNewShelfDims({ y: true, z: true });
     fetch(`${API_BASE}shelf-types`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -438,6 +449,24 @@ function App() {
     fetch(`${API_BASE}shelf-types/${id}`, { method: "DELETE" }).catch(
       () => {},
     );
+  }
+
+  function toggleShelfDim(id: string, axis: "y" | "z") {
+    let nextDims: { y: boolean; z: boolean } | null = null;
+    setShelfTypes((prev) =>
+      prev.map((s) => {
+        if (s.id !== id) return s;
+        nextDims = { ...s.dims, [axis]: !s.dims[axis] };
+        return { ...s, dims: nextDims };
+      }),
+    );
+    if (nextDims) {
+      fetch(`${API_BASE}shelf-types/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dims: nextDims }),
+      }).catch(() => {});
+    }
   }
 
   function addType() {
@@ -1019,6 +1048,29 @@ function App() {
                   placeholder="SH"
                   className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
                 />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 text-xs">
+                  {(["y", "z"] as const).map((ax) => (
+                    <label
+                      key={ax}
+                      className="flex items-center gap-1 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={newShelfDims[ax]}
+                        onChange={(e) =>
+                          setNewShelfDims((d) => ({
+                            ...d,
+                            [ax]: e.target.checked,
+                          }))
+                        }
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="uppercase">{ax}</span>
+                    </label>
+                  ))}
+                </div>
                 <button
                   type="button"
                   onClick={addShelfType}
@@ -1048,31 +1100,51 @@ function App() {
                 {shelfTypes.map((sh) => (
                   <li
                     key={sh.id}
-                    className="flex items-center gap-2 rounded-md border border-border bg-card p-3"
+                    className="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
                   >
-                    <input
-                      type="text"
-                      value={sh.name}
-                      onChange={(e) =>
-                        renameShelfType(sh.id, e.target.value)
-                      }
-                      className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    <input
-                      type="text"
-                      value={sh.short}
-                      onChange={(e) => setShelfShort(sh.id, e.target.value)}
-                      maxLength={2}
-                      placeholder="SH"
-                      className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeShelfType(sh.id)}
-                      className="text-xs text-muted-foreground hover:text-foreground shrink-0"
-                    >
-                      Remove
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={sh.name}
+                        onChange={(e) =>
+                          renameShelfType(sh.id, e.target.value)
+                        }
+                        className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <input
+                        type="text"
+                        value={sh.short}
+                        onChange={(e) => setShelfShort(sh.id, e.target.value)}
+                        maxLength={2}
+                        placeholder="SH"
+                        className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-3 text-xs">
+                        {(["y", "z"] as const).map((ax) => (
+                          <label
+                            key={ax}
+                            className="flex items-center gap-1 cursor-pointer select-none"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={sh.dims[ax]}
+                              onChange={() => toggleShelfDim(sh.id, ax)}
+                              className="h-3.5 w-3.5"
+                            />
+                            <span className="uppercase">{ax}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeShelfType(sh.id)}
+                        className="text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ul>
