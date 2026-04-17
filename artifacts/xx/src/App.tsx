@@ -7,47 +7,68 @@ type PlacedShape = {
   kind: ShapeKind;
   x: number;
   y: number;
+  dimX: number; // width  (mm)
+  dimY: number; // depth  (mm)  — informational, not visualized in 2D
+  dimZ: number; // height (mm)
 };
 
-const SHAPE_SIZE = 80;
+const DEFAULT_SIZE = 80;
 const SNAP_DISTANCE = 24;
+const SCALE = 0.1; // px per mm  (e.g. 800mm → 80px)
+const MIN_PX = 24;
+const MAX_PX = 600;
 
-function ShapeGlyph({ kind, size = SHAPE_SIZE }: { kind: ShapeKind; size?: number }) {
+function shapeWidth(s: PlacedShape) {
+  if (s.dimX > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimX * SCALE));
+  return DEFAULT_SIZE;
+}
+function shapeHeight(s: PlacedShape) {
+  if (s.dimZ > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimZ * SCALE));
+  return DEFAULT_SIZE;
+}
+
+function ShapeGlyph({
+  kind,
+  width,
+  height,
+}: {
+  kind: ShapeKind;
+  width: number;
+  height: number;
+}) {
   if (kind === "square") {
     return (
-      <svg width={size} height={size} viewBox="0 0 100 100">
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         <rect
-          x="4"
-          y="4"
-          width="92"
-          height="92"
+          x="2"
+          y="2"
+          width={width - 4}
+          height={height - 4}
           fill="none"
           className="stroke-foreground"
-          strokeWidth="4"
+          strokeWidth="2"
         />
       </svg>
     );
   }
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100">
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       <polygon
-        points="4,96 96,96 4,4"
+        points={`2,${height - 2} ${width - 2},${height - 2} 2,2`}
         fill="none"
         className="stroke-foreground"
-        strokeWidth="4"
+        strokeWidth="2"
         strokeLinejoin="round"
       />
     </svg>
   );
 }
 
-/**
- * Snap a candidate (x, y) position to the nearest edge of any other shape.
- * Returns the snapped position. The shape is treated as a SHAPE_SIZE x SHAPE_SIZE box.
- */
 function snapToNeighbors(
   x: number,
   y: number,
+  w: number,
+  h: number,
   others: PlacedShape[],
   canvasW: number,
   canvasH: number,
@@ -58,45 +79,43 @@ function snapToNeighbors(
   let bestDy = SNAP_DISTANCE + 1;
 
   for (const o of others) {
-    // Vertical overlap → can snap horizontally to left/right edge
-    const vOverlap = !(y + SHAPE_SIZE <= o.y || y >= o.y + SHAPE_SIZE);
+    const ow = shapeWidth(o);
+    const oh = shapeHeight(o);
+
+    const vOverlap = !(y + h <= o.y || y >= o.y + oh);
     if (vOverlap) {
-      // candidate left == o.right
-      const dRight = Math.abs(x - (o.x + SHAPE_SIZE));
+      const dRight = Math.abs(x - (o.x + ow));
       if (dRight < bestDx) {
         bestDx = dRight;
-        bestX = o.x + SHAPE_SIZE;
-        bestY = o.y; // also align Y
+        bestX = o.x + ow;
+        bestY = o.y;
       }
-      // candidate right == o.left  → x = o.x - SHAPE_SIZE
-      const dLeft = Math.abs(x + SHAPE_SIZE - o.x);
+      const dLeft = Math.abs(x + w - o.x);
       if (dLeft < bestDx) {
         bestDx = dLeft;
-        bestX = o.x - SHAPE_SIZE;
+        bestX = o.x - w;
         bestY = o.y;
       }
     }
-    // Horizontal overlap → can snap vertically to top/bottom edge
-    const hOverlap = !(x + SHAPE_SIZE <= o.x || x >= o.x + SHAPE_SIZE);
+    const hOverlap = !(x + w <= o.x || x >= o.x + ow);
     if (hOverlap) {
-      const dBottom = Math.abs(y - (o.y + SHAPE_SIZE));
+      const dBottom = Math.abs(y - (o.y + oh));
       if (dBottom < bestDy) {
         bestDy = dBottom;
-        bestY = o.y + SHAPE_SIZE;
+        bestY = o.y + oh;
         bestX = o.x;
       }
-      const dTop = Math.abs(y + SHAPE_SIZE - o.y);
+      const dTop = Math.abs(y + h - o.y);
       if (dTop < bestDy) {
         bestDy = dTop;
-        bestY = o.y - SHAPE_SIZE;
+        bestY = o.y - h;
         bestX = o.x;
       }
     }
   }
 
-  // clamp to canvas
-  bestX = Math.max(0, Math.min(canvasW - SHAPE_SIZE, bestX));
-  bestY = Math.max(0, Math.min(canvasH - SHAPE_SIZE, bestY));
+  bestX = Math.max(0, Math.min(canvasW - w, bestX));
+  bestY = Math.max(0, Math.min(canvasH - h, bestY));
   return { x: bestX, y: bestY };
 }
 
@@ -104,11 +123,9 @@ function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
 
-  // Drag state for moving an existing shape
   const moveRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(
     null,
   );
-  // Drag state for dragging a new shape from the palette
   const createRef = useRef<{ kind: ShapeKind } | null>(null);
   const [ghost, setGhost] = useState<{
     kind: ShapeKind;
@@ -126,10 +143,16 @@ function App() {
         const rawX = e.clientX - rect.left - offX;
         const rawY = e.clientY - rect.top - offY;
         setShapes((prev) => {
+          const me = prev.find((s) => s.id === id);
+          if (!me) return prev;
+          const w = shapeWidth(me);
+          const h = shapeHeight(me);
           const others = prev.filter((s) => s.id !== id);
           const snapped = snapToNeighbors(
             rawX,
             rawY,
+            w,
+            h,
             others,
             rect.width,
             rect.height,
@@ -158,12 +181,14 @@ function App() {
           e.clientY >= rect.top &&
           e.clientY <= rect.bottom
         ) {
-          const rawX = e.clientX - rect.left - SHAPE_SIZE / 2;
-          const rawY = e.clientY - rect.top - SHAPE_SIZE / 2;
+          const rawX = e.clientX - rect.left - DEFAULT_SIZE / 2;
+          const rawY = e.clientY - rect.top - DEFAULT_SIZE / 2;
           setShapes((prev) => {
             const snapped = snapToNeighbors(
               rawX,
               rawY,
+              DEFAULT_SIZE,
+              DEFAULT_SIZE,
               prev,
               rect.width,
               rect.height,
@@ -175,6 +200,9 @@ function App() {
                 kind,
                 x: snapped.x,
                 y: snapped.y,
+                dimX: 0,
+                dimY: 0,
+                dimZ: 0,
               },
             ];
           });
@@ -215,6 +243,16 @@ function App() {
     setShapes([]);
   }
 
+  function updateDim(id: string, key: "dimX" | "dimY" | "dimZ", value: number) {
+    setShapes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, [key]: value } : s)),
+    );
+  }
+
+  function removeShape(id: string) {
+    setShapes((prev) => prev.filter((s) => s.id !== id));
+  }
+
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
       <header className="border-b border-border px-6 py-3 flex items-center justify-between">
@@ -244,44 +282,79 @@ function App() {
                 Drag a shape from the right onto this canvas
               </div>
             )}
-            {shapes.map((s) => (
-              <div
-                key={s.id}
-                onPointerDown={(e) => startMoveDrag(e, s)}
-                style={{
-                  position: "absolute",
-                  left: s.x,
-                  top: s.y,
-                  width: SHAPE_SIZE,
-                  height: SHAPE_SIZE,
-                  cursor: "grab",
-                  touchAction: "none",
-                }}
-              >
-                <ShapeGlyph kind={s.kind} size={SHAPE_SIZE} />
-              </div>
-            ))}
+            {shapes.map((s, i) => {
+              const w = shapeWidth(s);
+              const h = shapeHeight(s);
+              return (
+                <div
+                  key={s.id}
+                  onPointerDown={(e) => startMoveDrag(e, s)}
+                  style={{
+                    position: "absolute",
+                    left: s.x,
+                    top: s.y,
+                    width: w,
+                    height: h,
+                    cursor: "grab",
+                    touchAction: "none",
+                    transition:
+                      moveRef.current?.id === s.id
+                        ? "none"
+                        : "width 180ms ease, height 180ms ease",
+                  }}
+                >
+                  <ShapeGlyph kind={s.kind} width={w} height={h} />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-xs font-medium text-foreground">
+                    C{i + 1}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
-        <aside className="w-56 border-l border-border bg-sidebar p-4 flex flex-col gap-4">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Shapes
+        <aside className="w-72 border-l border-border bg-sidebar flex flex-col min-h-0">
+          <div className="p-4 border-b border-border">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+              Shapes
+            </div>
+            <div className="flex flex-col gap-2">
+              <PaletteItem
+                label="Square"
+                kind="square"
+                onPointerDown={startCreateDrag}
+              />
+              <PaletteItem
+                label="Right Triangle"
+                kind="triangle"
+                onPointerDown={startCreateDrag}
+              />
+            </div>
           </div>
-          <PaletteItem
-            label="Square"
-            kind="square"
-            onPointerDown={startCreateDrag}
-          />
-          <PaletteItem
-            label="Right Triangle"
-            kind="triangle"
-            onPointerDown={startCreateDrag}
-          />
-          <p className="text-[11px] text-muted-foreground mt-auto leading-relaxed">
-            Drop a shape near another to snap it to that edge. Drag placed
-            shapes to rearrange.
-          </p>
+
+          <div className="p-4 flex-1 min-h-0 overflow-y-auto">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+              Dimensions (mm)
+            </div>
+            {shapes.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                Drop shapes onto the canvas to set their X, Y and Z dimensions
+                here. Boxes will scale to match.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {shapes.map((s, i) => (
+                  <DimensionRow
+                    key={s.id}
+                    label={`C${i + 1}`}
+                    shape={s}
+                    onChange={(k, v) => updateDim(s.id, k, v)}
+                    onRemove={() => removeShape(s.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </aside>
       </div>
 
@@ -289,16 +362,20 @@ function App() {
         <div
           style={{
             position: "fixed",
-            left: ghost.x - SHAPE_SIZE / 2,
-            top: ghost.y - SHAPE_SIZE / 2,
-            width: SHAPE_SIZE,
-            height: SHAPE_SIZE,
+            left: ghost.x - DEFAULT_SIZE / 2,
+            top: ghost.y - DEFAULT_SIZE / 2,
+            width: DEFAULT_SIZE,
+            height: DEFAULT_SIZE,
             pointerEvents: "none",
             opacity: 0.8,
             zIndex: 50,
           }}
         >
-          <ShapeGlyph kind={ghost.kind} size={SHAPE_SIZE} />
+          <ShapeGlyph
+            kind={ghost.kind}
+            width={DEFAULT_SIZE}
+            height={DEFAULT_SIZE}
+          />
         </div>
       )}
     </div>
@@ -321,10 +398,81 @@ function PaletteItem({
       style={{ touchAction: "none" }}
     >
       <div className="w-10 h-10 flex items-center justify-center">
-        <ShapeGlyph kind={kind} size={36} />
+        <ShapeGlyph kind={kind} width={36} height={36} />
       </div>
       <span className="text-sm">{label}</span>
     </div>
+  );
+}
+
+function DimensionRow({
+  label,
+  shape,
+  onChange,
+  onRemove,
+}: {
+  label: string;
+  shape: PlacedShape;
+  onChange: (key: "dimX" | "dimY" | "dimZ", value: number) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="rounded-md border border-border bg-card p-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-medium">{label}</span>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-[10px] text-muted-foreground hover:text-foreground"
+        >
+          Remove
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <DimInput
+          label="X"
+          value={shape.dimX}
+          onChange={(v) => onChange("dimX", v)}
+        />
+        <DimInput
+          label="Y"
+          value={shape.dimY}
+          onChange={(v) => onChange("dimY", v)}
+        />
+        <DimInput
+          label="Z"
+          value={shape.dimZ}
+          onChange={(v) => onChange("dimZ", v)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function DimInput({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-[10px] text-muted-foreground">{label}</span>
+      <input
+        type="number"
+        min={0}
+        value={value === 0 ? "" : value}
+        placeholder="0"
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          onChange(Number.isFinite(n) && n >= 0 ? n : 0);
+        }}
+        className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      />
+    </label>
   );
 }
 
