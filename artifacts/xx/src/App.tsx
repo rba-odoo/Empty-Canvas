@@ -1255,7 +1255,7 @@ function App() {
             <AxesOverlay />
             <svg
               className="absolute inset-0 w-full h-full"
-              style={{ pointerEvents: "none" }}
+              style={{ pointerEvents: "none", zIndex: 30 }}
             >
               {copyLines.map((ln) => {
                 const sh = shapes.find((s) => s.id === ln.shapeId);
