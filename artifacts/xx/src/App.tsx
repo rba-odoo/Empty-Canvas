@@ -1253,7 +1253,10 @@ function App() {
             className="relative w-full h-full rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
             <AxesOverlay />
-            <svg className="absolute inset-0 w-full h-full pointer-events-none">
+            <svg
+              className="absolute inset-0 w-full h-full"
+              style={{ pointerEvents: "none" }}
+            >
               {copyLines.map((ln) => {
                 const sh = shapes.find((s) => s.id === ln.shapeId);
                 if (!sh) return null;
@@ -1289,19 +1292,21 @@ function App() {
                   x1 = x2 = cx;
                 }
                 return (
-                  <g key={ln.id}>
+                  <g key={ln.id} style={{ pointerEvents: "auto" }}>
                     <line
                       x1={x1}
                       y1={y1}
                       x2={x2}
                       y2={y2}
-                      stroke="transparent"
-                      strokeWidth={Math.max(thick + 10, 14)}
+                      stroke="rgba(0,0,0,0.001)"
+                      strokeWidth={Math.max(thick + 14, 18)}
                       strokeLinecap="round"
-                      style={{ pointerEvents: "stroke", cursor: "pointer" }}
-                      onClick={() =>
-                        setLinePicker({ mode: "edit", line: ln })
-                      }
+                      pointerEvents="stroke"
+                      style={{ cursor: "pointer" }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setLinePicker({ mode: "edit", line: ln });
+                      }}
                     />
                     <line
                       x1={x1}
@@ -1311,7 +1316,7 @@ function App() {
                       stroke="#dc2626"
                       strokeWidth={thick}
                       strokeLinecap="round"
-                      style={{ pointerEvents: "none" }}
+                      pointerEvents="none"
                     />
                   </g>
                 );
