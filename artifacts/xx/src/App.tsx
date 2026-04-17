@@ -168,7 +168,7 @@ function ShapeGlyph({
     );
   }
   if (kind === "drawer") {
-    const fontSize = Math.max(12, Math.min(width, height) * 0.7);
+    const fontSize = Math.max(12, Math.min(width, height) * 0.85);
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         <text
@@ -176,9 +176,12 @@ function ShapeGlyph({
           y="50%"
           textAnchor="middle"
           dominantBaseline="central"
-          className="fill-foreground"
+          fill="none"
+          className="stroke-foreground"
+          strokeWidth="2"
+          strokeLinejoin="round"
           fontSize={fontSize}
-          fontWeight="600"
+          fontWeight="400"
           fontFamily="ui-sans-serif, system-ui, sans-serif"
         >
           D
