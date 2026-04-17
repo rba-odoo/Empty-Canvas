@@ -5,11 +5,12 @@ type ShapeKind = "square" | "triangle";
 type PlacedShape = {
   id: string;
   kind: ShapeKind;
+  x: number;
+  y: number;
 };
 
 const SHAPE_SIZE = 80;
-const GAP = 12;
-const PAD = 16;
+const SNAP_DISTANCE = 24;
 
 function ShapeGlyph({ kind, size = SHAPE_SIZE }: { kind: ShapeKind; size?: number }) {
   if (kind === "square") {
@@ -40,26 +41,74 @@ function ShapeGlyph({ kind, size = SHAPE_SIZE }: { kind: ShapeKind; size?: numbe
   );
 }
 
-function computeLayout(count: number, canvasWidth: number) {
-  const cols = Math.max(
-    1,
-    Math.floor((canvasWidth - PAD * 2 + GAP) / (SHAPE_SIZE + GAP)),
-  );
-  return Array.from({ length: count }, (_, i) => {
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    return {
-      x: PAD + col * (SHAPE_SIZE + GAP),
-      y: PAD + row * (SHAPE_SIZE + GAP),
-    };
-  });
+/**
+ * Snap a candidate (x, y) position to the nearest edge of any other shape.
+ * Returns the snapped position. The shape is treated as a SHAPE_SIZE x SHAPE_SIZE box.
+ */
+function snapToNeighbors(
+  x: number,
+  y: number,
+  others: PlacedShape[],
+  canvasW: number,
+  canvasH: number,
+): { x: number; y: number } {
+  let bestX = x;
+  let bestY = y;
+  let bestDx = SNAP_DISTANCE + 1;
+  let bestDy = SNAP_DISTANCE + 1;
+
+  for (const o of others) {
+    // Vertical overlap → can snap horizontally to left/right edge
+    const vOverlap = !(y + SHAPE_SIZE <= o.y || y >= o.y + SHAPE_SIZE);
+    if (vOverlap) {
+      // candidate left == o.right
+      const dRight = Math.abs(x - (o.x + SHAPE_SIZE));
+      if (dRight < bestDx) {
+        bestDx = dRight;
+        bestX = o.x + SHAPE_SIZE;
+        bestY = o.y; // also align Y
+      }
+      // candidate right == o.left  → x = o.x - SHAPE_SIZE
+      const dLeft = Math.abs(x + SHAPE_SIZE - o.x);
+      if (dLeft < bestDx) {
+        bestDx = dLeft;
+        bestX = o.x - SHAPE_SIZE;
+        bestY = o.y;
+      }
+    }
+    // Horizontal overlap → can snap vertically to top/bottom edge
+    const hOverlap = !(x + SHAPE_SIZE <= o.x || x >= o.x + SHAPE_SIZE);
+    if (hOverlap) {
+      const dBottom = Math.abs(y - (o.y + SHAPE_SIZE));
+      if (dBottom < bestDy) {
+        bestDy = dBottom;
+        bestY = o.y + SHAPE_SIZE;
+        bestX = o.x;
+      }
+      const dTop = Math.abs(y + SHAPE_SIZE - o.y);
+      if (dTop < bestDy) {
+        bestDy = dTop;
+        bestY = o.y - SHAPE_SIZE;
+        bestX = o.x;
+      }
+    }
+  }
+
+  // clamp to canvas
+  bestX = Math.max(0, Math.min(canvasW - SHAPE_SIZE, bestX));
+  bestY = Math.max(0, Math.min(canvasH - SHAPE_SIZE, bestY));
+  return { x: bestX, y: bestY };
 }
 
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
-  const [canvasWidth, setCanvasWidth] = useState(0);
 
+  // Drag state for moving an existing shape
+  const moveRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(
+    null,
+  );
+  // Drag state for dragging a new shape from the palette
   const createRef = useRef<{ kind: ShapeKind } | null>(null);
   const [ghost, setGhost] = useState<{
     kind: ShapeKind;
@@ -68,18 +117,28 @@ function App() {
   } | null>(null);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
-    const el = canvasRef.current;
-    const ro = new ResizeObserver(() => {
-      setCanvasWidth(el.clientWidth);
-    });
-    ro.observe(el);
-    setCanvasWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
-
-  useEffect(() => {
     function onPointerMove(e: PointerEvent) {
+      if (moveRef.current && canvasRef.current) {
+        const rect = canvasRef.current.getBoundingClientRect();
+        const id = moveRef.current.id;
+        const offX = moveRef.current.offsetX;
+        const offY = moveRef.current.offsetY;
+        const rawX = e.clientX - rect.left - offX;
+        const rawY = e.clientY - rect.top - offY;
+        setShapes((prev) => {
+          const others = prev.filter((s) => s.id !== id);
+          const snapped = snapToNeighbors(
+            rawX,
+            rawY,
+            others,
+            rect.width,
+            rect.height,
+          );
+          return prev.map((s) =>
+            s.id === id ? { ...s, x: snapped.x, y: snapped.y } : s,
+          );
+        });
+      }
       if (createRef.current) {
         setGhost({
           kind: createRef.current.kind,
@@ -99,13 +158,29 @@ function App() {
           e.clientY >= rect.top &&
           e.clientY <= rect.bottom
         ) {
-          const newShape: PlacedShape = {
-            id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-            kind,
-          };
-          setShapes((prev) => [...prev, newShape]);
+          const rawX = e.clientX - rect.left - SHAPE_SIZE / 2;
+          const rawY = e.clientY - rect.top - SHAPE_SIZE / 2;
+          setShapes((prev) => {
+            const snapped = snapToNeighbors(
+              rawX,
+              rawY,
+              prev,
+              rect.width,
+              rect.height,
+            );
+            return [
+              ...prev,
+              {
+                id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                kind,
+                x: snapped.x,
+                y: snapped.y,
+              },
+            ];
+          });
         }
       }
+      moveRef.current = null;
       createRef.current = null;
       setGhost(null);
     }
@@ -124,11 +199,21 @@ function App() {
     setGhost({ kind, x: e.clientX, y: e.clientY });
   }
 
+  function startMoveDrag(e: React.PointerEvent, shape: PlacedShape) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    moveRef.current = {
+      id: shape.id,
+      offsetX: e.clientX - rect.left - shape.x,
+      offsetY: e.clientY - rect.top - shape.y,
+    };
+  }
+
   function clearCanvas() {
     setShapes([]);
   }
-
-  const layout = computeLayout(shapes.length, canvasWidth);
 
   return (
     <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
@@ -159,24 +244,23 @@ function App() {
                 Drag a shape from the right onto this canvas
               </div>
             )}
-            {shapes.map((s, i) => {
-              const pos = layout[i] ?? { x: PAD, y: PAD };
-              return (
-                <div
-                  key={s.id}
-                  style={{
-                    position: "absolute",
-                    left: pos.x,
-                    top: pos.y,
-                    width: SHAPE_SIZE,
-                    height: SHAPE_SIZE,
-                    transition: "left 220ms ease, top 220ms ease",
-                  }}
-                >
-                  <ShapeGlyph kind={s.kind} size={SHAPE_SIZE} />
-                </div>
-              );
-            })}
+            {shapes.map((s) => (
+              <div
+                key={s.id}
+                onPointerDown={(e) => startMoveDrag(e, s)}
+                style={{
+                  position: "absolute",
+                  left: s.x,
+                  top: s.y,
+                  width: SHAPE_SIZE,
+                  height: SHAPE_SIZE,
+                  cursor: "grab",
+                  touchAction: "none",
+                }}
+              >
+                <ShapeGlyph kind={s.kind} size={SHAPE_SIZE} />
+              </div>
+            ))}
           </div>
         </div>
 
@@ -195,8 +279,8 @@ function App() {
             onPointerDown={startCreateDrag}
           />
           <p className="text-[11px] text-muted-foreground mt-auto leading-relaxed">
-            Drag a shape onto the canvas. Shapes snap into place in the order
-            you drop them.
+            Drop a shape near another to snap it to that edge. Drag placed
+            shapes to rearrange.
           </p>
         </aside>
       </div>
