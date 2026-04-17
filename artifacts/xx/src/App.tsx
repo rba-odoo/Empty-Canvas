@@ -51,6 +51,40 @@ function getShelfFields(
   ];
 }
 
+type Contractor = {
+  id: string;
+  name: string;
+  address: string;
+  panNo: string;
+  gstNo: string;
+  aadharNo: string;
+  workNature: string;
+  email: string;
+  phoneNumber: string;
+};
+
+const CONTRACTOR_FIELD_DEFS: { key: keyof Omit<Contractor, "id">; label: string }[] = [
+  { key: "name", label: "Name" },
+  { key: "address", label: "Address" },
+  { key: "panNo", label: "PanNo" },
+  { key: "gstNo", label: "GstNo" },
+  { key: "aadharNo", label: "AadharNo" },
+  { key: "workNature", label: "Work Nature" },
+  { key: "email", label: "Email" },
+  { key: "phoneNumber", label: "PhoneNumber" },
+];
+
+const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
+  name: "",
+  address: "",
+  panNo: "",
+  gstNo: "",
+  aadharNo: "",
+  workNature: "",
+  email: "",
+  phoneNumber: "",
+};
+
 type DimAxis = "x" | "y" | "z";
 
 type Side = "top" | "bottom" | "left" | "right";
@@ -281,10 +315,12 @@ function AxesOverlay() {
 }
 
 type Screen = "design" | "masters";
+type MastersTab = "types" | "shelves" | "contractors";
 
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Screen>("design");
+  const [mastersTab, setMastersTab] = useState<MastersTab>("types");
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
   const [copyLines, setCopyLines] = useState<CopyLine[]>(() => {
@@ -478,6 +514,58 @@ function App() {
         // offline — fall back to localStorage cache
       });
   }, []);
+
+  const [contractors, setContractors] = useState<Contractor[]>([]);
+  const [expandedContractorId, setExpandedContractorId] = useState<
+    string | null
+  >(null);
+  const [newContractor, setNewContractor] =
+    useState<Omit<Contractor, "id">>(EMPTY_CONTRACTOR);
+
+  useEffect(() => {
+    fetch(`${API_BASE}contractors`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setContractors(rows as Contractor[]);
+      })
+      .catch(() => {});
+  }, []);
+
+  function addContractor() {
+    const name = newContractor.name.trim();
+    if (!name) return;
+    const row: Contractor = {
+      ...newContractor,
+      name,
+      id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setContractors((prev) => [...prev, row]);
+    setNewContractor(EMPTY_CONTRACTOR);
+    fetch(`${API_BASE}contractors`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
+  }
+
+  function updateContractor(
+    id: string,
+    field: keyof Omit<Contractor, "id">,
+    value: string,
+  ) {
+    setContractors((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, [field]: value } : c)),
+    );
+    debouncedPatch(`contractors/${id}`, { [field]: value });
+  }
+
+  function removeContractor(id: string) {
+    setContractors((prev) => prev.filter((c) => c.id !== id));
+    if (expandedContractorId === id) setExpandedContractorId(null);
+    fetch(`${API_BASE}contractors/${id}`, { method: "DELETE" }).catch(
+      () => {},
+    );
+  }
 
   function addShelfType() {
     const name = newShelfName.trim();
@@ -991,6 +1079,30 @@ function App() {
       {screen === "masters" ? (
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-2xl mx-auto">
+            <div className="flex items-center gap-1 mb-5 border-b border-border">
+              {(
+                [
+                  ["types", "Type"],
+                  ["shelves", "Shelf Types"],
+                  ["contractors", "Contractor"],
+                ] as [MastersTab, string][]
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setMastersTab(key)}
+                  className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
+                    mastersTab === key
+                      ? "border-foreground text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {mastersTab === "types" && (
+              <>
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
               Type
             </div>
@@ -1119,7 +1231,11 @@ function App() {
               </ul>
             )}
 
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mt-8 mb-3">
+              </>
+            )}
+            {mastersTab === "shelves" && (
+              <>
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
               Shelf Types
             </div>
             <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
@@ -1241,6 +1357,124 @@ function App() {
                   </li>
                 ))}
               </ul>
+            )}
+              </>
+            )}
+            {mastersTab === "contractors" && (
+              <>
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+                  Contractor
+                </div>
+                <div className="flex flex-col gap-3 mb-4 rounded-md border border-border bg-card p-4">
+                  {CONTRACTOR_FIELD_DEFS.map((f) => (
+                    <div
+                      key={f.key}
+                      className="grid grid-cols-[120px_12px_1fr] items-center gap-2"
+                    >
+                      <label className="text-xs font-medium">{f.label}</label>
+                      <span className="text-xs text-muted-foreground">:</span>
+                      <input
+                        type="text"
+                        value={newContractor[f.key]}
+                        onChange={(e) =>
+                          setNewContractor((c) => ({
+                            ...c,
+                            [f.key]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") addContractor();
+                        }}
+                        placeholder={
+                          f.key === "workNature" ? "Find items" : ""
+                        }
+                        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                    </div>
+                  ))}
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={addContractor}
+                      disabled={!newContractor.name.trim()}
+                      className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                {contractors.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No contractors yet. Fill in the form above and click Add.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {contractors.map((c) => {
+                      const expanded = expandedContractorId === c.id;
+                      return (
+                        <li
+                          key={c.id}
+                          className="rounded-md border border-border bg-card"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedContractorId(expanded ? null : c.id)
+                            }
+                            className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/40 rounded-t-md"
+                          >
+                            <span className="text-sm font-medium">
+                              {c.name || "(unnamed)"}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {expanded ? "▾" : "▸"}
+                            </span>
+                          </button>
+                          {expanded && (
+                            <div className="border-t border-border p-4 flex flex-col gap-3">
+                              {CONTRACTOR_FIELD_DEFS.map((f) => (
+                                <div
+                                  key={f.key}
+                                  className="grid grid-cols-[120px_12px_1fr] items-center gap-2"
+                                >
+                                  <label className="text-xs font-medium">
+                                    {f.label}
+                                  </label>
+                                  <span className="text-xs text-muted-foreground">
+                                    :
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={c[f.key]}
+                                    onChange={(e) =>
+                                      updateContractor(
+                                        c.id,
+                                        f.key,
+                                        e.target.value,
+                                      )
+                                    }
+                                    className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                  />
+                                </div>
+                              ))}
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => removeContractor(c.id)}
+                                  className="text-xs text-muted-foreground hover:text-destructive"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
             )}
           </div>
         </div>

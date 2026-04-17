@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, typesTable, shelfTypesTable } from "@workspace/db";
+import { db, typesTable, shelfTypesTable, contractorsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -122,6 +122,73 @@ router.patch("/shelf-types/:id", async (req, res) => {
 
 router.delete("/shelf-types/:id", async (req, res) => {
   await db.delete(shelfTypesTable).where(eq(shelfTypesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+const CONTRACTOR_FIELDS = [
+  "name",
+  "address",
+  "panNo",
+  "gstNo",
+  "aadharNo",
+  "workNature",
+  "email",
+  "phoneNumber",
+] as const;
+
+router.get("/contractors", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(contractorsTable)
+    .orderBy(contractorsTable.createdAt);
+  res.json(
+    rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      address: r.address,
+      panNo: r.panNo,
+      gstNo: r.gstNo,
+      aadharNo: r.aadharNo,
+      workNature: r.workNature,
+      email: r.email,
+      phoneNumber: r.phoneNumber,
+    })),
+  );
+});
+
+router.post("/contractors", async (req, res) => {
+  const { id, name } = req.body ?? {};
+  if (!isNonEmpty(id) || !isNonEmpty(name)) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  const row: Record<string, string> = { id: id.trim(), name: name.trim() };
+  for (const f of CONTRACTOR_FIELDS) {
+    if (f === "name") continue;
+    const v = req.body?.[f];
+    if (typeof v === "string") row[f] = v;
+  }
+  await db.insert(contractorsTable).values(row).onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/contractors/:id", async (req, res) => {
+  const update: Record<string, string> = {};
+  for (const f of CONTRACTOR_FIELDS) {
+    const v = req.body?.[f];
+    if (typeof v === "string") update[f] = v;
+  }
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(contractorsTable)
+    .set(update)
+    .where(eq(contractorsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/contractors/:id", async (req, res) => {
+  await db
+    .delete(contractorsTable)
+    .where(eq(contractorsTable.id, req.params.id));
   res.json({ ok: true });
 });
 

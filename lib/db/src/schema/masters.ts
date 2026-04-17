@@ -23,5 +23,19 @@ export const shelfTypesTable = pgTable("shelf_types", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const contractorsTable = pgTable("contractors", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  address: text("address").notNull().default(""),
+  panNo: text("pan_no").notNull().default(""),
+  gstNo: text("gst_no").notNull().default(""),
+  aadharNo: text("aadhar_no").notNull().default(""),
+  workNature: text("work_nature").notNull().default(""),
+  email: text("email").notNull().default(""),
+  phoneNumber: text("phone_number").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type TypeRow = typeof typesTable.$inferSelect;
 export type ShelfTypeRow = typeof shelfTypesTable.$inferSelect;
+export type ContractorRow = typeof contractorsTable.$inferSelect;
