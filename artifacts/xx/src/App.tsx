@@ -1352,15 +1352,35 @@ function App() {
                   </div>
                   {(
                     [
-                      ["top", "-top-9 left-1/2 -translate-x-1/2 flex-row"],
-                      ["bottom", "-bottom-9 left-1/2 -translate-x-1/2 flex-row"],
-                      ["left", "-left-9 top-1/2 -translate-y-1/2 flex-col"],
-                      ["right", "-right-9 top-1/2 -translate-y-1/2 flex-col"],
+                      ["top", "left-1/2 -top-3 -translate-x-1/2"],
+                      ["bottom", "left-1/2 -bottom-3 -translate-x-1/2"],
+                      ["left", "-left-3 top-1/2 -translate-y-1/2"],
+                      ["right", "-right-3 top-1/2 -translate-y-1/2"],
+                    ] as const
+                  ).map(([dir, pos]) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      title={`Add ${dir}`}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addAdjacent(s.id, dir);
+                      }}
+                      className={`absolute ${pos} h-5 w-5 rounded-full border border-border bg-background text-foreground text-xs leading-none flex items-center justify-center opacity-30 hover:opacity-100 transition-opacity cursor-pointer`}
+                    >
+                      +
+                    </button>
+                  ))}
+                  {(
+                    [
+                      ["left", "-left-4 top-1/2 -translate-y-1/2 flex-col"],
+                      ["right", "-right-4 top-1/2 -translate-y-1/2 flex-col"],
                     ] as const
                   ).map(([side, pos]) => (
                     <div
                       key={`copy-${side}`}
-                      className={`absolute ${pos} flex gap-1`}
+                      className={`absolute ${pos} flex gap-[2px]`}
                     >
                       {(["+", "-"] as const).map((sign) => (
                         <button
@@ -1377,7 +1397,8 @@ function App() {
                               sign,
                             });
                           }}
-                          className="h-7 w-7 rounded-full bg-red-600 hover:bg-red-700 text-white text-lg font-bold leading-none flex items-center justify-center shadow-md cursor-pointer"
+                          style={{ height: 9, width: 9, fontSize: 8 }}
+                          className="rounded-full bg-red-600 hover:bg-red-700 text-white font-bold leading-none flex items-center justify-center shadow cursor-pointer"
                         >
                           {sign}
                         </button>
