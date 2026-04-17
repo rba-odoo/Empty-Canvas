@@ -33,7 +33,7 @@ function shapeWidth(s: PlacedShape) {
   return DEFAULT_SIZE;
 }
 function shapeHeight(s: PlacedShape) {
-  if (s.dimZ > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimZ * SCALE));
+  if (s.dimY > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimY * SCALE));
   return DEFAULT_SIZE;
 }
 
@@ -486,9 +486,109 @@ function App() {
   }
 
   function updateDim(id: string, key: "dimX" | "dimY" | "dimZ", value: number) {
-    setShapes((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, [key]: value } : s)),
-    );
+    setShapes((prev) => {
+      const src = prev.find((s) => s.id === id);
+      if (!src) return prev;
+      const oldW = shapeWidth(src);
+      const oldH = shapeHeight(src);
+      const intermediate = { ...src, [key]: value };
+      const newW = shapeWidth(intermediate);
+      const newH = shapeHeight(intermediate);
+      const dW = newW - oldW;
+      const dH = newH - oldH;
+
+      // Z is depth — purely informational, no 2D layout effect.
+      if (key === "dimZ" || (dW === 0 && dH === 0)) {
+        return prev.map((s) => (s.id === id ? intermediate : s));
+      }
+
+      const TOL = 2;
+
+      // Find shapes connected to the source's right edge (cascading) BEFORE resize.
+      const rightShift = new Set<string>();
+      if (dW !== 0) {
+        const queue: {
+          id: string;
+          right: number;
+          top: number;
+          bottom: number;
+        }[] = [
+          {
+            id: src.id,
+            right: src.x + oldW,
+            top: src.y,
+            bottom: src.y + oldH,
+          },
+        ];
+        while (queue.length) {
+          const c = queue.shift()!;
+          for (const o of prev) {
+            if (o.id === c.id || rightShift.has(o.id)) continue;
+            const oW = shapeWidth(o);
+            const oH = shapeHeight(o);
+            const yOverlap = !(o.y + oH <= c.top || o.y >= c.bottom);
+            if (yOverlap && Math.abs(o.x - c.right) <= TOL) {
+              rightShift.add(o.id);
+              queue.push({
+                id: o.id,
+                right: o.x + oW,
+                top: o.y,
+                bottom: o.y + oH,
+              });
+            }
+          }
+        }
+      }
+
+      // Y axis is visually up — growing height anchors the bottom and pushes
+      // the top (and anything touching the top edge) upward.
+      const topShift = new Set<string>();
+      if (dH !== 0) {
+        const queue: {
+          id: string;
+          top: number;
+          left: number;
+          right: number;
+        }[] = [
+          {
+            id: src.id,
+            top: src.y,
+            left: src.x,
+            right: src.x + oldW,
+          },
+        ];
+        while (queue.length) {
+          const c = queue.shift()!;
+          for (const o of prev) {
+            if (o.id === c.id || topShift.has(o.id)) continue;
+            const oW = shapeWidth(o);
+            const oH = shapeHeight(o);
+            const xOverlap = !(o.x + oW <= c.left || o.x >= c.right);
+            if (xOverlap && Math.abs(o.y + oH - c.top) <= TOL) {
+              topShift.add(o.id);
+              queue.push({
+                id: o.id,
+                top: o.y,
+                left: o.x,
+                right: o.x + oW,
+              });
+            }
+          }
+        }
+      }
+
+      // Apply: source anchors at bottom-left, neighbors shift to stay attached.
+      return prev.map((s) => {
+        if (s.id === src.id) {
+          return { ...intermediate, y: src.y - dH };
+        }
+        let nx = s.x;
+        let ny = s.y;
+        if (rightShift.has(s.id)) nx += dW;
+        if (topShift.has(s.id)) ny -= dH;
+        return { ...s, x: nx, y: ny };
+      });
+    });
   }
 
   function removeShape(id: string) {
