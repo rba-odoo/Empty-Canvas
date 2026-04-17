@@ -16,6 +16,7 @@ type PlacedShape = {
 type TypeItem = {
   id: string;
   name: string;
+  short: string; // 2-letter short form
 };
 
 const DEFAULT_SIZE = 80;
@@ -130,15 +131,21 @@ function App() {
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [types, setTypes] = useState<TypeItem[]>([]);
   const [newTypeName, setNewTypeName] = useState("");
+  const [newTypeShort, setNewTypeShort] = useState("");
 
   function addType() {
     const name = newTypeName.trim();
     if (!name) return;
     setTypes((prev) => [
       ...prev,
-      { id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name },
+      {
+        id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        short: newTypeShort.trim().slice(0, 2).toUpperCase(),
+      },
     ]);
     setNewTypeName("");
+    setNewTypeShort("");
   }
 
   function removeType(id: string) {
@@ -150,6 +157,13 @@ function App() {
 
   function renameType(id: string, name: string) {
     setTypes((prev) => prev.map((t) => (t.id === id ? { ...t, name } : t)));
+  }
+
+  function setTypeShort(id: string, short: string) {
+    const cleaned = short.slice(0, 2).toUpperCase();
+    setTypes((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, short: cleaned } : t)),
+    );
   }
 
   function setShapeType(id: string, typeId: string) {
@@ -381,8 +395,21 @@ function App() {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") addType();
                   }}
-                  placeholder="Add type (e.g. Single Door)"
+                  placeholder="Type name (e.g. Single Door)"
                   className="flex-1 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  value={newTypeShort}
+                  onChange={(e) =>
+                    setNewTypeShort(e.target.value.slice(0, 2).toUpperCase())
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addType();
+                  }}
+                  maxLength={2}
+                  placeholder="SD"
+                  className="w-12 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
                 />
                 <button
                   type="button"
@@ -406,6 +433,14 @@ function App() {
                         value={t.name}
                         onChange={(e) => renameType(t.id, e.target.value)}
                         className="flex-1 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <input
+                        type="text"
+                        value={t.short}
+                        onChange={(e) => setTypeShort(t.id, e.target.value)}
+                        maxLength={2}
+                        placeholder="SD"
+                        className="w-12 px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
                       />
                       <button
                         type="button"
@@ -533,7 +568,7 @@ function DimensionRow({
           <option value="">— Select type —</option>
           {types.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.name || "(unnamed)"}
+              {t.short ? `${t.short} — ${t.name || "(unnamed)"}` : t.name || "(unnamed)"}
             </option>
           ))}
         </select>
