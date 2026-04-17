@@ -155,14 +155,10 @@ function lineLengthPx(s: PlacedShape) {
   if (s.dimX > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimX * SCALE));
   return DEFAULT_SIZE;
 }
-function lineDepthPx(s: PlacedShape) {
-  if (s.dimY > 0) return Math.max(LINE_THIN_PX, Math.min(MAX_PX, s.dimY * SCALE));
-  return LINE_THIN_PX;
-}
 function shapeWidth(s: PlacedShape) {
   if (s.kind === "line") {
     const o = s.orientation ?? "h";
-    return o === "h" ? lineLengthPx(s) : lineDepthPx(s);
+    return o === "h" ? lineLengthPx(s) : LINE_THIN_PX;
   }
   if (s.dimX > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimX * SCALE));
   return DEFAULT_SIZE;
@@ -170,7 +166,7 @@ function shapeWidth(s: PlacedShape) {
 function shapeHeight(s: PlacedShape) {
   if (s.kind === "line") {
     const o = s.orientation ?? "h";
-    return o === "v" ? lineLengthPx(s) : lineDepthPx(s);
+    return o === "v" ? lineLengthPx(s) : LINE_THIN_PX;
   }
   if (s.dimY > 0) return Math.max(MIN_PX, Math.min(MAX_PX, s.dimY * SCALE));
   return DEFAULT_SIZE;
@@ -2932,8 +2928,8 @@ function DimensionRow({
             />
             <DimInput
               label="Depth"
-              value={shape.dimY}
-              onChange={(v) => onChange("dimY", v)}
+              value={shape.dimZ}
+              onChange={(v) => onChange("dimZ", v)}
             />
           </div>
           <div className="mt-3 pt-3 border-t border-border">
