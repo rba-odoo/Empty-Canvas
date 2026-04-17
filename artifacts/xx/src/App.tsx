@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import ProjectManagement from "./ProjectManagement";
 
-type ShapeKind = "square" | "triangle" | "line";
+type ShapeKind = "square" | "triangle" | "line" | "drawer";
 
 type PlacedShape = {
   id: string;
@@ -154,14 +154,43 @@ function ShapeGlyph({
     );
   }
   if (kind === "line") {
+    const cy = height / 2;
+    return (
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        <line
+          x1="2"
+          y1={cy}
+          x2={width - 2}
+          y2={cy}
+          className="stroke-foreground"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === "drawer") {
+    const handleY = 2 + (height - 4) * 0.28;
+    const handleInset = Math.max(6, width * 0.25);
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         <rect
-          x="0"
-          y="0"
-          width={width}
-          height={height}
-          className="fill-foreground"
+          x="2"
+          y="2"
+          width={width - 4}
+          height={height - 4}
+          fill="none"
+          className="stroke-foreground"
+          strokeWidth="2"
+        />
+        <line
+          x1={handleInset}
+          y1={handleY}
+          x2={width - handleInset}
+          y2={handleY}
+          className="stroke-foreground"
+          strokeWidth="2"
+          strokeLinecap="round"
         />
       </svg>
     );
@@ -1901,12 +1930,19 @@ function App() {
                 square: 0,
                 triangle: 0,
                 line: 0,
+                drawer: 0,
               };
               return shapes.map((s) => {
               counters[s.kind] += 1;
               const kindIndex = counters[s.kind];
               const prefix =
-                s.kind === "square" ? "B" : s.kind === "line" ? "L" : "T";
+                s.kind === "square"
+                  ? "B"
+                  : s.kind === "line"
+                    ? "L"
+                    : s.kind === "drawer"
+                      ? "D"
+                      : "T";
               const w = shapeWidth(s);
               const h = shapeHeight(s);
               const type = types.find((t) => t.id === s.typeId);
@@ -2056,6 +2092,11 @@ function App() {
                 kind="line"
                 onPointerDown={startCreateDrag}
               />
+              <PaletteItem
+                label="Drawer"
+                kind="drawer"
+                onPointerDown={startCreateDrag}
+              />
             </div>
           </div>
 
@@ -2075,6 +2116,7 @@ function App() {
                     square: 0,
                     triangle: 0,
                     line: 0,
+                    drawer: 0,
                   };
                   return shapes.map((s) => {
                     counters[s.kind] += 1;
@@ -2083,7 +2125,9 @@ function App() {
                         ? "B"
                         : s.kind === "line"
                           ? "L"
-                          : "T";
+                          : s.kind === "drawer"
+                            ? "D"
+                            : "T";
                     return (
                       <DimensionRow
                         key={s.id}
