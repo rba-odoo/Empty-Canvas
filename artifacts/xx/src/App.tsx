@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect } from "react";
+import ProjectManagement from "./ProjectManagement";
 
 type ShapeKind = "square" | "triangle";
 
@@ -353,7 +354,7 @@ function AxesOverlay() {
   );
 }
 
-type Screen = "design" | "masters";
+type Screen = "design" | "masters" | "pm";
 type MastersTab = "types" | "shelves" | "contractors" | "activities";
 
 function App() {
@@ -1274,6 +1275,7 @@ function App() {
               [
                 ["design", "Design"],
                 ["masters", "Masters"],
+                ["pm", "Project Management"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
               <button
@@ -1302,7 +1304,9 @@ function App() {
         )}
       </header>
 
-      {screen === "masters" ? (
+      {screen === "pm" ? (
+        <ProjectManagement />
+      ) : screen === "masters" ? (
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-2xl mx-auto">
             <div className="flex items-center gap-1 mb-5 border-b border-border">

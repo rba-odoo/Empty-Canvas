@@ -1,0 +1,628 @@
+import { useEffect, useRef, useState } from "react";
+
+const API_BASE = `${import.meta.env.BASE_URL}api/`;
+
+type PmKind =
+  | "type"
+  | "location"
+  | "phase"
+  | "bhk"
+  | "designer"
+  | "principalDesigner"
+  | "projectManager";
+
+const PM_KINDS: { kind: PmKind; label: string }[] = [
+  { kind: "type", label: "Type" },
+  { kind: "location", label: "Location" },
+  { kind: "phase", label: "Phase" },
+  { kind: "bhk", label: "BHK" },
+  { kind: "designer", label: "Designer" },
+  { kind: "principalDesigner", label: "Principal Designer" },
+  { kind: "projectManager", label: "Project Manager" },
+];
+
+type PmMaster = { id: string; kind: PmKind; name: string };
+
+type Project = {
+  id: string;
+  clientFirstName: string;
+  clientLastName: string;
+  contactNumber1: string;
+  relativeFirstName: string;
+  relativeLastName: string;
+  contactNumber2: string;
+  emailAddresses: string[];
+  type: string;
+  bhk: string;
+  location: string;
+  designer: string;
+  phase: string;
+  principalDesigner: string;
+  blockNo: string;
+  projectManager: string;
+  flatNo: string;
+};
+
+const EMPTY_PROJECT: Omit<Project, "id"> = {
+  clientFirstName: "",
+  clientLastName: "",
+  contactNumber1: "",
+  relativeFirstName: "",
+  relativeLastName: "",
+  contactNumber2: "",
+  emailAddresses: ["", "", ""],
+  type: "",
+  bhk: "",
+  location: "",
+  designer: "",
+  phase: "",
+  principalDesigner: "",
+  blockNo: "",
+  projectManager: "",
+  flatNo: "",
+};
+
+type Tab = "projects" | "masters";
+
+export default function ProjectManagement() {
+  const [tab, setTab] = useState<Tab>("projects");
+  const [pmMasters, setPmMasters] = useState<PmMaster[]>([]);
+  const [newByKind, setNewByKind] = useState<Record<string, string>>({});
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [draft, setDraft] = useState<Omit<Project, "id">>(EMPTY_PROJECT);
+  const [expandedProjectId, setExpandedProjectId] = useState<string | null>(
+    null,
+  );
+
+  const patchTimers = useRef<Map<string, number>>(new Map());
+  function debouncedPatch(path: string, body: Record<string, unknown>) {
+    const existing = patchTimers.current.get(path);
+    if (existing) window.clearTimeout(existing);
+    const handle = window.setTimeout(() => {
+      patchTimers.current.delete(path);
+      fetch(`${API_BASE}${path}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).catch(() => {});
+    }, 400);
+    patchTimers.current.set(path, handle);
+  }
+
+  useEffect(() => {
+    fetch(`${API_BASE}pm-masters`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setPmMasters(rows as PmMaster[]);
+      })
+      .catch(() => {});
+    fetch(`${API_BASE}projects`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) {
+          setProjects(
+            (rows as Partial<Project>[]).map((r) => ({
+              ...EMPTY_PROJECT,
+              ...r,
+              id: String(r.id ?? ""),
+              emailAddresses:
+                Array.isArray(r.emailAddresses) && r.emailAddresses.length > 0
+                  ? r.emailAddresses
+                  : ["", "", ""],
+            })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  function optionsFor(kind: PmKind) {
+    return pmMasters.filter((m) => m.kind === kind);
+  }
+
+  function addPmMaster(kind: PmKind) {
+    const name = (newByKind[kind] ?? "").trim();
+    if (!name) return;
+    const row: PmMaster = {
+      id: `pm_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      kind,
+      name,
+    };
+    setPmMasters((prev) => [...prev, row]);
+    setNewByKind((m) => ({ ...m, [kind]: "" }));
+    fetch(`${API_BASE}pm-masters`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
+  }
+
+  function renamePmMaster(id: string, name: string) {
+    setPmMasters((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, name } : m)),
+    );
+    debouncedPatch(`pm-masters/${id}`, { name });
+  }
+
+  function removePmMaster(id: string) {
+    setPmMasters((prev) => prev.filter((m) => m.id !== id));
+    fetch(`${API_BASE}pm-masters/${id}`, { method: "DELETE" }).catch(() => {});
+  }
+
+  function addProject() {
+    const fn = draft.clientFirstName.trim();
+    const ln = draft.clientLastName.trim();
+    if (!fn && !ln) return;
+    const row: Project = {
+      ...draft,
+      id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setProjects((prev) => [...prev, row]);
+    setDraft(EMPTY_PROJECT);
+    fetch(`${API_BASE}projects`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
+  }
+
+  function updateProject<K extends Exclude<keyof Project, "id">>(
+    id: string,
+    field: K,
+    value: Project[K],
+  ) {
+    setProjects((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
+    );
+    debouncedPatch(`projects/${id}`, { [field]: value });
+  }
+
+  function removeProject(id: string) {
+    setProjects((prev) => prev.filter((p) => p.id !== id));
+    if (expandedProjectId === id) setExpandedProjectId(null);
+    fetch(`${API_BASE}projects/${id}`, { method: "DELETE" }).catch(() => {});
+  }
+
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+      <div className="max-w-5xl mx-auto">
+        <div className="flex items-center gap-1 mb-5 border-b border-border">
+          {(
+            [
+              ["projects", "Projects"],
+              ["masters", "Masters"],
+            ] as [Tab, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
+                tab === key
+                  ? "border-foreground text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "masters" && (
+          <div className="flex flex-col gap-5">
+            {PM_KINDS.map(({ kind, label }) => {
+              const items = optionsFor(kind);
+              return (
+                <section
+                  key={kind}
+                  className="rounded-md border border-border bg-card p-4"
+                >
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+                    {label}
+                  </div>
+                  <div className="flex gap-2 mb-3">
+                    <input
+                      type="text"
+                      value={newByKind[kind] ?? ""}
+                      onChange={(e) =>
+                        setNewByKind((m) => ({
+                          ...m,
+                          [kind]: e.target.value,
+                        }))
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") addPmMaster(kind);
+                      }}
+                      placeholder={`Add ${label.toLowerCase()}…`}
+                      className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => addPmMaster(kind)}
+                      disabled={!(newByKind[kind] ?? "").trim()}
+                      className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  {items.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">None yet.</p>
+                  ) : (
+                    <ul className="flex flex-col gap-1.5">
+                      {items.map((m) => (
+                        <li key={m.id} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={m.name}
+                            onChange={(e) =>
+                              renamePmMaster(m.id, e.target.value)
+                            }
+                            className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removePmMaster(m.id)}
+                            className="text-xs text-muted-foreground hover:text-destructive"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === "projects" && (
+          <div className="flex flex-col gap-6">
+            <ProjectForm
+              draft={draft}
+              setDraft={setDraft}
+              onSubmit={addProject}
+              optionsFor={optionsFor}
+              submitLabel="Create Project"
+            />
+
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+                Projects ({projects.length})
+              </div>
+              {projects.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No projects yet. Fill in the form above and create one.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {projects.map((p) => {
+                    const expanded = expandedProjectId === p.id;
+                    const fullName =
+                      `${p.clientFirstName} ${p.clientLastName}`.trim() ||
+                      "(unnamed client)";
+                    return (
+                      <li
+                        key={p.id}
+                        className="rounded-md border border-border bg-card"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedProjectId(expanded ? null : p.id)
+                          }
+                          className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/40 rounded-t-md"
+                        >
+                          <span className="text-sm font-medium">
+                            {fullName}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {[p.type, p.bhk, p.location]
+                              .filter(Boolean)
+                              .join(" · ")}{" "}
+                            {expanded ? "▾" : "▸"}
+                          </span>
+                        </button>
+                        {expanded && (
+                          <div className="border-t border-border p-4">
+                            <ProjectFormInline
+                              project={p}
+                              onChange={(field, value) =>
+                                updateProject(p.id, field, value)
+                              }
+                              optionsFor={optionsFor}
+                            />
+                            <div className="flex justify-end mt-3">
+                              <button
+                                type="button"
+                                onClick={() => removeProject(p.id)}
+                                className="text-xs text-muted-foreground hover:text-destructive"
+                              >
+                                Remove project
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type ProjectFieldsProps = {
+  value: Omit<Project, "id">;
+  onField: <K extends Exclude<keyof Project, "id">>(
+    field: K,
+    value: Project[K],
+  ) => void;
+  optionsFor: (kind: PmKind) => PmMaster[];
+};
+
+function ProjectFields({ value, onField, optionsFor }: ProjectFieldsProps) {
+  return (
+    <div className="flex flex-col gap-5">
+      <FieldGroup title="Client Personal Details">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <TextField
+            label="First Name"
+            value={value.clientFirstName}
+            onChange={(v) => onField("clientFirstName", v)}
+          />
+          <TextField
+            label="Last Name"
+            value={value.clientLastName}
+            onChange={(v) => onField("clientLastName", v)}
+          />
+          <TextField
+            label="Contact Number 1"
+            value={value.contactNumber1}
+            onChange={(v) => onField("contactNumber1", v)}
+          />
+        </div>
+      </FieldGroup>
+
+      <FieldGroup title="Relative Details">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <TextField
+            label="First Name"
+            value={value.relativeFirstName}
+            onChange={(v) => onField("relativeFirstName", v)}
+          />
+          <TextField
+            label="Last Name"
+            value={value.relativeLastName}
+            onChange={(v) => onField("relativeLastName", v)}
+          />
+          <TextField
+            label="Contact Number 2"
+            value={value.contactNumber2}
+            onChange={(v) => onField("contactNumber2", v)}
+          />
+        </div>
+      </FieldGroup>
+
+      <FieldGroup title="Email Address">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {[0, 1, 2].map((i) => (
+            <TextField
+              key={i}
+              label={`Email Address ${i + 1}`}
+              value={value.emailAddresses[i] ?? ""}
+              onChange={(v) => {
+                const next = [...value.emailAddresses];
+                while (next.length < 3) next.push("");
+                next[i] = v;
+                onField("emailAddresses", next);
+              }}
+            />
+          ))}
+        </div>
+      </FieldGroup>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+        <SelectField
+          label="Type"
+          value={value.type}
+          onChange={(v) => onField("type", v)}
+          options={optionsFor("type")}
+        />
+        <SelectField
+          label="BHK"
+          value={value.bhk}
+          onChange={(v) => onField("bhk", v)}
+          options={optionsFor("bhk")}
+        />
+        <SelectField
+          label="Location"
+          value={value.location}
+          onChange={(v) => onField("location", v)}
+          options={optionsFor("location")}
+        />
+        <SelectField
+          label="Designer"
+          value={value.designer}
+          onChange={(v) => onField("designer", v)}
+          options={optionsFor("designer")}
+        />
+        <SelectField
+          label="Phase"
+          value={value.phase}
+          onChange={(v) => onField("phase", v)}
+          options={optionsFor("phase")}
+        />
+        <SelectField
+          label="Principal Designer"
+          value={value.principalDesigner}
+          onChange={(v) => onField("principalDesigner", v)}
+          options={optionsFor("principalDesigner")}
+        />
+        <TextField
+          label="BlockNo"
+          value={value.blockNo}
+          onChange={(v) => onField("blockNo", v)}
+          inline
+        />
+        <SelectField
+          label="Project Manager"
+          value={value.projectManager}
+          onChange={(v) => onField("projectManager", v)}
+          options={optionsFor("projectManager")}
+        />
+        <TextField
+          label="Flat No / Plot No"
+          value={value.flatNo}
+          onChange={(v) => onField("flatNo", v)}
+          inline
+        />
+      </div>
+    </div>
+  );
+}
+
+function ProjectForm({
+  draft,
+  setDraft,
+  onSubmit,
+  optionsFor,
+  submitLabel,
+}: {
+  draft: Omit<Project, "id">;
+  setDraft: (
+    updater: (prev: Omit<Project, "id">) => Omit<Project, "id">,
+  ) => void;
+  onSubmit: () => void;
+  optionsFor: (kind: PmKind) => PmMaster[];
+  submitLabel: string;
+}) {
+  return (
+    <div className="rounded-md border border-border bg-card p-5">
+      <ProjectFields
+        value={draft}
+        onField={(field, value) =>
+          setDraft((d) => ({ ...d, [field]: value }))
+        }
+        optionsFor={optionsFor}
+      />
+      <div className="flex justify-end mt-4">
+        <button
+          type="button"
+          onClick={onSubmit}
+          className="text-xs px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
+        >
+          {submitLabel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ProjectFormInline({
+  project,
+  onChange,
+  optionsFor,
+}: {
+  project: Project;
+  onChange: <K extends Exclude<keyof Project, "id">>(
+    field: K,
+    value: Project[K],
+  ) => void;
+  optionsFor: (kind: PmKind) => PmMaster[];
+}) {
+  return (
+    <ProjectFields value={project} onField={onChange} optionsFor={optionsFor} />
+  );
+}
+
+function FieldGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <div className="text-[11px] font-semibold tracking-wide text-foreground mb-2">
+        {title} :
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function TextField({
+  label,
+  value,
+  onChange,
+  inline = false,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  inline?: boolean;
+}) {
+  if (inline) {
+    return (
+      <div className="grid grid-cols-[160px_12px_1fr] items-center gap-2">
+        <label className="text-xs font-medium">{label}</label>
+        <span className="text-xs text-muted-foreground">:</span>
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-[11px] text-muted-foreground">{label}</label>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={label}
+        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      />
+    </div>
+  );
+}
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: PmMaster[];
+}) {
+  return (
+    <div className="grid grid-cols-[160px_12px_1fr] items-center gap-2">
+      <label className="text-xs font-medium">{label}</label>
+      <span className="text-xs text-muted-foreground">:</span>
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      >
+        <option value="">Select…</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.name}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
