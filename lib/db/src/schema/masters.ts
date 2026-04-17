@@ -40,6 +40,7 @@ export const activitiesTable = pgTable("activities", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   subactivities: jsonb("subactivities").$type<string[]>().notNull().default([]),
+  checklist: jsonb("checklist").$type<string[]>().notNull().default([]),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

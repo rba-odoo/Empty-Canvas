@@ -208,21 +208,30 @@ router.get("/activities", async (_req, res) => {
       id: r.id,
       name: r.name,
       subactivities: Array.isArray(r.subactivities) ? r.subactivities : [],
+      checklist: Array.isArray(r.checklist) ? r.checklist : [],
     })),
   );
 });
 
 router.post("/activities", async (req, res) => {
-  const { id, name, subactivities } = req.body ?? {};
+  const { id, name, subactivities, checklist } = req.body ?? {};
   if (!isNonEmpty(id) || !isNonEmpty(name)) {
     return res.status(400).json({ error: "invalid payload" });
   }
   const subs = Array.isArray(subactivities)
     ? subactivities.filter((s): s is string => typeof s === "string")
     : [];
+  const chk = Array.isArray(checklist)
+    ? checklist.filter((s): s is string => typeof s === "string")
+    : [];
   await db
     .insert(activitiesTable)
-    .values({ id: id.trim(), name: name.trim(), subactivities: subs })
+    .values({
+      id: id.trim(),
+      name: name.trim(),
+      subactivities: subs,
+      checklist: chk,
+    })
     .onConflictDoNothing();
   res.json({ ok: true });
 });
@@ -232,6 +241,11 @@ router.patch("/activities/:id", async (req, res) => {
   if (typeof req.body?.name === "string") update.name = req.body.name;
   if (Array.isArray(req.body?.subactivities)) {
     update.subactivities = req.body.subactivities.filter(
+      (s: unknown): s is string => typeof s === "string",
+    );
+  }
+  if (Array.isArray(req.body?.checklist)) {
+    update.checklist = req.body.checklist.filter(
       (s: unknown): s is string => typeof s === "string",
     );
   }

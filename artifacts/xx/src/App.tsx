@@ -93,6 +93,7 @@ type Activity = {
   id: string;
   name: string;
   subactivities: string[];
+  checklist: string[];
 };
 
 type DimAxis = "x" | "y" | "z";
@@ -585,12 +586,26 @@ function App() {
   const [newSubByActivity, setNewSubByActivity] = useState<
     Record<string, string>
   >({});
+  const [newChkByActivity, setNewChkByActivity] = useState<
+    Record<string, string>
+  >({});
 
   useEffect(() => {
     fetch(`${API_BASE}activities`)
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        if (Array.isArray(rows)) setActivities(rows as Activity[]);
+        if (Array.isArray(rows)) {
+          setActivities(
+            (rows as Partial<Activity>[]).map((r) => ({
+              id: String(r.id ?? ""),
+              name: String(r.name ?? ""),
+              subactivities: Array.isArray(r.subactivities)
+                ? r.subactivities
+                : [],
+              checklist: Array.isArray(r.checklist) ? r.checklist : [],
+            })),
+          );
+        }
       })
       .catch(() => {});
   }, []);
@@ -602,6 +617,7 @@ function App() {
       id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name,
       subactivities: [],
+      checklist: [],
     };
     setActivities((prev) => [...prev, row]);
     setNewActivityName("");
@@ -659,6 +675,41 @@ function App() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subactivities: nextSubs }),
+    }).catch(() => {});
+  }
+
+  function addChecklistItem(activityId: string) {
+    const v = (newChkByActivity[activityId] ?? "").trim();
+    if (!v) return;
+    let next: string[] = [];
+    setActivities((prev) =>
+      prev.map((a) => {
+        if (a.id !== activityId) return a;
+        next = [...a.checklist, v];
+        return { ...a, checklist: next };
+      }),
+    );
+    setNewChkByActivity((m) => ({ ...m, [activityId]: "" }));
+    fetch(`${API_BASE}activities/${activityId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checklist: next }),
+    }).catch(() => {});
+  }
+
+  function removeChecklistItem(activityId: string, idx: number) {
+    let next: string[] = [];
+    setActivities((prev) =>
+      prev.map((a) => {
+        if (a.id !== activityId) return a;
+        next = a.checklist.filter((_, i) => i !== idx);
+        return { ...a, checklist: next };
+      }),
+    );
+    fetch(`${API_BASE}activities/${activityId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ checklist: next }),
     }).catch(() => {});
   }
 
@@ -1577,6 +1628,62 @@ function App() {
                                   onClick={() => addSubactivity(a.id)}
                                   disabled={
                                     !(newSubByActivity[a.id] ?? "").trim()
+                                  }
+                                  className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                                >
+                                  Add
+                                </button>
+                              </div>
+
+                              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mt-3">
+                                Checklist
+                              </div>
+                              {a.checklist.length === 0 && (
+                                <p className="text-[11px] text-muted-foreground">
+                                  None yet.
+                                </p>
+                              )}
+                              {a.checklist.map((item, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-2"
+                                >
+                                  <span className="text-sm flex-1 px-2 py-1 rounded border border-border bg-background">
+                                    {item}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      removeChecklistItem(a.id, idx)
+                                    }
+                                    className="text-xs text-muted-foreground hover:text-destructive"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              ))}
+                              <div className="flex gap-2 mt-1">
+                                <input
+                                  type="text"
+                                  value={newChkByActivity[a.id] ?? ""}
+                                  onChange={(e) =>
+                                    setNewChkByActivity((m) => ({
+                                      ...m,
+                                      [a.id]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter")
+                                      addChecklistItem(a.id);
+                                  }}
+                                  placeholder="Add checklist item"
+                                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => addChecklistItem(a.id)}
+                                  disabled={
+                                    !(newChkByActivity[a.id] ?? "").trim()
                                   }
                                   className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                                 >
