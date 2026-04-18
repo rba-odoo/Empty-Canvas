@@ -720,27 +720,128 @@ function MiscPayments() {
 type ContractorBillsSection = "entries" | "masters";
 type ContractorMastersTab = "new" | "list" | "billTypes";
 
+type ContractorLite = { id: string; name: string };
+type ContractorBill = {
+  id: string;
+  projectId: string;
+  contractorId: string;
+  billTypeId: string;
+  date: string;
+  amount: string;
+  notes: string;
+};
+
 function ContractorBillEntries() {
   const [projects, setProjects] = useState<ProjectLite[]>([]);
   const [pmMasters, setPmMasters] = useState<
     { id: string; kind: string; name: string; code: string }[]
   >([]);
+  const [contractors, setContractors] = useState<ContractorLite[]>([]);
+  const [billTypes, setBillTypes] = useState<{ id: string; name: string }[]>(
+    [],
+  );
+  const [bills, setBills] = useState<ContractorBill[]>([]);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{
+    date: string;
+    amount: string;
+    contractorId: string;
+    billTypeId: string;
+    notes: string;
+  }>({ date: "", amount: "", contractorId: "", billTypeId: "", notes: "" });
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadAll() {
+    const [pRes, mRes, cRes, btRes, bRes] = await Promise.all([
+      fetch(`${API_BASE}projects`),
+      fetch(`${API_BASE}pm-masters`),
+      fetch(`${API_BASE}contractors`),
+      fetch(`${API_BASE}contractor-bill-types`),
+      fetch(`${API_BASE}contractor-bills`),
+    ]);
+    if (pRes.ok) setProjects(await pRes.json());
+    if (mRes.ok) setPmMasters(await mRes.json());
+    if (cRes.ok) {
+      const data = await cRes.json();
+      if (Array.isArray(data))
+        setContractors(
+          data.map((d) => ({
+            id: String(d.id ?? ""),
+            name: String(d.name ?? ""),
+          })),
+        );
+    }
+    if (btRes.ok) setBillTypes(await btRes.json());
+    if (bRes.ok) {
+      const data: ContractorBill[] = await bRes.json();
+      setBills(data.map((d) => ({ ...d, amount: String(d.amount ?? "") })));
+    }
+  }
 
   useEffect(() => {
-    void (async () => {
-      const [pRes, mRes] = await Promise.all([
-        fetch(`${API_BASE}projects`),
-        fetch(`${API_BASE}pm-masters`),
-      ]);
-      if (pRes.ok) setProjects(await pRes.json());
-      if (mRes.ok) setPmMasters(await mRes.json());
-    })();
+    void loadAll();
   }, []);
 
   function codeFor(kind: string, name: string) {
     const m = pmMasters.find((x) => x.kind === kind && x.name === name);
     return (m?.code ?? "").trim();
   }
+
+  function totalFor(projectId: string) {
+    return bills
+      .filter((b) => b.projectId === projectId)
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+  }
+
+  function projectBills(projectId: string) {
+    return bills.filter((b) => b.projectId === projectId);
+  }
+
+  function contractorName(id: string) {
+    return contractors.find((c) => c.id === id)?.name ?? "";
+  }
+
+  function billTypeName(id: string) {
+    return billTypes.find((t) => t.id === id)?.name ?? "";
+  }
+
+  async function addBill(projectId: string) {
+    if (!draft.contractorId) {
+      setError("Please select a contractor.");
+      return;
+    }
+    if (!draft.billTypeId) {
+      setError("Please select a bill type.");
+      return;
+    }
+    if (!draft.amount || !Number.isFinite(Number(draft.amount))) {
+      setError("Please enter a valid amount.");
+      return;
+    }
+    setError(null);
+    const id = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await fetch(`${API_BASE}contractor-bills`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, projectId, ...draft }),
+    });
+    setDraft({
+      date: "",
+      amount: "",
+      contractorId: "",
+      billTypeId: "",
+      notes: "",
+    });
+    await loadAll();
+  }
+
+  async function removeBill(id: string) {
+    await fetch(`${API_BASE}contractor-bills/${id}`, { method: "DELETE" });
+    await loadAll();
+  }
+
+  const inputCls =
+    "h-8 px-2 rounded border border-border bg-background text-xs w-full";
 
   if (projects.length === 0) {
     return (
@@ -753,6 +854,7 @@ function ContractorBillEntries() {
   return (
     <div className="space-y-2">
       {projects.map((p) => {
+        const expanded = expandedId === p.id;
         const code = buildProjectCode(
           p,
           codeFor("type", p.type),
@@ -762,17 +864,201 @@ function ContractorBillEntries() {
         const fullName =
           `${p.clientFirstName} ${p.clientLastName}`.trim() ||
           "(unnamed client)";
+        const total = totalFor(p.id);
+        const list = projectBills(p.id);
         return (
-          <div
-            key={p.id}
-            className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2"
-          >
-            {code && (
-              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-muted shrink-0">
-                {code}
+          <div key={p.id} className="rounded-md border border-border bg-card">
+            <button
+              type="button"
+              onClick={() => {
+                setExpandedId(expanded ? null : p.id);
+                setError(null);
+                setDraft({
+                  date: "",
+                  amount: "",
+                  contractorId: "",
+                  billTypeId: "",
+                  notes: "",
+                });
+              }}
+              className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/40 rounded-t-md"
+            >
+              <span className="flex items-center gap-3 min-w-0">
+                {code && (
+                  <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-muted shrink-0">
+                    {code}
+                  </span>
+                )}
+                <span className="text-sm font-medium truncate">
+                  {fullName}
+                </span>
               </span>
+              <span className="flex items-center gap-3 shrink-0">
+                <span className="text-xs text-muted-foreground">
+                  Bills:{" "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {total.toFixed(2)}
+                  </span>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {expanded ? "▾" : "▸"}
+                </span>
+              </span>
+            </button>
+            {expanded && (
+              <div className="border-t border-border p-3 space-y-3">
+                <div className="grid grid-cols-12 gap-2">
+                  <input
+                    type="date"
+                    className={`${inputCls} col-span-2`}
+                    value={draft.date}
+                    onChange={(e) =>
+                      setDraft({ ...draft, date: e.target.value })
+                    }
+                  />
+                  <select
+                    className={`${inputCls} col-span-3`}
+                    value={draft.contractorId}
+                    onChange={(e) =>
+                      setDraft({ ...draft, contractorId: e.target.value })
+                    }
+                  >
+                    <option value="">Select contractor *</option>
+                    {contractors.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name || "(unnamed)"}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className={`${inputCls} col-span-2`}
+                    value={draft.billTypeId}
+                    onChange={(e) =>
+                      setDraft({ ...draft, billTypeId: e.target.value })
+                    }
+                  >
+                    <option value="">Bill type *</option>
+                    {billTypes.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="Amount"
+                    className={`${inputCls} col-span-2 text-right`}
+                    value={draft.amount}
+                    onChange={(e) =>
+                      setDraft({ ...draft, amount: e.target.value })
+                    }
+                  />
+                  <input
+                    placeholder="Notes"
+                    className={`${inputCls} col-span-2`}
+                    value={draft.notes}
+                    onChange={(e) =>
+                      setDraft({ ...draft, notes: e.target.value })
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void addBill(p.id)}
+                    className="col-span-1 text-xs px-2 py-1 rounded-md border border-foreground bg-foreground text-background"
+                  >
+                    Add
+                  </button>
+                </div>
+                {error && (
+                  <div className="text-[11px] text-destructive">{error}</div>
+                )}
+                {(contractors.length === 0 || billTypes.length === 0) && (
+                  <div className="text-[11px] text-muted-foreground">
+                    {contractors.length === 0 &&
+                      "Add contractors in Masters → New Contractor. "}
+                    {billTypes.length === 0 &&
+                      "Add bill types in Masters → Bill Types."}
+                  </div>
+                )}
+
+                <div className="border border-border rounded overflow-hidden">
+                  <table className="w-full text-xs">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="text-left px-3 py-2 font-medium w-28">
+                          Date
+                        </th>
+                        <th className="text-left px-3 py-2 font-medium">
+                          Contractor
+                        </th>
+                        <th className="text-left px-3 py-2 font-medium">
+                          Bill Type
+                        </th>
+                        <th className="text-right px-3 py-2 font-medium w-28">
+                          Amount
+                        </th>
+                        <th className="text-left px-3 py-2 font-medium">
+                          Notes
+                        </th>
+                        <th className="px-3 py-2 w-20"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {list.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="px-3 py-4 text-center text-muted-foreground"
+                          >
+                            No bills yet.
+                          </td>
+                        </tr>
+                      ) : (
+                        list.map((b) => (
+                          <tr key={b.id} className="border-t border-border">
+                            <td className="px-3 py-2">{b.date}</td>
+                            <td className="px-3 py-2">
+                              {contractorName(b.contractorId)}
+                            </td>
+                            <td className="px-3 py-2">
+                              {billTypeName(b.billTypeId)}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {Number(b.amount || 0).toFixed(2)}
+                            </td>
+                            <td className="px-3 py-2">{b.notes}</td>
+                            <td className="px-3 py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => void removeBill(b.id)}
+                                className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                              >
+                                Delete
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                      {list.length > 0 && (
+                        <tr className="border-t border-border bg-muted/40">
+                          <td
+                            className="px-3 py-2 font-medium"
+                            colSpan={3}
+                          >
+                            Total
+                          </td>
+                          <td className="px-3 py-2 text-right font-medium tabular-nums">
+                            {total.toFixed(2)}
+                          </td>
+                          <td colSpan={2}></td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
             )}
-            <span className="text-sm font-medium truncate">{fullName}</span>
           </div>
         );
       })}

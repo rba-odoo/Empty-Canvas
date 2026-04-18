@@ -29,6 +29,19 @@ export const contractorBillTypesTable = pgTable("contractor_bill_types", {
 export type ContractorBillTypeRow =
   typeof contractorBillTypesTable.$inferSelect;
 
+export const contractorBillsTable = pgTable("contractor_bills", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id").notNull(),
+  contractorId: text("contractor_id").notNull().default(""),
+  billTypeId: text("bill_type_id").notNull().default(""),
+  date: text("date").notNull().default(""),
+  amount: numeric("amount", { precision: 14, scale: 2 }).notNull().default("0"),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type ContractorBillRow = typeof contractorBillsTable.$inferSelect;
+
 export const miscPaymentsTable = pgTable("misc_payments", {
   id: text("id").primaryKey(),
   date: text("date").notNull().default(""),

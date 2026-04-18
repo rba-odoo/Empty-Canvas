@@ -5,6 +5,7 @@ import {
   clientPaymentTypesTable,
   clientPaymentsTable,
   contractorBillTypesTable,
+  contractorBillsTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -213,6 +214,67 @@ router.delete("/contractor-bill-types/:id", async (req, res) => {
   await db
     .delete(contractorBillTypesTable)
     .where(eq(contractorBillTypesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/contractor-bills", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(contractorBillsTable)
+    .orderBy(contractorBillsTable.createdAt);
+  res.json(rows);
+});
+
+router.post("/contractor-bills", async (req, res) => {
+  const { id, projectId, contractorId, billTypeId, date, notes } =
+    req.body ?? {};
+  if (
+    !isNonEmpty(id) ||
+    !isNonEmpty(projectId) ||
+    !isNonEmpty(contractorId) ||
+    !isNonEmpty(billTypeId)
+  ) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  const amt = normalizeAmount(req.body?.amount);
+  if (amt === null) return res.status(400).json({ error: "invalid amount" });
+  await db
+    .insert(contractorBillsTable)
+    .values({
+      id: id.trim(),
+      projectId: projectId.trim(),
+      contractorId: contractorId.trim(),
+      billTypeId: billTypeId.trim(),
+      date: typeof date === "string" ? date : "",
+      amount: amt,
+      notes: typeof notes === "string" ? notes : "",
+    })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/contractor-bills/:id", async (req, res) => {
+  const update: Record<string, unknown> = {};
+  if (typeof req.body?.contractorId === "string")
+    update.contractorId = req.body.contractorId;
+  if (typeof req.body?.billTypeId === "string")
+    update.billTypeId = req.body.billTypeId;
+  if (typeof req.body?.date === "string") update.date = req.body.date;
+  if (typeof req.body?.notes === "string") update.notes = req.body.notes;
+  const amt = normalizeAmount(req.body?.amount);
+  if (amt !== null) update.amount = amt;
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(contractorBillsTable)
+    .set(update)
+    .where(eq(contractorBillsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/contractor-bills/:id", async (req, res) => {
+  await db
+    .delete(contractorBillsTable)
+    .where(eq(contractorBillsTable.id, req.params.id));
   res.json({ ok: true });
 });
 
