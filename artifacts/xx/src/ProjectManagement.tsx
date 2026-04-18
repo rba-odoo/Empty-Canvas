@@ -227,6 +227,20 @@ export default function ProjectManagement() {
     debouncedPatch(`projects/${id}`, { [field]: value });
   }
 
+  function addPart2(source: Project) {
+    const row: Project = {
+      ...source,
+      id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      flatNo: `${(source.flatNo ?? "").trim()}P2`,
+    };
+    setProjects((prev) => [...prev, row]);
+    fetch(`${API_BASE}projects`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
+  }
+
   function removeProject(id: string) {
     setProjects((prev) => prev.filter((p) => p.id !== id));
     if (expandedProjectId === id) setExpandedProjectId(null);
@@ -403,30 +417,43 @@ export default function ProjectManagement() {
                         key={p.id}
                         className="rounded-md border border-border bg-card"
                       >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedProjectId(expanded ? null : p.id)
-                          }
-                          className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/40 rounded-t-md"
-                        >
-                          <span className="flex items-center gap-3 min-w-0">
-                            {projectCode && (
-                              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-muted text-foreground shrink-0">
-                                {projectCode}
+                        <div className="w-full flex items-center justify-between px-3 py-2 hover:bg-muted/40 rounded-t-md">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedProjectId(expanded ? null : p.id)
+                            }
+                            className="flex-1 flex items-center justify-between text-left min-w-0 gap-3"
+                          >
+                            <span className="flex items-center gap-3 min-w-0">
+                              {projectCode && (
+                                <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-muted text-foreground shrink-0">
+                                  {projectCode}
+                                </span>
+                              )}
+                              <span className="text-sm font-medium truncate">
+                                {fullName}
                               </span>
-                            )}
-                            <span className="text-sm font-medium truncate">
-                              {fullName}
                             </span>
-                          </span>
-                          <span className="text-xs text-muted-foreground shrink-0">
-                            {[p.type, p.bhk, p.location]
-                              .filter(Boolean)
-                              .join(" · ")}{" "}
-                            {expanded ? "▾" : "▸"}
-                          </span>
-                        </button>
+                            <span className="text-xs text-muted-foreground shrink-0">
+                              {[p.type, p.bhk, p.location]
+                                .filter(Boolean)
+                                .join(" · ")}{" "}
+                              {expanded ? "▾" : "▸"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            title="Create Part 2"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              addPart2(p);
+                            }}
+                            className="ml-2 h-6 w-6 shrink-0 rounded-full border border-border text-sm leading-none flex items-center justify-center hover:bg-muted"
+                          >
+                            +
+                          </button>
+                        </div>
                         {expanded && (
                           <div className="border-t border-border p-4">
                             <ProjectFormInline
