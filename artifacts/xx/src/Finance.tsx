@@ -11,6 +11,240 @@ const TABS: [FinanceTab, string][] = [
   ["misc", "Miscellaneous Payments"],
 ];
 
+type ClientPaymentType = { id: string; name: string };
+
+function ClientPaymentTypesMaster() {
+  const [rows, setRows] = useState<ClientPaymentType[]>([]);
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
+  async function load() {
+    const r = await fetch(`${API_BASE}client-payment-types`);
+    if (r.ok) setRows(await r.json());
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function add() {
+    const n = name.trim();
+    if (!n) return;
+    const id = `cpt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await fetch(`${API_BASE}client-payment-types`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, name: n }),
+    });
+    setName("");
+    await load();
+  }
+
+  async function saveEdit() {
+    if (!editingId) return;
+    const n = editName.trim();
+    if (!n) return;
+    await fetch(`${API_BASE}client-payment-types/${editingId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: n }),
+    });
+    setEditingId(null);
+    setEditName("");
+    await load();
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}client-payment-types/${id}`, { method: "DELETE" });
+    if (editingId === id) {
+      setEditingId(null);
+      setEditName("");
+    }
+    await load();
+  }
+
+  const inputCls =
+    "h-8 px-2 rounded border border-border bg-background text-xs w-full";
+
+  return (
+    <div className="space-y-4">
+      <div className="border border-border rounded p-4">
+        <div className="text-xs font-medium mb-3">Add Client Payment Type</div>
+        <div className="flex gap-2">
+          <input
+            className={inputCls}
+            placeholder="e.g. Advance, Milestone, Final"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void add();
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => void add()}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background whitespace-nowrap"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+
+      <div className="border border-border rounded overflow-hidden">
+        <table className="w-full text-xs">
+          <thead className="bg-muted">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Name</th>
+              <th className="px-3 py-2 w-32"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td
+                  colSpan={2}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
+                  No payment types yet.
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-3 py-2">
+                  {editingId === r.id ? (
+                    <input
+                      autoFocus
+                      className={inputCls}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void saveEdit();
+                        if (e.key === "Escape") {
+                          setEditingId(null);
+                          setEditName("");
+                        }
+                      }}
+                    />
+                  ) : (
+                    r.name
+                  )}
+                </td>
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  {editingId === r.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void saveEdit()}
+                        className="text-[11px] px-2 py-1 rounded border border-foreground bg-foreground text-background mr-1"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditName("");
+                        }}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(r.id);
+                          setEditName(r.name);
+                        }}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted mr-1"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void remove(r.id)}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type ClientPaymentSection = "entries" | "masters";
+
+function ClientPayment() {
+  const [section, setSection] = useState<ClientPaymentSection>("entries");
+  const [mastersTab, setMastersTab] = useState<"types">("types");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-1 border-b border-border">
+        {([
+          ["entries", "Entries"],
+          ["masters", "Masters"],
+        ] as [ClientPaymentSection, string][]).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setSection(key)}
+            className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
+              section === key
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section === "entries" && (
+        <div className="text-xs text-muted-foreground">
+          Client payment entries coming soon.
+        </div>
+      )}
+
+      {section === "masters" && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-1 border-b border-border">
+            {([["types", "Client Payment Type"]] as [
+              "types",
+              string,
+            ][]).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMastersTab(key)}
+                className={`text-[11px] px-3 py-2 -mb-px border-b-2 transition-colors ${
+                  mastersTab === key
+                    ? "border-foreground text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mastersTab === "types" && <ClientPaymentTypesMaster />}
+        </div>
+      )}
+    </div>
+  );
+}
+
 type MiscPayment = {
   id: string;
   date: string;
@@ -232,6 +466,7 @@ export default function Finance() {
             </button>
           ))}
         </div>
+        {tab === "client" && <ClientPayment />}
         {tab === "misc" && <MiscPayments />}
       </div>
     </div>
