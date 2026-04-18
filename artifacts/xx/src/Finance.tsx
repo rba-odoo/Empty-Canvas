@@ -720,6 +720,66 @@ function MiscPayments() {
 type ContractorBillsSection = "entries" | "masters";
 type ContractorMastersTab = "new" | "list" | "billTypes";
 
+function ContractorBillEntries() {
+  const [projects, setProjects] = useState<ProjectLite[]>([]);
+  const [pmMasters, setPmMasters] = useState<
+    { id: string; kind: string; name: string; code: string }[]
+  >([]);
+
+  useEffect(() => {
+    void (async () => {
+      const [pRes, mRes] = await Promise.all([
+        fetch(`${API_BASE}projects`),
+        fetch(`${API_BASE}pm-masters`),
+      ]);
+      if (pRes.ok) setProjects(await pRes.json());
+      if (mRes.ok) setPmMasters(await mRes.json());
+    })();
+  }, []);
+
+  function codeFor(kind: string, name: string) {
+    const m = pmMasters.find((x) => x.kind === kind && x.name === name);
+    return (m?.code ?? "").trim();
+  }
+
+  if (projects.length === 0) {
+    return (
+      <div className="text-xs text-muted-foreground">
+        No projects yet. Create projects in the Project Management tab first.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {projects.map((p) => {
+        const code = buildProjectCode(
+          p,
+          codeFor("type", p.type),
+          codeFor("location", p.location),
+          codeFor("phase", p.phase),
+        );
+        const fullName =
+          `${p.clientFirstName} ${p.clientLastName}`.trim() ||
+          "(unnamed client)";
+        return (
+          <div
+            key={p.id}
+            className="flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2"
+          >
+            {code && (
+              <span className="text-xs font-mono px-1.5 py-0.5 rounded bg-muted shrink-0">
+                {code}
+              </span>
+            )}
+            <span className="text-sm font-medium truncate">{fullName}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function ContractorBillTypesMaster() {
   const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
   const [name, setName] = useState("");
@@ -895,11 +955,7 @@ function ContractorBills() {
         ))}
       </div>
 
-      {section === "entries" && (
-        <div className="text-xs text-muted-foreground">
-          Contractor bill entries coming soon.
-        </div>
-      )}
+      {section === "entries" && <ContractorBillEntries />}
 
       {section === "masters" && (
         <div className="space-y-4">
