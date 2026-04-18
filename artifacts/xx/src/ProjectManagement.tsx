@@ -228,10 +228,15 @@ export default function ProjectManagement() {
   }
 
   function addPart2(source: Project) {
+    const flat = (source.flatNo ?? "").trim();
+    const m = flat.match(/^(.*)-P(\d+)$/);
+    const nextFlat = m
+      ? `${m[1]}-P${parseInt(m[2], 10) + 1}`
+      : `${flat}-P2`;
     const row: Project = {
       ...source,
       id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      flatNo: `${(source.flatNo ?? "").trim()}-P2`,
+      flatNo: nextFlat,
     };
     setProjects((prev) => [...prev, row]);
     fetch(`${API_BASE}projects`, {
