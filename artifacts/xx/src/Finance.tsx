@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Contractors from "./Contractors";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -739,6 +740,7 @@ export default function Finance() {
           ))}
         </div>
         {tab === "client" && <ClientPayment />}
+        {tab === "contractor" && <Contractors />}
         {tab === "misc" && <MiscPayments />}
       </div>
     </div>
