@@ -1962,7 +1962,7 @@ function App() {
                 (s.orientation ?? "h") === "h" ? "right" : "bottom";
               const centerBtnPos =
                 "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2";
-              const HIT_PAD = 8;
+              const HIT_PAD = 14;
               const isHorizLine = isLine && (s.orientation ?? "h") === "h";
               const isVertLine = isLine && (s.orientation ?? "h") === "v";
               const padX = isVertLine ? HIT_PAD : 0;
