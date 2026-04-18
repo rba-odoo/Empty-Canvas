@@ -4,6 +4,7 @@ import {
   miscPaymentsTable,
   clientPaymentTypesTable,
   clientPaymentsTable,
+  contractorBillTypesTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -175,6 +176,43 @@ router.delete("/misc-payments/:id", async (req, res) => {
   await db
     .delete(miscPaymentsTable)
     .where(eq(miscPaymentsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/contractor-bill-types", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(contractorBillTypesTable)
+    .orderBy(contractorBillTypesTable.createdAt);
+  res.json(rows);
+});
+
+router.post("/contractor-bill-types", async (req, res) => {
+  const { id, name } = req.body ?? {};
+  if (!isNonEmpty(id) || !isNonEmpty(name)) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  await db
+    .insert(contractorBillTypesTable)
+    .values({ id: id.trim(), name: name.trim() })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/contractor-bill-types/:id", async (req, res) => {
+  const { name } = req.body ?? {};
+  if (!isNonEmpty(name)) return res.status(400).json({ error: "invalid name" });
+  await db
+    .update(contractorBillTypesTable)
+    .set({ name: name.trim() })
+    .where(eq(contractorBillTypesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/contractor-bill-types/:id", async (req, res) => {
+  await db
+    .delete(contractorBillTypesTable)
+    .where(eq(contractorBillTypesTable.id, req.params.id));
   res.json({ ok: true });
 });
 

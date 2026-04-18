@@ -718,9 +718,158 @@ function MiscPayments() {
 }
 
 type ContractorBillsSection = "entries" | "masters";
+type ContractorMastersTab = "new" | "list" | "billTypes";
+
+function ContractorBillTypesMaster() {
+  const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
+  async function load() {
+    const r = await fetch(`${API_BASE}contractor-bill-types`);
+    if (r.ok) setRows(await r.json());
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function add() {
+    const n = name.trim();
+    if (!n) return;
+    const id = `cbt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await fetch(`${API_BASE}contractor-bill-types`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, name: n }),
+    });
+    setName("");
+    await load();
+  }
+
+  async function saveEdit() {
+    if (!editingId) return;
+    const n = editName.trim();
+    if (!n) return;
+    await fetch(`${API_BASE}contractor-bill-types/${editingId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: n }),
+    });
+    setEditingId(null);
+    setEditName("");
+    await load();
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}contractor-bill-types/${id}`, { method: "DELETE" });
+    if (editingId === id) {
+      setEditingId(null);
+      setEditName("");
+    }
+    await load();
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        Bill Types
+      </div>
+      <div className="flex gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void add();
+          }}
+          placeholder="e.g. Material, Labour, Advance"
+          className="flex-1 h-8 px-2 rounded border border-border bg-background text-xs"
+        />
+        <button
+          type="button"
+          onClick={() => void add()}
+          disabled={!name.trim()}
+          className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+        >
+          Add
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No bill types yet.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {rows.map((r) => (
+            <li
+              key={r.id}
+              className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5"
+            >
+              {editingId === r.id ? (
+                <>
+                  <input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") void saveEdit();
+                      if (e.key === "Escape") {
+                        setEditingId(null);
+                        setEditName("");
+                      }
+                    }}
+                    className="flex-1 h-7 px-2 rounded border border-border bg-background text-xs"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void saveEdit()}
+                    className="text-xs px-2 py-1 rounded border border-border hover:bg-muted"
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(null);
+                      setEditName("");
+                    }}
+                    className="text-xs px-2 py-1 rounded border border-border hover:bg-muted"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="flex-1 text-sm">{r.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(r.id);
+                      setEditName(r.name);
+                    }}
+                    className="text-xs px-2 py-1 rounded border border-border hover:bg-muted"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void remove(r.id)}
+                    className="text-xs px-2 py-1 rounded border border-border text-destructive hover:bg-muted"
+                  >
+                    Delete
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function ContractorBills() {
   const [section, setSection] = useState<ContractorBillsSection>("entries");
+  const [mTab, setMTab] = useState<ContractorMastersTab>("new");
 
   return (
     <div className="space-y-4">
@@ -752,7 +901,35 @@ function ContractorBills() {
         </div>
       )}
 
-      {section === "masters" && <Contractors />}
+      {section === "masters" && (
+        <div className="space-y-4">
+          <div className="flex items-center gap-1 border-b border-border">
+            {(
+              [
+                ["new", "New Contractor"],
+                ["list", "Contractor List"],
+                ["billTypes", "Bill Types"],
+              ] as [ContractorMastersTab, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMTab(key)}
+                className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
+                  mTab === key
+                    ? "border-foreground text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mTab === "new" && <Contractors mode="form" />}
+          {mTab === "list" && <Contractors mode="list" />}
+          {mTab === "billTypes" && <ContractorBillTypesMaster />}
+        </div>
+      )}
     </div>
   );
 }

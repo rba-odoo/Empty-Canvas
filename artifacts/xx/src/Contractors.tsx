@@ -67,7 +67,11 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
-export default function Contractors() {
+export default function Contractors({
+  mode = "all",
+}: {
+  mode?: "form" | "list" | "all";
+} = {}) {
   const [contractors, setContractors] = useState<Contractor[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
@@ -203,6 +207,8 @@ export default function Contractors() {
 
   return (
     <>
+      {mode !== "list" && (
+        <>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
         Contractor
       </div>
@@ -368,8 +374,10 @@ export default function Contractors() {
           </button>
         </div>
       </div>
+        </>
+      )}
 
-      {contractors.length === 0 ? (
+      {mode !== "form" && (contractors.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           No contractors yet. Fill in the form above and click Add.
         </p>
@@ -579,7 +587,7 @@ export default function Contractors() {
             );
           })}
         </ul>
-      )}
+      ))}
 
       {photoPreview && (
         <div
