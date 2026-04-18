@@ -248,7 +248,7 @@ export default function ProjectManagement() {
     if (exists) {
       setPartError({
         id: source.id,
-        message: `Part ${nextPart} already exists. Open the P${nextPart} project and click + on it to create P${nextPart + 1}.`,
+        message: `P${nextPart} already exists. To create P${nextPart + 1}, click + on the P${nextPart} project instead.`,
       });
       return;
     }
