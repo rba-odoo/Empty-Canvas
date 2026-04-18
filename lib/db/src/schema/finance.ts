@@ -53,6 +53,15 @@ export const companiesTable = pgTable("companies", {
 
 export type CompanyRow = typeof companiesTable.$inferSelect;
 
+export const paymentCertTemplateTable = pgTable("payment_cert_template", {
+  id: text("id").primaryKey(),
+  config: text("config").notNull().default(""),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type PaymentCertTemplateRow =
+  typeof paymentCertTemplateTable.$inferSelect;
+
 export const miscPaymentsTable = pgTable("misc_payments", {
   id: text("id").primaryKey(),
   date: text("date").notNull().default(""),

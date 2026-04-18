@@ -723,7 +723,349 @@ type ContractorMastersTab =
   | "list"
   | "billTypes"
   | "workOrder"
-  | "entities";
+  | "entities"
+  | "paymentCert";
+
+type PCConfig = {
+  title: string;
+  headerFields: { id: string; label: string }[];
+  billRows: { id: string; code: string; label: string }[];
+  noteText: string;
+  signatures: { id: string; label: string }[];
+};
+
+const DEFAULT_PC_CONFIG: PCConfig = {
+  title: "Payment certificate - RA01",
+  headerFields: [
+    { id: "h1", label: "Name of the Contractor" },
+    { id: "h2", label: "Name of the Project" },
+    { id: "h3", label: "Nature of work" },
+    { id: "h4", label: "Entity" },
+    { id: "h5", label: "Wo reference No" },
+    { id: "h6", label: "Wo Amendment Number" },
+    { id: "h7", label: "Contract Commencement Date" },
+    { id: "h8", label: "Contract Agreement Date" },
+    { id: "h9", label: "Contract Scheduled Completion Date" },
+    { id: "h10", label: "Extension of Time Granted" },
+    { id: "h11", label: "Revised Completion Date" },
+    { id: "h12", label: "Actual Contract Completion Date" },
+    { id: "h13", label: "Contract Package" },
+    { id: "h14", label: "Contract Value" },
+    { id: "h15", label: "Approved Variations" },
+    { id: "h16", label: "Revised Contract Value" },
+    { id: "h17", label: "Percentage Of Value of Work Complete" },
+    { id: "h18", label: "Bank Guarantees" },
+    { id: "h19", label: "Mobilization Advance" },
+    { id: "h20", label: "Material Advance" },
+    { id: "h21", label: "Total Advance" },
+    { id: "h22", label: "Performance Bond" },
+    { id: "h23", label: "Contractor Bill reference Number" },
+    { id: "h24", label: "Payment Certificate Number" },
+    { id: "h25", label: "Date of Claim" },
+    { id: "h26", label: "Date of Payment Certificate" },
+  ],
+  billRows: [
+    { id: "r1", code: "A", label: "Gross Value of Work done Certified (A)" },
+    { id: "r2", code: "", label: "TOTAL OF (A)" },
+    { id: "r3", code: "B", label: "Discount Offered as agreed ( C x_____)" },
+    { id: "r4", code: "C", label: "Gross Amount Certified for this Bill (A -B)" },
+    { id: "r5", code: "D", label: "Add Taxes" },
+    { id: "r6", code: "i", label: "IGST" },
+    { id: "r7", code: "ii", label: "" },
+    { id: "r8", code: "", label: "Sub Total D" },
+    { id: "r9", code: "", label: "Sub Total E (C+D)" },
+    { id: "r10", code: "F", label: "Recoveries" },
+    { id: "r11", code: "1", label: "Mobilization Advance as per Clause" },
+    { id: "r12", code: "2", label: "Retention amount For Gross Amount" },
+    { id: "r13", code: "3", label: "Weekly Advance from site" },
+    { id: "r14", code: "4", label: "Debit Register" },
+    { id: "r15", code: "5", label: "Any other advances" },
+    { id: "r16", code: "6", label: "Recovery for power charges" },
+    { id: "r17", code: "7", label: "Recovery of De watering pumps" },
+    { id: "r18", code: "8", label: "TDS on (E) For Gross Amount." },
+    { id: "r19", code: "9", label: "WCT" },
+    { id: "r20", code: "", label: "Sub Total F" },
+    { id: "r21", code: "G", label: "Payable Amount (C+D-E)" },
+    { id: "r22", code: "H", label: "Paid Amount" },
+    { id: "r23", code: "", label: "NET AMOUNT CERTIFIED (G -H)" },
+  ],
+  noteText:
+    "Payments are Authorized subject to deductions of taxes as per statutory norms by Accounts Department. Net Payment to be made after TDS & WCT",
+  signatures: [
+    { id: "s1", label: "Contractor" },
+    { id: "s2", label: "Certified By QS" },
+    { id: "s3", label: "Recommended by Project Manager" },
+    { id: "s4", label: "Approved By PMO" },
+  ],
+};
+
+function newId(prefix: string) {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function PaymentCertTemplateMaster() {
+  const [config, setConfig] = useState<PCConfig>(DEFAULT_PC_CONFIG);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const r = await fetch(`${API_BASE}payment-cert-template`);
+        if (r.ok) {
+          const data = await r.json();
+          if (data?.config) {
+            try {
+              const parsed = JSON.parse(data.config) as PCConfig;
+              setConfig({ ...DEFAULT_PC_CONFIG, ...parsed });
+            } catch {
+              /* keep default */
+            }
+          }
+        }
+      } finally {
+        setLoaded(true);
+      }
+    })();
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    try {
+      await fetch(`${API_BASE}payment-cert-template`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ config: JSON.stringify(config) }),
+      });
+      setSavedAt(new Date().toLocaleTimeString());
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inp =
+    "h-7 px-2 rounded border border-border bg-background text-xs w-full";
+
+  if (!loaded) {
+    return (
+      <div className="text-xs text-muted-foreground">Loading template…</div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          Payment Certificate — Format
+        </div>
+        <div className="flex items-center gap-2">
+          {savedAt && (
+            <span className="text-[11px] text-muted-foreground">
+              Saved {savedAt}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={saving}
+            className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+          >
+            {saving ? "Saving…" : "Save Format"}
+          </button>
+        </div>
+      </div>
+      <p className="text-[11px] text-muted-foreground">
+        Edit the labels and rows below. Values inside the boxes are filled when
+        creating a bill.
+      </p>
+
+      <div className="border border-border rounded-md p-4 space-y-5 bg-card">
+        <input
+          className="w-full text-sm font-semibold h-8 px-2 rounded border border-border bg-background text-center"
+          value={config.title}
+          onChange={(e) => setConfig({ ...config, title: e.target.value })}
+        />
+
+        <div className="space-y-1">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Header Fields
+          </div>
+          {config.headerFields.map((f, i) => (
+            <div key={f.id} className="grid grid-cols-12 gap-2 items-center">
+              <input
+                className={`${inp} col-span-5`}
+                value={f.label}
+                onChange={(e) => {
+                  const next = [...config.headerFields];
+                  next[i] = { ...f, label: e.target.value };
+                  setConfig({ ...config, headerFields: next });
+                }}
+              />
+              <div className="col-span-6 h-7 rounded border border-dashed border-border bg-muted/30 text-[10px] text-muted-foreground px-2 flex items-center">
+                value (filled at bill time)
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig({
+                    ...config,
+                    headerFields: config.headerFields.filter(
+                      (x) => x.id !== f.id,
+                    ),
+                  })
+                }
+                className="col-span-1 text-[11px] text-destructive border border-border rounded px-1"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setConfig({
+                ...config,
+                headerFields: [
+                  ...config.headerFields,
+                  { id: newId("h"), label: "New field" },
+                ],
+              })
+            }
+            className="text-[11px] mt-1 px-2 py-1 rounded border border-border hover:bg-muted"
+          >
+            + Add field
+          </button>
+        </div>
+
+        <div className="space-y-1">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Bill Computation Rows
+          </div>
+          <div className="grid grid-cols-12 gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
+            <div className="col-span-1">Code</div>
+            <div className="col-span-7">Label</div>
+            <div className="col-span-3">Columns: Prev / Curr / Cumul / Remarks</div>
+            <div className="col-span-1"></div>
+          </div>
+          {config.billRows.map((r, i) => (
+            <div key={r.id} className="grid grid-cols-12 gap-2 items-center">
+              <input
+                className={`${inp} col-span-1`}
+                value={r.code}
+                onChange={(e) => {
+                  const next = [...config.billRows];
+                  next[i] = { ...r, code: e.target.value };
+                  setConfig({ ...config, billRows: next });
+                }}
+              />
+              <input
+                className={`${inp} col-span-7`}
+                value={r.label}
+                onChange={(e) => {
+                  const next = [...config.billRows];
+                  next[i] = { ...r, label: e.target.value };
+                  setConfig({ ...config, billRows: next });
+                }}
+              />
+              <div className="col-span-3 h-7 rounded border border-dashed border-border bg-muted/30 text-[10px] text-muted-foreground px-2 flex items-center">
+                values at bill time
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig({
+                    ...config,
+                    billRows: config.billRows.filter((x) => x.id !== r.id),
+                  })
+                }
+                className="col-span-1 text-[11px] text-destructive border border-border rounded px-1"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setConfig({
+                ...config,
+                billRows: [
+                  ...config.billRows,
+                  { id: newId("r"), code: "", label: "New row" },
+                ],
+              })
+            }
+            className="text-[11px] mt-1 px-2 py-1 rounded border border-border hover:bg-muted"
+          >
+            + Add row
+          </button>
+        </div>
+
+        <div className="space-y-1">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Note
+          </div>
+          <textarea
+            className="w-full text-xs px-2 py-1 rounded border border-border bg-background min-h-[60px]"
+            value={config.noteText}
+            onChange={(e) =>
+              setConfig({ ...config, noteText: e.target.value })
+            }
+          />
+        </div>
+
+        <div className="space-y-1">
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Signatures
+          </div>
+          {config.signatures.map((s, i) => (
+            <div key={s.id} className="grid grid-cols-12 gap-2 items-center">
+              <input
+                className={`${inp} col-span-11`}
+                value={s.label}
+                onChange={(e) => {
+                  const next = [...config.signatures];
+                  next[i] = { ...s, label: e.target.value };
+                  setConfig({ ...config, signatures: next });
+                }}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig({
+                    ...config,
+                    signatures: config.signatures.filter(
+                      (x) => x.id !== s.id,
+                    ),
+                  })
+                }
+                className="col-span-1 text-[11px] text-destructive border border-border rounded px-1"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              setConfig({
+                ...config,
+                signatures: [
+                  ...config.signatures,
+                  { id: newId("s"), label: "New signatory" },
+                ],
+              })
+            }
+            className="text-[11px] mt-1 px-2 py-1 rounded border border-border hover:bg-muted"
+          >
+            + Add signatory
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type ContractorLite = { id: string; name: string };
 type ContractorBill = {
@@ -1490,6 +1832,7 @@ function ContractorBills() {
                 ["billTypes", "Bill Types"],
                 ["workOrder", "Work Order"],
                 ["entities", "Entities"],
+                ["paymentCert", "Payment Certificate"],
               ] as [ContractorMastersTab, string][]
             ).map(([key, label]) => (
               <button
@@ -1511,6 +1854,7 @@ function ContractorBills() {
           {mTab === "billTypes" && <ContractorBillTypesMaster />}
           {mTab === "workOrder" && null}
           {mTab === "entities" && <CompaniesMaster />}
+          {mTab === "paymentCert" && <PaymentCertTemplateMaster />}
         </div>
       )}
     </div>

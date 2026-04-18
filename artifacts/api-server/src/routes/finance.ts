@@ -7,6 +7,7 @@ import {
   contractorBillTypesTable,
   contractorBillsTable,
   companiesTable,
+  paymentCertTemplateTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -322,6 +323,29 @@ router.delete("/companies/:id", async (req, res) => {
   await db
     .delete(companiesTable)
     .where(eq(companiesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/payment-cert-template", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(paymentCertTemplateTable)
+    .where(eq(paymentCertTemplateTable.id, "default"));
+  res.json(rows[0] ?? null);
+});
+
+router.put("/payment-cert-template", async (req, res) => {
+  const config =
+    typeof req.body?.config === "string"
+      ? req.body.config
+      : JSON.stringify(req.body?.config ?? {});
+  await db
+    .insert(paymentCertTemplateTable)
+    .values({ id: "default", config })
+    .onConflictDoUpdate({
+      target: paymentCertTemplateTable.id,
+      set: { config, updatedAt: new Date() },
+    });
   res.json({ ok: true });
 });
 
