@@ -19,4 +19,3 @@
 
 export * from "./masters";
 export * from "./projects";
-export * from "./finance";
