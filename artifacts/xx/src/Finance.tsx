@@ -799,7 +799,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
   ],
 };
 
-function newId(prefix: string) {
+function pcId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
@@ -928,7 +928,7 @@ function PaymentCertTemplateMaster() {
                 ...config,
                 headerFields: [
                   ...config.headerFields,
-                  { id: newId("h"), label: "New field" },
+                  { id: pcId("h"), label: "New field" },
                 ],
               })
             }
@@ -992,7 +992,7 @@ function PaymentCertTemplateMaster() {
                 ...config,
                 billRows: [
                   ...config.billRows,
-                  { id: newId("r"), code: "", label: "New row" },
+                  { id: pcId("r"), code: "", label: "New row" },
                 ],
               })
             }
@@ -1053,7 +1053,7 @@ function PaymentCertTemplateMaster() {
                 ...config,
                 signatures: [
                   ...config.signatures,
-                  { id: newId("s"), label: "New signatory" },
+                  { id: pcId("s"), label: "New signatory" },
                 ],
               })
             }
