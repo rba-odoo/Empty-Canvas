@@ -755,6 +755,10 @@ function ContractorBillEntries() {
     notes: string;
   }>({ date: "", amount: "", contractorId: "", billTypeId: "", notes: "" });
   const [error, setError] = useState<string | null>(null);
+  const [newBillFor, setNewBillFor] = useState<string | null>(null);
+  const [newBillTab, setNewBillTab] = useState<
+    "paymentCert" | "bill" | "measurements" | "workOrder"
+  >("paymentCert");
 
   async function loadAll() {
     const [pRes, mRes, cRes, btRes, bRes] = await Promise.all([
@@ -912,80 +916,18 @@ function ContractorBillEntries() {
             </button>
             {expanded && (
               <div className="border-t border-border p-3 space-y-3">
-                <div className="grid grid-cols-12 gap-2">
-                  <input
-                    type="date"
-                    className={`${inputCls} col-span-2`}
-                    value={draft.date}
-                    onChange={(e) =>
-                      setDraft({ ...draft, date: e.target.value })
-                    }
-                  />
-                  <select
-                    className={`${inputCls} col-span-3`}
-                    value={draft.contractorId}
-                    onChange={(e) =>
-                      setDraft({ ...draft, contractorId: e.target.value })
-                    }
-                  >
-                    <option value="">Select contractor *</option>
-                    {contractors.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name || "(unnamed)"}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className={`${inputCls} col-span-2`}
-                    value={draft.billTypeId}
-                    onChange={(e) =>
-                      setDraft({ ...draft, billTypeId: e.target.value })
-                    }
-                  >
-                    <option value="">Bill type *</option>
-                    {billTypes.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    step="0.01"
-                    placeholder="Amount"
-                    className={`${inputCls} col-span-2 text-right`}
-                    value={draft.amount}
-                    onChange={(e) =>
-                      setDraft({ ...draft, amount: e.target.value })
-                    }
-                  />
-                  <input
-                    placeholder="Notes"
-                    className={`${inputCls} col-span-2`}
-                    value={draft.notes}
-                    onChange={(e) =>
-                      setDraft({ ...draft, notes: e.target.value })
-                    }
-                  />
+                <div className="flex justify-end">
                   <button
                     type="button"
-                    onClick={() => void addBill(p.id)}
-                    className="col-span-1 text-xs px-2 py-1 rounded-md border border-foreground bg-foreground text-background"
+                    onClick={() => {
+                      setNewBillFor(p.id);
+                      setNewBillTab("paymentCert");
+                    }}
+                    className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background"
                   >
-                    Add
+                    + Add new bill
                   </button>
                 </div>
-                {error && (
-                  <div className="text-[11px] text-destructive">{error}</div>
-                )}
-                {(contractors.length === 0 || billTypes.length === 0) && (
-                  <div className="text-[11px] text-muted-foreground">
-                    {contractors.length === 0 &&
-                      "Add contractors in Masters → New Contractor. "}
-                    {billTypes.length === 0 &&
-                      "Add bill types in Masters → Bill Types."}
-                  </div>
-                )}
 
                 <div className="border border-border rounded overflow-hidden">
                   <table className="w-full text-xs">
@@ -1067,6 +1009,46 @@ function ContractorBillEntries() {
           </div>
         );
       })}
+      {newBillFor && (
+        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-card border border-border rounded-lg shadow-lg w-full max-w-3xl max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+              <div className="text-sm font-medium">New Bill</div>
+              <button
+                type="button"
+                onClick={() => setNewBillFor(null)}
+                className="text-xs px-2 py-1 rounded border border-border hover:bg-muted"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex gap-1 px-4 pt-3 border-b border-border">
+              {(
+                [
+                  ["paymentCert", "Payment Certificate"],
+                  ["bill", "Bill"],
+                  ["measurements", "Measurements"],
+                  ["workOrder", "Work Order"],
+                ] as [typeof newBillTab, string][]
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setNewBillTab(key)}
+                  className={`px-3 py-1.5 text-xs rounded-t-md border-b-2 ${
+                    newBillTab === key
+                      ? "border-foreground text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="flex-1 overflow-auto p-6 min-h-[300px]" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
