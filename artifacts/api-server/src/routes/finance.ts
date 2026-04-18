@@ -3,6 +3,7 @@ import {
   db,
   miscPaymentsTable,
   clientPaymentTypesTable,
+  clientPaymentsTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -48,6 +49,76 @@ router.delete("/client-payment-types/:id", async (req, res) => {
   await db
     .delete(clientPaymentTypesTable)
     .where(eq(clientPaymentTypesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/client-payments", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(clientPaymentsTable)
+    .orderBy(clientPaymentsTable.createdAt);
+  res.json(rows);
+});
+
+function normalizeAmt(v: unknown): string | null {
+  if (typeof v === "number" && Number.isFinite(v)) return v.toFixed(2);
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v);
+    if (Number.isFinite(n)) return n.toFixed(2);
+  }
+  return null;
+}
+
+router.post("/client-payments", async (req, res) => {
+  const { id, projectId, paymentTypeId, date, notes } = req.body ?? {};
+  if (
+    typeof id !== "string" ||
+    !id.trim() ||
+    typeof projectId !== "string" ||
+    !projectId.trim() ||
+    typeof paymentTypeId !== "string" ||
+    !paymentTypeId.trim()
+  ) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  const amt = normalizeAmt(req.body?.amount);
+  if (amt === null) {
+    return res.status(400).json({ error: "invalid amount" });
+  }
+  await db
+    .insert(clientPaymentsTable)
+    .values({
+      id: id.trim(),
+      projectId: projectId.trim(),
+      paymentTypeId: paymentTypeId.trim(),
+      date: typeof date === "string" ? date : "",
+      amount: amt,
+      notes: typeof notes === "string" ? notes : "",
+    })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/client-payments/:id", async (req, res) => {
+  const update: Record<string, unknown> = {};
+  if (typeof req.body?.paymentTypeId === "string")
+    update.paymentTypeId = req.body.paymentTypeId;
+  if (typeof req.body?.date === "string") update.date = req.body.date;
+  if (typeof req.body?.notes === "string") update.notes = req.body.notes;
+  const amt = normalizeAmt(req.body?.amount);
+  if (amt !== null) update.amount = amt;
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(clientPaymentsTable)
+    .set(update)
+    .where(eq(clientPaymentsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/client-payments/:id", async (req, res) => {
+  await db
+    .delete(clientPaymentsTable)
+    .where(eq(clientPaymentsTable.id, req.params.id));
   res.json({ ok: true });
 });
 
