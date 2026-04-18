@@ -155,15 +155,26 @@ function ShapeGlyph({
   }
   if (kind === "line") {
     const thick = 2;
+    const vertical = height > width;
     return (
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
-        <rect
-          x="0"
-          y={(height - thick) / 2}
-          width={width}
-          height={thick}
-          className="fill-foreground"
-        />
+        {vertical ? (
+          <rect
+            x={(width - thick) / 2}
+            y="0"
+            width={thick}
+            height={height}
+            className="fill-foreground"
+          />
+        ) : (
+          <rect
+            x="0"
+            y={(height - thick) / 2}
+            width={width}
+            height={thick}
+            className="fill-foreground"
+          />
+        )}
       </svg>
     );
   }
