@@ -718,7 +718,7 @@ function MiscPayments() {
 }
 
 type ContractorBillsSection = "entries" | "masters";
-type ContractorMastersTab = "new" | "list" | "billTypes";
+type ContractorMastersTab = "new" | "list" | "billTypes" | "workOrder";
 
 type ContractorLite = { id: string; name: string };
 type ContractorBill = {
@@ -1251,6 +1251,7 @@ function ContractorBills() {
                 ["new", "New Contractor"],
                 ["list", "Contractor List"],
                 ["billTypes", "Bill Types"],
+                ["workOrder", "Work Order"],
               ] as [ContractorMastersTab, string][]
             ).map(([key, label]) => (
               <button
@@ -1270,6 +1271,7 @@ function ContractorBills() {
           {mTab === "new" && <Contractors mode="form" />}
           {mTab === "list" && <Contractors mode="list" />}
           {mTab === "billTypes" && <ContractorBillTypesMaster />}
+          {mTab === "workOrder" && null}
         </div>
       )}
     </div>
