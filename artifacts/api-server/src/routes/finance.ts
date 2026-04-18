@@ -6,6 +6,7 @@ import {
   clientPaymentsTable,
   contractorBillTypesTable,
   contractorBillsTable,
+  companiesTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -275,6 +276,52 @@ router.delete("/contractor-bills/:id", async (req, res) => {
   await db
     .delete(contractorBillsTable)
     .where(eq(contractorBillsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/companies", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(companiesTable)
+    .orderBy(companiesTable.createdAt);
+  res.json(rows);
+});
+
+router.post("/companies", async (req, res) => {
+  const { id, name, address, panNo, gstNo } = req.body ?? {};
+  if (!isNonEmpty(id) || !isNonEmpty(name)) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  await db
+    .insert(companiesTable)
+    .values({
+      id: id.trim(),
+      name: name.trim(),
+      address: typeof address === "string" ? address : "",
+      panNo: typeof panNo === "string" ? panNo : "",
+      gstNo: typeof gstNo === "string" ? gstNo : "",
+    })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/companies/:id", async (req, res) => {
+  const update: Record<string, unknown> = {};
+  for (const f of ["name", "address", "panNo", "gstNo"] as const) {
+    if (typeof req.body?.[f] === "string") update[f] = req.body[f];
+  }
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(companiesTable)
+    .set(update)
+    .where(eq(companiesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/companies/:id", async (req, res) => {
+  await db
+    .delete(companiesTable)
+    .where(eq(companiesTable.id, req.params.id));
   res.json({ ok: true });
 });
 

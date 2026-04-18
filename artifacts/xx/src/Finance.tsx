@@ -1218,6 +1218,256 @@ function ContractorBillTypesMaster() {
   );
 }
 
+type Company = {
+  id: string;
+  name: string;
+  address: string;
+  panNo: string;
+  gstNo: string;
+};
+
+const EMPTY_COMPANY: Omit<Company, "id"> = {
+  name: "",
+  address: "",
+  panNo: "",
+  gstNo: "",
+};
+
+function CompaniesMaster() {
+  const [rows, setRows] = useState<Company[]>([]);
+  const [draft, setDraft] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
+
+  async function load() {
+    const r = await fetch(`${API_BASE}companies`);
+    if (r.ok) {
+      const data = await r.json();
+      if (Array.isArray(data))
+        setRows(
+          data.map((d: Partial<Company>) => ({
+            id: String(d.id ?? ""),
+            name: String(d.name ?? ""),
+            address: String(d.address ?? ""),
+            panNo: String(d.panNo ?? ""),
+            gstNo: String(d.gstNo ?? ""),
+          })),
+        );
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function add() {
+    const name = draft.name.trim();
+    if (!name) return;
+    const id = `co_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await fetch(`${API_BASE}companies`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, ...draft, name }),
+    });
+    setDraft(EMPTY_COMPANY);
+    await load();
+  }
+
+  async function saveEdit() {
+    if (!editingId) return;
+    const name = edit.name.trim();
+    if (!name) return;
+    await fetch(`${API_BASE}companies/${editingId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...edit, name }),
+    });
+    setEditingId(null);
+    setEdit(EMPTY_COMPANY);
+    await load();
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}companies/${id}`, { method: "DELETE" });
+    if (editingId === id) {
+      setEditingId(null);
+      setEdit(EMPTY_COMPANY);
+    }
+    await load();
+  }
+
+  const inputCls =
+    "h-8 px-2 rounded border border-border bg-background text-xs w-full";
+
+  return (
+    <div className="space-y-4">
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        Companies
+      </div>
+
+      <div className="grid grid-cols-12 gap-2 rounded-md border border-border bg-card p-3">
+        <input
+          className={`${inputCls} col-span-3`}
+          placeholder="Name *"
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+        <input
+          className={`${inputCls} col-span-4`}
+          placeholder="Address"
+          value={draft.address}
+          onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+        />
+        <input
+          className={`${inputCls} col-span-2`}
+          placeholder="PAN No."
+          value={draft.panNo}
+          onChange={(e) => setDraft({ ...draft, panNo: e.target.value })}
+        />
+        <input
+          className={`${inputCls} col-span-2`}
+          placeholder="GST No."
+          value={draft.gstNo}
+          onChange={(e) => setDraft({ ...draft, gstNo: e.target.value })}
+        />
+        <button
+          type="button"
+          onClick={() => void add()}
+          disabled={!draft.name.trim()}
+          className="col-span-1 text-xs px-2 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+        >
+          Add
+        </button>
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No companies yet.</p>
+      ) : (
+        <div className="border border-border rounded overflow-hidden">
+          <table className="w-full text-xs">
+            <thead className="bg-muted">
+              <tr>
+                <th className="text-left px-3 py-2 font-medium">Name</th>
+                <th className="text-left px-3 py-2 font-medium">Address</th>
+                <th className="text-left px-3 py-2 font-medium w-32">
+                  PAN No.
+                </th>
+                <th className="text-left px-3 py-2 font-medium w-32">
+                  GST No.
+                </th>
+                <th className="px-3 py-2 w-32"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const isEditing = editingId === r.id;
+                return (
+                  <tr key={r.id} className="border-t border-border">
+                    {isEditing ? (
+                      <>
+                        <td className="px-2 py-1">
+                          <input
+                            className={inputCls}
+                            value={edit.name}
+                            onChange={(e) =>
+                              setEdit({ ...edit, name: e.target.value })
+                            }
+                          />
+                        </td>
+                        <td className="px-2 py-1">
+                          <input
+                            className={inputCls}
+                            value={edit.address}
+                            onChange={(e) =>
+                              setEdit({ ...edit, address: e.target.value })
+                            }
+                          />
+                        </td>
+                        <td className="px-2 py-1">
+                          <input
+                            className={inputCls}
+                            value={edit.panNo}
+                            onChange={(e) =>
+                              setEdit({ ...edit, panNo: e.target.value })
+                            }
+                          />
+                        </td>
+                        <td className="px-2 py-1">
+                          <input
+                            className={inputCls}
+                            value={edit.gstNo}
+                            onChange={(e) =>
+                              setEdit({ ...edit, gstNo: e.target.value })
+                            }
+                          />
+                        </td>
+                        <td className="px-2 py-1 text-right">
+                          <div className="flex gap-1 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => void saveEdit()}
+                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                            >
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(null);
+                                setEdit(EMPTY_COMPANY);
+                              }}
+                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-3 py-2 font-medium">{r.name}</td>
+                        <td className="px-3 py-2">{r.address}</td>
+                        <td className="px-3 py-2">{r.panNo}</td>
+                        <td className="px-3 py-2">{r.gstNo}</td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex gap-1 justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingId(r.id);
+                                setEdit({
+                                  name: r.name,
+                                  address: r.address,
+                                  panNo: r.panNo,
+                                  gstNo: r.gstNo,
+                                });
+                              }}
+                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void remove(r.id)}
+                              className="text-[11px] px-2 py-1 rounded border border-border text-destructive hover:bg-muted"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </td>
+                      </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ContractorBills() {
   const [section, setSection] = useState<ContractorBillsSection>("entries");
   const [mTab, setMTab] = useState<ContractorMastersTab>("new");
@@ -1278,7 +1528,7 @@ function ContractorBills() {
           {mTab === "list" && <Contractors mode="list" />}
           {mTab === "billTypes" && <ContractorBillTypesMaster />}
           {mTab === "workOrder" && null}
-          {mTab === "entities" && null}
+          {mTab === "entities" && <CompaniesMaster />}
         </div>
       )}
     </div>
