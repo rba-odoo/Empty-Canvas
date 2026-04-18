@@ -222,11 +222,58 @@ function snapToNeighbors(
   others: PlacedShape[],
   canvasW: number,
   canvasH: number,
+  movingKind?: ShapeKind,
+  movingOrientation?: "h" | "v",
 ): { x: number; y: number } {
   let bestX = x;
   let bestY = y;
   let bestDx = SNAP_DISTANCE + 1;
   let bestDy = SNAP_DISTANCE + 1;
+
+  if (movingKind === "line") {
+    const orient = movingOrientation ?? "h";
+    for (const o of others) {
+      if (o.kind !== "square") continue;
+      const ow = shapeWidth(o);
+      const oh = shapeHeight(o);
+      if (orient === "h") {
+        const xOverlap = !(x + w <= o.x - SNAP_DISTANCE || x >= o.x + ow + SNAP_DISTANCE);
+        if (!xOverlap) continue;
+        const dTop = Math.abs(y + h / 2 - o.y);
+        if (dTop < bestDy) {
+          bestDy = dTop;
+          bestY = o.y - h / 2;
+          bestX = Math.max(o.x, Math.min(o.x + ow - w, x));
+        }
+        const dBot = Math.abs(y + h / 2 - (o.y + oh));
+        if (dBot < bestDy) {
+          bestDy = dBot;
+          bestY = o.y + oh - h / 2;
+          bestX = Math.max(o.x, Math.min(o.x + ow - w, x));
+        }
+      } else {
+        const yOverlap = !(y + h <= o.y - SNAP_DISTANCE || y >= o.y + oh + SNAP_DISTANCE);
+        if (!yOverlap) continue;
+        const dLeft = Math.abs(x + w / 2 - o.x);
+        if (dLeft < bestDx) {
+          bestDx = dLeft;
+          bestX = o.x - w / 2;
+          bestY = Math.max(o.y, Math.min(o.y + oh - h, y));
+        }
+        const dRight = Math.abs(x + w / 2 - (o.x + ow));
+        if (dRight < bestDx) {
+          bestDx = dRight;
+          bestX = o.x + ow - w / 2;
+          bestY = Math.max(o.y, Math.min(o.y + oh - h, y));
+        }
+      }
+    }
+    if (bestDx <= SNAP_DISTANCE || bestDy <= SNAP_DISTANCE) {
+      bestX = Math.max(0, Math.min(canvasW - w, bestX));
+      bestY = Math.max(0, Math.min(canvasH - h, bestY));
+      return { x: bestX, y: bestY };
+    }
+  }
 
   for (const o of others) {
     const ow = shapeWidth(o);
@@ -827,6 +874,8 @@ function App() {
             others,
             rect.width,
             rect.height,
+            me.kind,
+            me.orientation,
           );
           return prev.map((s) =>
             s.id === id ? { ...s, x: snapped.x, y: snapped.y } : s,
