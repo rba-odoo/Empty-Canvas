@@ -146,12 +146,14 @@ export default function ProjectManagement() {
     Project,
     "type" | "location" | "phase" | "blockNo" | "flatNo"
   >) {
+    const block = (p.blockNo ?? "").trim();
+    const flat = (p.flatNo ?? "").trim();
+    const blockFlat = `${block}${flat}`;
     return [
       codeFor("type", p.type),
       codeFor("location", p.location),
       codeFor("phase", p.phase),
-      (p.blockNo ?? "").trim(),
-      (p.flatNo ?? "").trim(),
+      blockFlat,
     ]
       .filter((s) => s.length > 0)
       .join("-");
