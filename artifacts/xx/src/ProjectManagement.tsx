@@ -231,7 +231,7 @@ export default function ProjectManagement() {
     const row: Project = {
       ...source,
       id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      flatNo: `${(source.flatNo ?? "").trim()}P2`,
+      flatNo: `${(source.flatNo ?? "").trim()}-P2`,
     };
     setProjects((prev) => [...prev, row]);
     fetch(`${API_BASE}projects`, {
