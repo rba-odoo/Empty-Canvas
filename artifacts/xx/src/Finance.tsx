@@ -717,6 +717,46 @@ function MiscPayments() {
   );
 }
 
+type ContractorBillsSection = "entries" | "masters";
+
+function ContractorBills() {
+  const [section, setSection] = useState<ContractorBillsSection>("entries");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-1 border-b border-border">
+        {(
+          [
+            ["entries", "Entries"],
+            ["masters", "Masters"],
+          ] as [ContractorBillsSection, string][]
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setSection(key)}
+            className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
+              section === key
+                ? "border-foreground text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section === "entries" && (
+        <div className="text-xs text-muted-foreground">
+          Contractor bill entries coming soon.
+        </div>
+      )}
+
+      {section === "masters" && <Contractors />}
+    </div>
+  );
+}
+
 export default function Finance() {
   const [tab, setTab] = useState<FinanceTab>("client");
 
@@ -740,7 +780,7 @@ export default function Finance() {
           ))}
         </div>
         {tab === "client" && <ClientPayment />}
-        {tab === "contractor" && <Contractors />}
+        {tab === "contractor" && <ContractorBills />}
         {tab === "misc" && <MiscPayments />}
       </div>
     </div>
