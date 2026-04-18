@@ -78,6 +78,9 @@ export default function ProjectManagement() {
   );
   const [projects, setProjects] = useState<Project[]>([]);
   const [draft, setDraft] = useState<Omit<Project, "id">>(EMPTY_PROJECT);
+  const [partError, setPartError] = useState<{ id: string; message: string } | null>(
+    null,
+  );
   const [expandedProjectId, setExpandedProjectId] = useState<string | null>(
     null,
   );
@@ -230,9 +233,26 @@ export default function ProjectManagement() {
   function addPart2(source: Project) {
     const flat = (source.flatNo ?? "").trim();
     const m = flat.match(/^(.*)-P(\d+)$/);
-    const nextFlat = m
-      ? `${m[1]}-P${parseInt(m[2], 10) + 1}`
-      : `${flat}-P2`;
+    const currentPart = m ? parseInt(m[2], 10) : 1;
+    const nextPart = currentPart + 1;
+    const nextFlat = m ? `${m[1]}-P${nextPart}` : `${flat}-P${nextPart}`;
+    const exists = projects.some(
+      (p) =>
+        p.id !== source.id &&
+        (p.flatNo ?? "").trim() === nextFlat &&
+        (p.blockNo ?? "").trim() === (source.blockNo ?? "").trim() &&
+        (p.type ?? "") === (source.type ?? "") &&
+        (p.location ?? "") === (source.location ?? "") &&
+        (p.phase ?? "") === (source.phase ?? ""),
+    );
+    if (exists) {
+      setPartError({
+        id: source.id,
+        message: `Part ${nextPart} already exists. Open the P${nextPart} project and click + on it to create P${nextPart + 1}.`,
+      });
+      return;
+    }
+    setPartError(null);
     const row: Project = {
       ...source,
       id: `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -449,7 +469,7 @@ export default function ProjectManagement() {
                           </button>
                           <button
                             type="button"
-                            title="Create Part 2"
+                            title="Create next part"
                             onClick={(e) => {
                               e.stopPropagation();
                               addPart2(p);
@@ -459,6 +479,18 @@ export default function ProjectManagement() {
                             +
                           </button>
                         </div>
+                        {partError?.id === p.id && (
+                          <div className="px-3 py-2 border-t border-border bg-destructive/10 text-destructive text-xs flex items-start justify-between gap-3">
+                            <span>{partError.message}</span>
+                            <button
+                              type="button"
+                              onClick={() => setPartError(null)}
+                              className="shrink-0 text-destructive/70 hover:text-destructive"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        )}
                         {expanded && (
                           <div className="border-t border-border p-4">
                             <ProjectFormInline
