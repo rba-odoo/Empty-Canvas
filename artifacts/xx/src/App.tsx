@@ -362,7 +362,7 @@ function AxesOverlay() {
   );
 }
 
-type Screen = "design" | "masters" | "pm" | "finance";
+type Screen = "design" | "masters" | "pm" | "finance" | "mobileApp";
 type MastersTab =
   | "types"
   | "activities"
@@ -1097,6 +1097,7 @@ function App() {
                 ["masters", "Masters"],
                 ["pm", "Project Details"],
                 ["finance", "QS"],
+                ["mobileApp", "MobileAPP"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
               <button
@@ -1127,6 +1128,8 @@ function App() {
 
       {screen === "finance" ? (
         <Finance />
+      ) : screen === "mobileApp" ? (
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6" />
       ) : screen === "pm" ? (
         <ProjectManagement />
       ) : screen === "masters" ? (
