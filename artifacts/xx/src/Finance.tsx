@@ -2730,21 +2730,23 @@ export function CompaniesMaster() {
         Entities
       </div>
 
-      <div className="flex flex-wrap items-start gap-2 rounded-md border border-border bg-card p-3">
-        <input
-          className={`${inputCls} w-[180px]`}
-          placeholder="Name *"
-          value={draft.name}
-          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-        />
-        <input
-          className={`${inputCls} flex-1 min-w-[200px]`}
-          placeholder="Address"
-          value={draft.address}
-          onChange={(e) => setDraft({ ...draft, address: e.target.value })}
-        />
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            className={`${inputCls} w-[220px]`}
+            placeholder="Name *"
+            value={draft.name}
+            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+          />
+          <input
+            className={`${inputCls} flex-1 min-w-[260px]`}
+            placeholder="Address"
+            value={draft.address}
+            onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground w-[60px]">
             PAN No.
           </span>
           <PanField
@@ -2752,8 +2754,8 @@ export function CompaniesMaster() {
             onChange={(v) => setDraft({ ...draft, panNo: v })}
           />
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground w-[60px]">
             GST No.
           </span>
           <GstNoField
@@ -2761,14 +2763,16 @@ export function CompaniesMaster() {
             onChange={(v) => setDraft({ ...draft, gstNo: v })}
           />
         </div>
-        <button
-          type="button"
-          onClick={() => void add()}
-          disabled={!draft.name.trim()}
-          className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40 self-start"
-        >
-          Add
-        </button>
+        <div>
+          <button
+            type="button"
+            onClick={() => void add()}
+            disabled={!draft.name.trim()}
+            className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+          >
+            Add
+          </button>
+        </div>
       </div>
 
       {rows.length === 0 ? (
