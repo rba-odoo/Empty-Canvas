@@ -1366,8 +1366,8 @@ function makeMeasurementRow(): MeasurementRow {
   return {
     id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     jobCode: "",
-    floor: "Des1",
-    spaceName: "Des2",
+    floor: "",
+    spaceName: "",
     typ: "",
     nos: "",
     length: "",
@@ -1443,8 +1443,8 @@ function MeasurementsTab() {
               {[
                 ["SL.No", "w-12"],
                 ["Job Code", "min-w-[180px]"],
-                ["Floor", "w-20"],
-                ["Space Name", "w-28"],
+                ["Des1", "w-20"],
+                ["Des2", "w-28"],
                 ["Typ", "w-14"],
                 ["Nos", "w-14"],
                 ["Length", "w-20"],
