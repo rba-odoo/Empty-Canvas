@@ -398,7 +398,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
       { key: "contractorBill", label: "Bill" },
       { key: "contractorWorkOrder", label: "Work Order" },
       { key: "contractorGst", label: "GST" },
-      { key: "companies", label: "Companies" },
+      { key: "companies", label: "Entities" },
       { key: "paymentCert", label: "Payment Certificate" },
     ],
   },

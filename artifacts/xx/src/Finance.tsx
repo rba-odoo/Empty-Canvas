@@ -2727,7 +2727,7 @@ export function CompaniesMaster() {
   return (
     <div className="space-y-4">
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-        Companies
+        Entities
       </div>
 
       <div className="grid grid-cols-12 gap-2 rounded-md border border-border bg-card p-3">
@@ -2753,7 +2753,6 @@ export function CompaniesMaster() {
           <GstNoField
             value={draft.gstNo}
             onChange={(v) => setDraft({ ...draft, gstNo: v })}
-            showStateName={false}
           />
         </div>
         <button
@@ -2767,7 +2766,7 @@ export function CompaniesMaster() {
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No companies yet.</p>
+        <p className="text-xs text-muted-foreground">No entities yet.</p>
       ) : (
         <div className="border border-border rounded overflow-hidden">
           <table className="w-full text-xs">
@@ -2822,7 +2821,6 @@ export function CompaniesMaster() {
                           <GstNoField
                             value={edit.gstNo}
                             onChange={(v) => setEdit({ ...edit, gstNo: v })}
-                            showStateName={false}
                           />
                         </td>
                         <td className="px-2 py-1 text-right">
