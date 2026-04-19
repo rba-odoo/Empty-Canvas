@@ -1411,10 +1411,44 @@ function fmt(n: number): string {
   return n.toFixed(2);
 }
 
+const DEFAULT_HEADERS = [
+  "SL.No",
+  "Job Code",
+  "Des1",
+  "Des2",
+  "Typ",
+  "Nos",
+  "Length",
+  "Width",
+  "Height",
+  "Unit",
+  "Qty/Meter",
+  "Unit",
+  "Qty/Foot",
+  "Remarks",
+];
+const HEADER_WIDTHS = [
+  "w-12",
+  "min-w-[180px]",
+  "w-20",
+  "w-28",
+  "w-14",
+  "w-14",
+  "w-20",
+  "w-20",
+  "w-20",
+  "w-14",
+  "w-20",
+  "w-14",
+  "w-20",
+  "w-20",
+];
+
 function MeasurementsTab() {
   const [rows, setRows] = useState<MeasurementRow[]>(() => [
     makeMeasurementRow(),
   ]);
+  const [headers, setHeaders] = useState<string[]>(DEFAULT_HEADERS);
 
   function update(id: string, patch: Partial<MeasurementRow>) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -1440,30 +1474,23 @@ function MeasurementsTab() {
         <table className="w-full border-collapse text-[12px]">
           <thead>
             <tr className="bg-muted/40 text-muted-foreground">
-              {[
-                ["SL.No", "w-12"],
-                ["Job Code", "min-w-[180px]"],
-                ["Des1", "w-20"],
-                ["Des2", "w-28"],
-                ["Typ", "w-14"],
-                ["Nos", "w-14"],
-                ["Length", "w-20"],
-                ["Width", "w-20"],
-                ["Height", "w-20"],
-                ["Unit", "w-14"],
-                ["Qty/Meter", "w-20"],
-                ["Unit", "w-14"],
-                ["Qty/Foot", "w-20"],
-                ["Remarks", "w-20"],
-                ["", "w-8"],
-              ].map(([label, w], i) => (
+              {headers.map((label, i) => (
                 <th
                   key={i}
-                  className={`${w} text-left font-medium px-2 py-1.5 border-b border-border whitespace-nowrap`}
+                  className={`${HEADER_WIDTHS[i]} text-left font-medium px-1 py-1 border-b border-border whitespace-nowrap`}
                 >
-                  {label}
+                  <input
+                    value={label}
+                    onChange={(e) =>
+                      setHeaders((prev) =>
+                        prev.map((h, idx) => (idx === i ? e.target.value : h)),
+                      )
+                    }
+                    className="w-full bg-transparent px-1.5 py-1 text-[12px] font-medium text-muted-foreground outline-none focus:bg-background/60 rounded"
+                  />
                 </th>
               ))}
+              <th className="w-8 border-b border-border" />
             </tr>
           </thead>
           <tbody>
