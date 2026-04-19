@@ -122,6 +122,45 @@ router.delete("/employees/:id", async (req, res) => {
   res.json({ ok: true });
 });
 
+router.post("/mobile-login", async (req, res) => {
+  const username = String(req.body?.username ?? "").trim();
+  const password = String(req.body?.password ?? "");
+  if (!username || !password) {
+    return res.status(400).json({ error: "Username and password required" });
+  }
+  const [user] = await db
+    .select()
+    .from(mobileUsersTable)
+    .where(eq(mobileUsersTable.username, username));
+  if (!user || user.password !== password) {
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  let employee: { id: string; name: string; designation: string } | null = null;
+  if (user.employeeId) {
+    const [emp] = await db
+      .select()
+      .from(employeesTable)
+      .where(eq(employeesTable.id, user.employeeId));
+    if (emp) {
+      employee = {
+        id: emp.id,
+        name: emp.name,
+        designation: emp.designation,
+      };
+    }
+  }
+  res.json({
+    ok: true,
+    user: {
+      id: user.id,
+      username: user.username,
+      label: user.label,
+      employeeId: user.employeeId,
+      employee,
+    },
+  });
+});
+
 router.get("/mobile-users", async (_req, res) => {
   const rows = await db
     .select()

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { AuthUser } from "./auth";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -79,7 +80,7 @@ function extractLines(payload: Record<string, unknown>): LineItem[] {
   return [];
 }
 
-export default function Billings() {
+export default function Billings({ user }: { user: AuthUser }) {
   const [tab, setTab] = useState<"pending" | "approved">("pending");
   const [items, setItems] = useState<FeedItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -109,6 +110,7 @@ export default function Billings() {
     return (
       <BillDetail
         item={active}
+        user={user}
         onBack={() => {
           setActiveId(null);
           void load();
@@ -117,6 +119,14 @@ export default function Billings() {
       />
     );
   }
+
+  const visibleItems =
+    tab === "pending" && user.employeeId
+      ? items.filter((i) => {
+          const next = i.approvals.find((a) => a.status === "pending");
+          return next ? next.employeeId === user.employeeId : false;
+        })
+      : items;
 
   return (
     <div className="flex-1 flex flex-col">
@@ -152,12 +162,14 @@ export default function Billings() {
           <div className="text-xs text-slate-400 text-center py-6">
             Loading…
           </div>
-        ) : items.length === 0 ? (
+        ) : visibleItems.length === 0 ? (
           <div className="text-xs text-slate-400 text-center py-6">
-            No {tab} bills.
+            {tab === "pending"
+              ? "No bills awaiting your approval."
+              : "No approved bills yet."}
           </div>
         ) : (
-          items.map((i) => (
+          visibleItems.map((i) => (
             <button
               key={i.id}
               type="button"
@@ -188,10 +200,12 @@ export default function Billings() {
 
 function BillDetail({
   item,
+  user,
   onBack,
   onChanged,
 }: {
   item: FeedItem;
+  user: AuthUser;
   onBack: () => void;
   onChanged: () => void;
 }) {
@@ -228,12 +242,14 @@ function BillDetail({
     if (!nextPending) return;
     setBusy(true);
     try {
+      const actor = user.employee?.name || user.label || user.username;
       await fetch(`${API_BASE}bill-approvals/${nextPending.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           status: "approved",
           signedAt: new Date().toISOString(),
+          comments: `Approved by ${actor}`,
         }),
       });
       await refresh();
@@ -246,13 +262,14 @@ function BillDetail({
   async function resubmit() {
     setBusy(true);
     try {
+      const actor = user.employee?.name || user.label || user.username;
       await fetch(`${API_BASE}contractor-bills/${item.id}/resubmit`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           reason: reason.trim(),
-          actorName: nextPending?.label || "",
-          actorEmployeeId: nextPending?.employeeId || "",
+          actorName: actor,
+          actorEmployeeId: user.employeeId,
         }),
       });
       setReason("");

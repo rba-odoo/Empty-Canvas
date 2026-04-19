@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from "react";
 import Billings from "./Billings";
+import { AuthProvider, LoginScreen, useAuth } from "./auth";
 
 type TabKey = "billings" | "projects";
 
@@ -124,24 +125,54 @@ function EmptyTab({ title }: { title: string }) {
 }
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <Shell />
+    </AuthProvider>
+  );
+}
+
+function Shell() {
+  const { user, logout } = useAuth();
   const [active, setActive] = useState<TabKey>("billings");
   const activeTab = TABS.find((t) => t.key === active)!;
+
+  if (!user) return <LoginScreen />;
 
   return (
     <div className="min-h-screen w-full bg-slate-50 flex justify-center">
       <div className="w-full max-w-md flex flex-col min-h-screen bg-white shadow-sm">
-        <header className="px-5 pt-5 pb-3 border-b border-slate-100">
-          <div className="text-[10px] uppercase tracking-[0.2em] text-slate-400">
-            XX
+        <header className="px-5 pt-5 pb-3 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.2em] text-slate-400">
+              XX
+            </div>
+            <h1 className="text-lg font-semibold text-slate-900 mt-0.5">
+              {activeTab.label}
+            </h1>
           </div>
-          <h1 className="text-lg font-semibold text-slate-900 mt-0.5">
-            {activeTab.label}
-          </h1>
+          <div className="text-right">
+            <div className="text-xs font-medium text-slate-700 truncate max-w-[140px]">
+              {user.employee?.name || user.label || user.username}
+            </div>
+            {user.employee?.designation && (
+              <div className="text-[10px] text-slate-400 truncate max-w-[140px]">
+                {user.employee.designation}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={logout}
+              className="mt-1 text-[10px] text-slate-500 underline underline-offset-2"
+            >
+              Sign out
+            </button>
+          </div>
         </header>
 
         <main className="flex-1 flex flex-col pb-24">
           {active === "billings" ? (
-            <Billings />
+            <Billings user={user} />
           ) : (
             <EmptyTab title={activeTab.label} />
           )}
