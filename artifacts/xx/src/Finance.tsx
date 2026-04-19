@@ -2743,14 +2743,24 @@ export function CompaniesMaster() {
           value={draft.address}
           onChange={(e) => setDraft({ ...draft, address: e.target.value })}
         />
-        <PanField
-          value={draft.panNo}
-          onChange={(v) => setDraft({ ...draft, panNo: v })}
-        />
-        <GstNoField
-          value={draft.gstNo}
-          onChange={(v) => setDraft({ ...draft, gstNo: v })}
-        />
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            PAN No.
+          </span>
+          <PanField
+            value={draft.panNo}
+            onChange={(v) => setDraft({ ...draft, panNo: v })}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            GST No.
+          </span>
+          <GstNoField
+            value={draft.gstNo}
+            onChange={(v) => setDraft({ ...draft, gstNo: v })}
+          />
+        </div>
         <button
           type="button"
           onClick={() => void add()}
