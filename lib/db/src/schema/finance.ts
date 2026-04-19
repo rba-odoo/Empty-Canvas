@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, numeric, jsonb } from "drizzle-orm/pg-core";
 
 export const clientPaymentTypesTable = pgTable("client_payment_types", {
   id: text("id").primaryKey(),
@@ -37,6 +37,10 @@ export const contractorBillsTable = pgTable("contractor_bills", {
   date: text("date").notNull().default(""),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull().default("0"),
   notes: text("notes").notNull().default(""),
+  payload: jsonb("payload")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

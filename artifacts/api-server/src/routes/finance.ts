@@ -228,28 +228,26 @@ router.get("/contractor-bills", async (_req, res) => {
 });
 
 router.post("/contractor-bills", async (req, res) => {
-  const { id, projectId, contractorId, billTypeId, date, notes } =
+  const { id, projectId, contractorId, billTypeId, date, notes, payload } =
     req.body ?? {};
-  if (
-    !isNonEmpty(id) ||
-    !isNonEmpty(projectId) ||
-    !isNonEmpty(contractorId) ||
-    !isNonEmpty(billTypeId)
-  ) {
+  if (!isNonEmpty(id) || !isNonEmpty(projectId)) {
     return res.status(400).json({ error: "invalid payload" });
   }
-  const amt = normalizeAmount(req.body?.amount);
-  if (amt === null) return res.status(400).json({ error: "invalid amount" });
+  const amt = normalizeAmount(req.body?.amount) ?? "0";
   await db
     .insert(contractorBillsTable)
     .values({
       id: id.trim(),
       projectId: projectId.trim(),
-      contractorId: contractorId.trim(),
-      billTypeId: billTypeId.trim(),
+      contractorId: typeof contractorId === "string" ? contractorId : "",
+      billTypeId: typeof billTypeId === "string" ? billTypeId : "",
       date: typeof date === "string" ? date : "",
       amount: amt,
       notes: typeof notes === "string" ? notes : "",
+      payload:
+        payload && typeof payload === "object" && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>)
+          : {},
     })
     .onConflictDoNothing();
   res.json({ ok: true });
@@ -265,6 +263,13 @@ router.patch("/contractor-bills/:id", async (req, res) => {
   if (typeof req.body?.notes === "string") update.notes = req.body.notes;
   const amt = normalizeAmount(req.body?.amount);
   if (amt !== null) update.amount = amt;
+  if (
+    req.body?.payload &&
+    typeof req.body.payload === "object" &&
+    !Array.isArray(req.body.payload)
+  ) {
+    update.payload = req.body.payload;
+  }
   if (Object.keys(update).length === 0) return res.json({ ok: true });
   await db
     .update(contractorBillsTable)

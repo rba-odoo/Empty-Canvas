@@ -1068,6 +1068,27 @@ function ContractorBillEntries() {
   const [newBillTab, setNewBillTab] = useState<
     "paymentCert" | "bill" | "measurements" | "workOrder"
   >("paymentCert");
+  const [billData, setBillData] = useState<BillData>(() => makeEmptyBillData());
+  const [measurementsData, setMeasurementsData] = useState<MeasurementsData>(
+    () => makeEmptyMeasurements(),
+  );
+  const [paymentCertNotes, setPaymentCertNotes] = useState("");
+  const [workOrderNotes, setWorkOrderNotes] = useState("");
+
+  function resetNewBill() {
+    setDraft({
+      date: "",
+      amount: "",
+      contractorId: "",
+      activityName: "",
+      billTypeId: "",
+      notes: "",
+    });
+    setBillData(makeEmptyBillData());
+    setMeasurementsData(makeEmptyMeasurements());
+    setPaymentCertNotes("");
+    setWorkOrderNotes("");
+  }
 
   async function loadAll() {
     const [pRes, mRes, cRes, aRes, btRes, bRes] = await Promise.all([
@@ -1136,33 +1157,42 @@ function ContractorBillEntries() {
   }
 
   async function addBill(projectId: string) {
-    if (!draft.contractorId) {
-      setError("Please select a contractor.");
-      return;
-    }
-    if (!draft.billTypeId) {
-      setError("Please select a bill type.");
-      return;
-    }
-    if (!draft.amount || !Number.isFinite(Number(draft.amount))) {
-      setError("Please enter a valid amount.");
-      return;
-    }
     setError(null);
     const id = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    await fetch(`${API_BASE}contractor-bills`, {
+    const grandTotal = billData.items.reduce((s, it) => {
+      const qty = parseFloat(it.qty) || 0;
+      const rate = parseFloat(it.rate) || 0;
+      const taxable = qty * rate;
+      const cgst = (taxable * (parseFloat(it.cgstPct) || 0)) / 100;
+      const sgst = (taxable * (parseFloat(it.sgstPct) || 0)) / 100;
+      return s + taxable + cgst + sgst;
+    }, 0);
+    const amount = grandTotal > 0 ? grandTotal.toFixed(2) : draft.amount || "0";
+    const date = billData.header.invoiceDate || draft.date || "";
+    const res = await fetch(`${API_BASE}contractor-bills`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, projectId, ...draft }),
+      body: JSON.stringify({
+        id,
+        projectId,
+        contractorId: draft.contractorId,
+        billTypeId: draft.billTypeId,
+        date,
+        amount,
+        notes: draft.notes,
+        payload: {
+          paymentCert: { notes: paymentCertNotes },
+          bill: billData,
+          measurements: measurementsData,
+          workOrder: { notes: workOrderNotes },
+        },
+      }),
     });
-    setDraft({
-      date: "",
-      amount: "",
-      contractorId: "",
-      activityName: "",
-      billTypeId: "",
-      notes: "",
-    });
+    if (!res.ok) {
+      setError("Failed to save bill.");
+      return;
+    }
+    resetNewBill();
     await loadAll();
   }
 
@@ -1377,24 +1407,63 @@ function ContractorBillEntries() {
               ))}
             </div>
             <div className="flex-1 overflow-auto min-h-[300px]">
-              {newBillTab === "measurements" ? (
-                <MeasurementsTab />
+              {newBillTab === "paymentCert" ? (
+                <div className="p-6 flex flex-col gap-4">
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!newBillFor) return;
+                        await addBill(newBillFor);
+                        if (!error) setNewBillFor(null);
+                      }}
+                      className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
+                    >
+                      Save Bill
+                    </button>
+                  </div>
+                  {error && <p className="text-xs text-red-600">{error}</p>}
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                      Notes
+                    </span>
+                    <textarea
+                      rows={10}
+                      value={paymentCertNotes}
+                      onChange={(e) => setPaymentCertNotes(e.target.value)}
+                      className="w-full px-3 py-2 rounded border border-border bg-background text-sm resize-y"
+                      placeholder="Payment certificate notes…"
+                    />
+                  </label>
+                </div>
+              ) : newBillTab === "measurements" ? (
+                <MeasurementsTab
+                  value={measurementsData}
+                  onChange={setMeasurementsData}
+                />
               ) : newBillTab === "bill" ? (
                 <BillFormTab
-                  contractors={contractors}
-                  activities={activities}
                   billTypes={billTypes}
                   draft={draft}
                   setDraft={setDraft}
-                  error={error}
-                  onSave={async () => {
-                    if (!newBillFor) return;
-                    await addBill(newBillFor);
-                    setNewBillFor(null);
-                  }}
+                  billData={billData}
+                  setBillData={setBillData}
                 />
               ) : (
-                <div className="p-6" />
+                <div className="p-6 flex flex-col gap-4">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                      Work Order Notes
+                    </span>
+                    <textarea
+                      rows={12}
+                      value={workOrderNotes}
+                      onChange={(e) => setWorkOrderNotes(e.target.value)}
+                      className="w-full px-3 py-2 rounded border border-border bg-background text-sm resize-y"
+                      placeholder="Work order details…"
+                    />
+                  </label>
+                </div>
               )}
             </div>
           </div>
@@ -1405,16 +1474,12 @@ function ContractorBillEntries() {
 }
 
 function BillFormTab({
-  contractors,
-  activities,
   billTypes,
   draft,
   setDraft,
-  error,
-  onSave,
+  billData,
+  setBillData,
 }: {
-  contractors: ContractorLite[];
-  activities: ActivityLite[];
   billTypes: { id: string; name: string }[];
   draft: {
     date: string;
@@ -1425,16 +1490,9 @@ function BillFormTab({
     notes: string;
   };
   setDraft: React.Dispatch<React.SetStateAction<typeof draft>>;
-  error: string | null;
-  onSave: () => void | Promise<void>;
+  billData: BillData;
+  setBillData: React.Dispatch<React.SetStateAction<BillData>>;
 }) {
-  const selected = contractors.find((c) => c.id === draft.contractorId);
-  const contractorActivityNames = (selected?.activity ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const activityOptions = contractorActivityNames;
-
   const fieldCls =
     "h-9 px-2 rounded border border-border bg-background text-sm w-full";
 
@@ -1462,19 +1520,7 @@ function BillFormTab({
         </label>
       </div>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
-
-      <BillInvoiceForm />
-
-      <div className="flex justify-end pt-2">
-        <button
-          type="button"
-          onClick={() => void onSave()}
-          className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
-        >
-          Save Bill
-        </button>
-      </div>
+      <BillInvoiceForm value={billData} onChange={setBillData} />
     </div>
   );
 }
@@ -1591,13 +1637,79 @@ type PartyOption = {
   bank?: PartyBank;
 };
 
-function BillInvoiceForm() {
-  const [header, setHeader] = useState({
-    invoiceNo: "",
-    invoiceDate: "",
-    reverseCharge: "N",
-    state: "",
-  });
+type BillHeader = {
+  invoiceNo: string;
+  invoiceDate: string;
+  reverseCharge: string;
+  state: string;
+};
+type PartyValue = {
+  name: string;
+  address: string;
+  pincode: string;
+  gstin: string;
+  state: string;
+  code: string;
+};
+type BankDetails = {
+  name: string;
+  acNo: string;
+  ifsc: string;
+  bank: string;
+  branch: string;
+};
+export type BillData = {
+  header: BillHeader;
+  billTo: PartyValue;
+  shipTo: PartyValue;
+  items: InvoiceItem[];
+  bank: BankDetails;
+};
+
+const EMPTY_PARTY: PartyValue = {
+  name: "",
+  address: "",
+  pincode: "",
+  gstin: "",
+  state: "",
+  code: "",
+};
+
+export function makeEmptyBillData(): BillData {
+  return {
+    header: { invoiceNo: "", invoiceDate: "", reverseCharge: "N", state: "" },
+    billTo: { ...EMPTY_PARTY },
+    shipTo: { ...EMPTY_PARTY },
+    items: [makeInvoiceItem()],
+    bank: { name: "", acNo: "", ifsc: "", bank: "", branch: "" },
+  };
+}
+
+function BillInvoiceForm({
+  value,
+  onChange,
+}: {
+  value: BillData;
+  onChange: (v: BillData) => void;
+}) {
+  const header = value.header;
+  const billTo = value.billTo;
+  const shipTo = value.shipTo;
+  const items = value.items;
+  const bank = value.bank;
+  const setHeader = (updater: (h: BillHeader) => BillHeader) =>
+    onChange({ ...value, header: updater(value.header) });
+  const setBillTo = (v: PartyValue) => onChange({ ...value, billTo: v });
+  const setShipTo = (v: PartyValue) => onChange({ ...value, shipTo: v });
+  const setItems = (updater: (p: InvoiceItem[]) => InvoiceItem[]) =>
+    onChange({ ...value, items: updater(value.items) });
+  const setBank = (
+    next: BankDetails | ((b: BankDetails) => BankDetails),
+  ) =>
+    onChange({
+      ...value,
+      bank: typeof next === "function" ? (next as (b: BankDetails) => BankDetails)(value.bank) : next,
+    });
   const [companyOptions, setCompanyOptions] = useState<PartyOption[]>([]);
   const [contractorOptions, setContractorOptions] = useState<PartyOption[]>([]);
   const gstStates = useGstStates();
@@ -1658,30 +1770,6 @@ function BillInvoiceForm() {
       })
       .catch(() => {});
   }, [gstStates]);
-  const [billTo, setBillTo] = useState({
-    name: "",
-    address: "",
-    pincode: "",
-    gstin: "",
-    state: "",
-    code: "",
-  });
-  const [shipTo, setShipTo] = useState({
-    name: "",
-    address: "",
-    pincode: "",
-    gstin: "",
-    state: "",
-    code: "",
-  });
-  const [items, setItems] = useState<InvoiceItem[]>([makeInvoiceItem()]);
-  const [bank, setBank] = useState({
-    name: "",
-    acNo: "",
-    ifsc: "",
-    bank: "",
-    branch: "",
-  });
 
   function patchItem(id: string, patch: Partial<InvoiceItem>) {
     setItems((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -1919,7 +2007,7 @@ function BillInvoiceForm() {
         </button>
         <button
           type="button"
-          onClick={() => setItems([makeInvoiceItem()])}
+          onClick={() => setItems(() => [makeInvoiceItem()])}
           className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted"
         >
           Clear all
@@ -2214,11 +2302,28 @@ const HEADER_WIDTHS = [
   "w-20",
 ];
 
-function MeasurementsTab() {
-  const [rows, setRows] = useState<MeasurementRow[]>(() => [
-    makeMeasurementRow(),
-  ]);
-  const [headers, setHeaders] = useState<string[]>(DEFAULT_HEADERS);
+export type MeasurementsData = {
+  headers: string[];
+  rows: MeasurementRow[];
+};
+
+export function makeEmptyMeasurements(): MeasurementsData {
+  return { headers: DEFAULT_HEADERS, rows: [makeMeasurementRow()] };
+}
+
+function MeasurementsTab({
+  value,
+  onChange,
+}: {
+  value: MeasurementsData;
+  onChange: (v: MeasurementsData) => void;
+}) {
+  const rows = value.rows;
+  const headers = value.headers;
+  const setRows = (updater: (p: MeasurementRow[]) => MeasurementRow[]) =>
+    onChange({ ...value, rows: updater(value.rows) });
+  const setHeaders = (updater: (p: string[]) => string[]) =>
+    onChange({ ...value, headers: updater(value.headers) });
 
   function update(id: string, patch: Partial<MeasurementRow>) {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -2392,7 +2497,7 @@ function MeasurementsTab() {
           </button>
           <button
             type="button"
-            onClick={() => setRows([makeMeasurementRow()])}
+            onClick={() => setRows(() => [makeMeasurementRow()])}
             className="text-xs px-3 py-1.5 rounded border border-border hover:bg-muted text-muted-foreground"
           >
             Clear all
