@@ -211,21 +211,31 @@ function BillDetail({
 }) {
   const [approvals, setApprovals] = useState<Approval[]>(item.approvals);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [employees, setEmployees] = useState<
+    { id: string; name: string; designation: string }[]
+  >([]);
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
 
   async function refresh() {
-    const [a, l] = await Promise.all([
+    const [a, l, e] = await Promise.all([
       fetch(`${API_BASE}contractor-bills/${item.id}/approvals`).then((r) =>
         r.ok ? r.json() : [],
       ),
       fetch(`${API_BASE}contractor-bills/${item.id}/audit`).then((r) =>
         r.ok ? r.json() : [],
       ),
+      fetch(`${API_BASE}employees`).then((r) => (r.ok ? r.json() : [])),
     ]);
     setApprovals(a);
     setAudit(l);
+    setEmployees(e);
   }
+
+  const empById = useMemo(
+    () => new Map(employees.map((e) => [e.id, e])),
+    [employees],
+  );
 
   useEffect(() => {
     void refresh();
@@ -406,30 +416,44 @@ function BillDetail({
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {approvals.map((a) => (
-                <li
-                  key={a.id}
-                  className="px-3 py-2 flex items-center gap-2 text-xs"
-                >
-                  <span className="w-5 text-slate-400 tabular-nums">
-                    {a.seq}
-                  </span>
-                  <span className="flex-1 truncate text-slate-700">
-                    {a.label || "(step)"}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider ${
-                      a.status === "approved"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : a.status === "rejected"
-                          ? "bg-rose-100 text-rose-700"
-                          : "bg-amber-100 text-amber-700"
-                    }`}
-                  >
-                    {a.status}
-                  </span>
-                </li>
-              ))}
+              {approvals.map((a) => {
+                const emp = empById.get(a.employeeId);
+                return (
+                  <li key={a.id} className="px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 text-slate-400 tabular-nums">
+                        {a.seq}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-slate-800 font-medium truncate">
+                          {emp?.name || "(unassigned)"}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {a.label ? a.label : ""}
+                          {a.label && emp?.designation ? " · " : ""}
+                          {emp?.designation || ""}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wider ${
+                          a.status === "approved"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : a.status === "rejected"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {a.status}
+                      </span>
+                    </div>
+                    {a.signedAt && (
+                      <div className="mt-0.5 ml-7 text-[10px] text-slate-400">
+                        {new Date(a.signedAt).toLocaleString()}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
