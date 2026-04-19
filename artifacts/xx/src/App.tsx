@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState, useEffect } from "react";
 import ProjectManagement from "./ProjectManagement";
 import Finance, {
+  ApprovalFlowMaster,
   ClientPaymentTypesMaster,
   ContractorBillTypesMaster,
   CompaniesMaster,
@@ -377,7 +378,8 @@ type MastersTab =
   | "clientPaymentTypes"
   | "mobileCredentials"
   | "employees"
-  | "designations";
+  | "designations"
+  | "approvalFlow";
 
 type MastersGroup = {
   label: string;
@@ -409,6 +411,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
       { key: "contractorGst", label: "GST" },
       { key: "companies", label: "Entities" },
       { key: "paymentCert", label: "Payment Certificate" },
+      { key: "approvalFlow", label: "Approval Flow" },
     ],
   },
   {
@@ -1189,6 +1192,7 @@ function App() {
             {mastersTab === "contractorGst" && <GstStatesMaster />}
             {mastersTab === "companies" && <CompaniesMaster />}
             {mastersTab === "paymentCert" && <PaymentCertTemplateMaster />}
+            {mastersTab === "approvalFlow" && <ApprovalFlowMaster />}
             {mastersTab === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
             {mastersTab === "mobileCredentials" && <CredentialsTab />}
             {mastersTab === "employees" && <EmployeeMaster />}

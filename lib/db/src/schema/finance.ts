@@ -78,3 +78,29 @@ export const miscPaymentsTable = pgTable("misc_payments", {
 });
 
 export type MiscPaymentRow = typeof miscPaymentsTable.$inferSelect;
+
+import { integer } from "drizzle-orm/pg-core";
+
+export const approvalFlowStepsTable = pgTable("approval_flow_steps", {
+  id: text("id").primaryKey(),
+  seq: integer("seq").notNull().default(0),
+  employeeId: text("employee_id").notNull().default(""),
+  label: text("label").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type ApprovalFlowStepRow = typeof approvalFlowStepsTable.$inferSelect;
+
+export const billApprovalsTable = pgTable("bill_approvals", {
+  id: text("id").primaryKey(),
+  billId: text("bill_id").notNull(),
+  seq: integer("seq").notNull().default(0),
+  employeeId: text("employee_id").notNull().default(""),
+  label: text("label").notNull().default(""),
+  status: text("status").notNull().default("pending"),
+  signedAt: text("signed_at").notNull().default(""),
+  comments: text("comments").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type BillApprovalRow = typeof billApprovalsTable.$inferSelect;

@@ -15,15 +15,22 @@ export type BillPrintPayload = {
   meta?: { unit?: "meter" | "feet" };
 };
 
+export type BillPrintApprover = {
+  seq: number;
+  label: string;
+  name: string;
+  designation: string;
+  status: string;
+  signedAt: string;
+};
+
 export type BillPrintMeta = {
   billId: string;
   billDate: string;
   contractorName: string;
   billTypeName: string;
   projectName: string;
-  signedByName?: string;
-  signedByDesignation?: string;
-  signedAt?: string;
+  approvers?: BillPrintApprover[];
   qrDataUrl?: string;
 };
 
@@ -120,35 +127,70 @@ function PaymentCertPage({
       <MetaHeader meta={meta} />
       <div style={h2}>Notes</div>
       <div style={notesBlock}>{payload.paymentCert?.notes || ""}</div>
-      {meta.signedByName && (
+      {(meta.approvers?.length ?? 0) > 0 && (
         <div
           style={{
             marginTop: 24,
             display: "flex",
-            justifyContent: "flex-end",
+            justifyContent: "space-between",
             alignItems: "flex-start",
             gap: 16,
           }}
         >
-          <div style={{ textAlign: "right", fontSize: 12 }}>
-            <div style={{ fontWeight: 600 }}>Digitally Signed by</div>
-            <div style={{ marginTop: 2 }}>{meta.signedByName}</div>
-            {meta.signedByDesignation && (
-              <div style={{ color: "#555" }}>{meta.signedByDesignation}</div>
-            )}
-            {meta.signedAt && (
-              <div style={{ color: "#777", fontSize: 10, marginTop: 2 }}>
-                {meta.signedAt}
-              </div>
-            )}
+          <div style={{ flex: 1, fontSize: 11 }}>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>
+              Digitally Signed by
+            </div>
+            <table
+              style={{
+                ...tableStyle,
+                fontSize: 10,
+              }}
+            >
+              <thead>
+                <tr>
+                  <th style={{ ...th, width: 28 }}>#</th>
+                  <th style={th}>Step</th>
+                  <th style={th}>Signer</th>
+                  <th style={th}>Designation</th>
+                  <th style={th}>Status</th>
+                  <th style={th}>Signed At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {meta.approvers!.map((a) => (
+                  <tr key={a.seq}>
+                    <td style={td}>{a.seq}</td>
+                    <td style={td}>{a.label || "—"}</td>
+                    <td style={td}>{a.name}</td>
+                    <td style={td}>{a.designation || "—"}</td>
+                    <td
+                      style={{
+                        ...td,
+                        textTransform: "capitalize",
+                        color:
+                          a.status === "approved"
+                            ? "#0a7d2c"
+                            : a.status === "rejected"
+                              ? "#b00020"
+                              : "#666",
+                      }}
+                    >
+                      {a.status}
+                    </td>
+                    <td style={td}>{a.signedAt || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
           {meta.qrDataUrl && (
             <img
               src={meta.qrDataUrl}
               alt="Authenticity QR"
               style={{
-                width: 90,
-                height: 90,
+                width: 110,
+                height: 110,
                 border: "1px solid #ccc",
                 padding: 2,
                 background: "#fff",

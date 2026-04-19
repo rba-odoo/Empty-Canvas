@@ -8,8 +8,10 @@ import {
   contractorBillsTable,
   companiesTable,
   paymentCertTemplateTable,
+  approvalFlowStepsTable,
+  billApprovalsTable,
 } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, asc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -356,6 +358,103 @@ router.put("/payment-cert-template", async (req, res) => {
       target: paymentCertTemplateTable.id,
       set: { config, updatedAt: new Date() },
     });
+  res.json({ ok: true });
+});
+
+router.get("/approval-flow-steps", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(approvalFlowStepsTable)
+    .orderBy(asc(approvalFlowStepsTable.seq));
+  res.json(rows);
+});
+
+router.post("/approval-flow-steps", async (req, res) => {
+  const { id, seq, employeeId, label } = req.body ?? {};
+  if (typeof id !== "string" || !id.trim()) {
+    return res.status(400).json({ error: "invalid payload" });
+  }
+  await db
+    .insert(approvalFlowStepsTable)
+    .values({
+      id: id.trim(),
+      seq: Number.isFinite(Number(seq)) ? Number(seq) : 0,
+      employeeId: typeof employeeId === "string" ? employeeId : "",
+      label: typeof label === "string" ? label : "",
+    })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/approval-flow-steps/:id", async (req, res) => {
+  const { id } = req.params;
+  const update: Record<string, unknown> = {};
+  if (typeof req.body?.seq === "number") update.seq = req.body.seq;
+  if (typeof req.body?.employeeId === "string") update.employeeId = req.body.employeeId;
+  if (typeof req.body?.label === "string") update.label = req.body.label;
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(approvalFlowStepsTable)
+    .set(update)
+    .where(eq(approvalFlowStepsTable.id, id));
+  res.json({ ok: true });
+});
+
+router.delete("/approval-flow-steps/:id", async (req, res) => {
+  const { id } = req.params;
+  await db
+    .delete(approvalFlowStepsTable)
+    .where(eq(approvalFlowStepsTable.id, id));
+  res.json({ ok: true });
+});
+
+router.get("/contractor-bills/:billId/approvals", async (req, res) => {
+  const { billId } = req.params;
+  const rows = await db
+    .select()
+    .from(billApprovalsTable)
+    .where(eq(billApprovalsTable.billId, billId))
+    .orderBy(asc(billApprovalsTable.seq));
+  res.json(rows);
+});
+
+router.post("/contractor-bills/:billId/init-approvals", async (req, res) => {
+  const { billId } = req.params;
+  const existing = await db
+    .select()
+    .from(billApprovalsTable)
+    .where(eq(billApprovalsTable.billId, billId));
+  if (existing.length > 0) return res.json({ ok: true, created: 0 });
+  const steps = await db
+    .select()
+    .from(approvalFlowStepsTable)
+    .orderBy(asc(approvalFlowStepsTable.seq));
+  if (steps.length === 0) return res.json({ ok: true, created: 0 });
+  const rows = steps.map((s) => ({
+    id: `${billId}_${s.seq}_${Math.random().toString(36).slice(2, 8)}`,
+    billId,
+    seq: s.seq,
+    employeeId: s.employeeId,
+    label: s.label,
+    status: "pending",
+    signedAt: "",
+    comments: "",
+  }));
+  await db.insert(billApprovalsTable).values(rows);
+  res.json({ ok: true, created: rows.length });
+});
+
+router.patch("/bill-approvals/:id", async (req, res) => {
+  const { id } = req.params;
+  const update: Record<string, unknown> = {};
+  if (typeof req.body?.status === "string") update.status = req.body.status;
+  if (typeof req.body?.comments === "string") update.comments = req.body.comments;
+  if (typeof req.body?.signedAt === "string") update.signedAt = req.body.signedAt;
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(billApprovalsTable)
+    .set(update)
+    .where(eq(billApprovalsTable.id, id));
   res.json({ ok: true });
 });
 

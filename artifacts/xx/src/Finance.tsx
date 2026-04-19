@@ -1046,37 +1046,63 @@ type ContractorBill = {
   } | null;
 };
 
+type ApprovalRow = {
+  id: string;
+  billId: string;
+  seq: number;
+  employeeId: string;
+  label: string;
+  status: string;
+  signedAt: string;
+  comments: string;
+};
+
 async function buildSignatureMeta(
   billId: string,
   billDate: string,
 ): Promise<Partial<BillPrintMeta>> {
-  const employees: Array<{
-    id: string;
-    name: string;
-    designation: string;
-  }> = await fetch(`${API_BASE}employees`)
-    .then((r) => (r.ok ? r.json() : []))
-    .catch(() => []);
-  const qs = employees.find((e) =>
-    (e.designation || "").trim().toLowerCase().includes("quantity surveyor"),
+  const [employees, approvals] = await Promise.all([
+    fetch(`${API_BASE}employees`)
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => [] as Array<{ id: string; name: string; designation: string }>),
+    fetch(`${API_BASE}contractor-bills/${billId}/approvals`)
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => [] as ApprovalRow[]),
+  ]);
+  const empById = new Map<string, { name: string; designation: string }>(
+    (employees as Array<{ id: string; name: string; designation: string }>).map(
+      (e) => [e.id, { name: e.name, designation: e.designation }],
+    ),
   );
-  const signedAt = new Date().toISOString();
-  const payload = {
+  const approvers = (approvals as ApprovalRow[]).map((a) => {
+    const emp = empById.get(a.employeeId);
+    return {
+      seq: a.seq,
+      label: a.label,
+      name: emp?.name ?? "(unknown)",
+      designation: emp?.designation ?? "",
+      status: a.status,
+      signedAt: a.signedAt,
+    };
+  });
+  const qrPayload = {
     type: "bill-signature",
     billId,
     billDate,
-    signedAt,
-    signedBy: qs?.name ?? "",
-    designation: qs?.designation ?? "",
+    approvers: approvers.map((a) => ({
+      seq: a.seq,
+      label: a.label,
+      name: a.name,
+      status: a.status,
+      signedAt: a.signedAt,
+    })),
   };
-  const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
+  const qrDataUrl = await QRCode.toDataURL(JSON.stringify(qrPayload), {
     margin: 1,
     width: 240,
   });
   return {
-    signedByName: qs?.name ?? "(no Quantity Surveyor on file)",
-    signedByDesignation: qs?.designation ?? "Quantity Surveyor",
-    signedAt: new Date(signedAt).toLocaleString(),
+    approvers,
     qrDataUrl,
   };
 }
@@ -1093,6 +1119,9 @@ function ContractorBillEntries() {
   );
   const [bills, setBills] = useState<ContractorBill[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedApprovalsId, setExpandedApprovalsId] = useState<string | null>(
+    null,
+  );
   const [draft, setDraft] = useState<{
     date: string;
     amount: string;
@@ -1278,6 +1307,7 @@ function ContractorBillEntries() {
       },
     };
     let res: Response;
+    let savedBillId = editingBillId;
     if (editingBillId) {
       res = await fetch(`${API_BASE}contractor-bills/${editingBillId}`, {
         method: "PATCH",
@@ -1285,16 +1315,26 @@ function ContractorBillEntries() {
         body: JSON.stringify(body),
       });
     } else {
-      const id = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      savedBillId = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       res = await fetch(`${API_BASE}contractor-bills`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id, projectId, ...body }),
+        body: JSON.stringify({ id: savedBillId, projectId, ...body }),
       });
     }
     if (!res.ok) {
       setError("Failed to save bill.");
       return;
+    }
+    if (status === "submitted" && savedBillId) {
+      try {
+        await fetch(
+          `${API_BASE}contractor-bills/${savedBillId}/init-approvals`,
+          { method: "POST" },
+        );
+      } catch {
+        // ignore - approvals are optional
+      }
     }
     resetNewBill();
     await loadAll();
@@ -1444,7 +1484,8 @@ function ContractorBillEntries() {
                         </tr>
                       ) : (
                         list.map((b) => (
-                          <tr key={b.id} className="border-t border-border">
+                        <Fragment key={b.id}>
+                          <tr className="border-t border-border">
                             <td className="px-3 py-2">{b.date}</td>
                             <td className="px-3 py-2">
                               {contractorName(b.contractorId)}
@@ -1508,6 +1549,21 @@ function ContractorBillEntries() {
                                     PDF
                                   </button>
                                 )}
+                                {b.status === "submitted" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedApprovalsId((cur) =>
+                                        cur === b.id ? null : b.id,
+                                      )
+                                    }
+                                    className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                                  >
+                                    {expandedApprovalsId === b.id
+                                      ? "Hide Approvals"
+                                      : "Approvals"}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => openEditBill(b)}
@@ -1525,6 +1581,14 @@ function ContractorBillEntries() {
                               </div>
                             </td>
                           </tr>
+                          {expandedApprovalsId === b.id && (
+                            <tr key={`${b.id}_approvals`}>
+                              <td colSpan={6} className="px-3 py-2 bg-muted/20">
+                                <BillApprovalsPanel billId={b.id} />
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
                         ))
                       )}
                       {list.length > 0 && (
@@ -3607,6 +3671,336 @@ export default function Finance() {
         {tab === "contractor" && <ContractorBills />}
         {tab === "misc" && <MiscPayments />}
       </div>
+    </div>
+  );
+}
+
+
+export function ApprovalFlowMaster() {
+  type Step = {
+    id: string;
+    seq: number;
+    employeeId: string;
+    label: string;
+  };
+  type Emp = { id: string; name: string; designation: string };
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [employees, setEmployees] = useState<Emp[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [s, e] = await Promise.all([
+        fetch(`${API_BASE}approval-flow-steps`).then((r) =>
+          r.ok ? r.json() : [],
+        ),
+        fetch(`${API_BASE}employees`).then((r) => (r.ok ? r.json() : [])),
+      ]);
+      setSteps(Array.isArray(s) ? s : []);
+      setEmployees(Array.isArray(e) ? e : []);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function addStep() {
+    const id = `afs_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const seq = steps.length > 0 ? Math.max(...steps.map((s) => s.seq)) + 1 : 1;
+    await fetch(`${API_BASE}approval-flow-steps`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, seq, employeeId: "", label: "" }),
+    });
+    await load();
+  }
+
+  async function patchStep(id: string, patch: Partial<Step>) {
+    setSteps((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    await fetch(`${API_BASE}approval-flow-steps/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+  }
+
+  async function removeStep(id: string) {
+    await fetch(`${API_BASE}approval-flow-steps/${id}`, { method: "DELETE" });
+    await load();
+  }
+
+  async function move(id: string, dir: -1 | 1) {
+    const sorted = [...steps].sort((a, b) => a.seq - b.seq);
+    const idx = sorted.findIndex((s) => s.id === id);
+    if (idx < 0) return;
+    const swapIdx = idx + dir;
+    if (swapIdx < 0 || swapIdx >= sorted.length) return;
+    const a = sorted[idx];
+    const b = sorted[swapIdx];
+    await Promise.all([
+      fetch(`${API_BASE}approval-flow-steps/${a.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ seq: b.seq }),
+      }),
+      fetch(`${API_BASE}approval-flow-steps/${b.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ seq: a.seq }),
+      }),
+    ]);
+    await load();
+  }
+
+  const sortedSteps = [...steps].sort((a, b) => a.seq - b.seq);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Approval Flow
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">
+            Define the ordered list of employees who must sign every contractor
+            bill. New bills marked Submitted automatically follow this flow.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void addStep()}
+          className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background"
+        >
+          + Add step
+        </button>
+      </div>
+
+      {loading ? (
+        <p className="text-xs text-muted-foreground">Loading…</p>
+      ) : sortedSteps.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No steps yet. Add at least one step to enable bill approvals.
+        </p>
+      ) : (
+        <div className="border border-border rounded overflow-hidden">
+          <table className="w-full text-xs">
+            <thead className="bg-muted">
+              <tr>
+                <th className="text-left px-3 py-2 font-medium w-12">#</th>
+                <th className="text-left px-3 py-2 font-medium">Employee</th>
+                <th className="text-left px-3 py-2 font-medium">Step Label</th>
+                <th className="px-3 py-2 w-32"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedSteps.map((s, i) => {
+                const emp = employees.find((e) => e.id === s.employeeId);
+                return (
+                  <tr key={s.id} className="border-t border-border">
+                    <td className="px-3 py-2 align-middle font-mono">
+                      {s.seq}
+                    </td>
+                    <td className="px-3 py-2 align-middle">
+                      <select
+                        value={s.employeeId}
+                        onChange={(e) =>
+                          void patchStep(s.id, { employeeId: e.target.value })
+                        }
+                        className="h-8 px-2 rounded border border-border bg-background text-xs w-full"
+                      >
+                        <option value="">— Select employee —</option>
+                        {employees.map((e) => (
+                          <option key={e.id} value={e.id}>
+                            {e.name}
+                            {e.designation ? ` (${e.designation})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                      {emp?.designation && (
+                        <div className="text-[10px] text-muted-foreground mt-0.5">
+                          {emp.designation}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 align-middle">
+                      <input
+                        value={s.label}
+                        onChange={(e) =>
+                          setSteps((prev) =>
+                            prev.map((x) =>
+                              x.id === s.id
+                                ? { ...x, label: e.target.value }
+                                : x,
+                            ),
+                          )
+                        }
+                        onBlur={(e) =>
+                          void patchStep(s.id, { label: e.target.value })
+                        }
+                        placeholder="e.g. Site Verification"
+                        className="h-8 px-2 rounded border border-border bg-background text-xs w-full"
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <div className="flex gap-1 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => void move(s.id, -1)}
+                          disabled={i === 0}
+                          className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted disabled:opacity-30"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void move(s.id, 1)}
+                          disabled={i === sortedSteps.length - 1}
+                          className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted disabled:opacity-30"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeStep(s.id)}
+                          className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-destructive"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BillApprovalsPanel({ billId }: { billId: string }) {
+  const [rows, setRows] = useState<ApprovalRow[]>([]);
+  const [employees, setEmployees] = useState<
+    { id: string; name: string; designation: string }[]
+  >([]);
+  const [loading, setLoading] = useState(true);
+
+  async function load() {
+    setLoading(true);
+    try {
+      const [a, e] = await Promise.all([
+        fetch(`${API_BASE}contractor-bills/${billId}/approvals`).then((r) =>
+          r.ok ? r.json() : [],
+        ),
+        fetch(`${API_BASE}employees`).then((r) => (r.ok ? r.json() : [])),
+      ]);
+      setRows(Array.isArray(a) ? a : []);
+      setEmployees(Array.isArray(e) ? e : []);
+    } finally {
+      setLoading(false);
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, [billId]);
+
+  async function setStatus(id: string, status: "approved" | "rejected" | "pending") {
+    await fetch(`${API_BASE}bill-approvals/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        status,
+        signedAt:
+          status === "pending" ? "" : new Date().toISOString(),
+      }),
+    });
+    await load();
+  }
+
+  if (loading) return <p className="text-xs text-muted-foreground">Loading approvals…</p>;
+  if (rows.length === 0) {
+    return (
+      <p className="text-[11px] text-muted-foreground">
+        No approval flow configured. Define one under Masters → Approval Flow.
+      </p>
+    );
+  }
+  const empName = (id: string) => employees.find((e) => e.id === id)?.name ?? "—";
+  const empDes = (id: string) =>
+    employees.find((e) => e.id === id)?.designation ?? "";
+  return (
+    <div className="border border-border rounded overflow-hidden">
+      <table className="w-full text-[11px]">
+        <thead className="bg-muted">
+          <tr>
+            <th className="text-left px-2 py-1 w-8">#</th>
+            <th className="text-left px-2 py-1">Step</th>
+            <th className="text-left px-2 py-1">Signer</th>
+            <th className="text-left px-2 py-1">Status</th>
+            <th className="text-left px-2 py-1">Signed At</th>
+            <th className="px-2 py-1 w-40"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-t border-border">
+              <td className="px-2 py-1 font-mono">{r.seq}</td>
+              <td className="px-2 py-1">{r.label || "—"}</td>
+              <td className="px-2 py-1">
+                <div>{empName(r.employeeId)}</div>
+                {empDes(r.employeeId) && (
+                  <div className="text-[10px] text-muted-foreground">
+                    {empDes(r.employeeId)}
+                  </div>
+                )}
+              </td>
+              <td
+                className={`px-2 py-1 capitalize ${
+                  r.status === "approved"
+                    ? "text-green-600"
+                    : r.status === "rejected"
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                }`}
+              >
+                {r.status}
+              </td>
+              <td className="px-2 py-1 text-muted-foreground">
+                {r.signedAt ? new Date(r.signedAt).toLocaleString() : "—"}
+              </td>
+              <td className="px-2 py-1 text-right">
+                <div className="flex gap-1 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => void setStatus(r.id, "approved")}
+                    className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void setStatus(r.id, "rejected")}
+                    className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted text-destructive"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void setStatus(r.id, "pending")}
+                    className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
