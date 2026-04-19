@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
-import { GstNoField, useGstStates, lookupStateByGst } from "./gst";
+import { GstNoField, PanField, useGstStates, lookupStateByGst } from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -2743,11 +2743,9 @@ export function CompaniesMaster() {
           value={draft.address}
           onChange={(e) => setDraft({ ...draft, address: e.target.value })}
         />
-        <input
-          className={`${inputCls} w-[140px]`}
-          placeholder="PAN No."
+        <PanField
           value={draft.panNo}
-          onChange={(e) => setDraft({ ...draft, panNo: e.target.value })}
+          onChange={(v) => setDraft({ ...draft, panNo: v })}
         />
         <GstNoField
           value={draft.gstNo}
@@ -2772,7 +2770,7 @@ export function CompaniesMaster() {
               <tr>
                 <th className="text-left px-3 py-2 font-medium">Name</th>
                 <th className="text-left px-3 py-2 font-medium">Address</th>
-                <th className="text-left px-3 py-2 font-medium w-32">
+                <th className="text-left px-3 py-2 font-medium w-[300px]">
                   PAN No.
                 </th>
                 <th className="text-left px-3 py-2 font-medium w-[360px]">
@@ -2807,12 +2805,9 @@ export function CompaniesMaster() {
                           />
                         </td>
                         <td className="px-2 py-1">
-                          <input
-                            className={inputCls}
+                          <PanField
                             value={edit.panNo}
-                            onChange={(e) =>
-                              setEdit({ ...edit, panNo: e.target.value })
-                            }
+                            onChange={(v) => setEdit({ ...edit, panNo: v })}
                           />
                         </td>
                         <td className="px-2 py-1">

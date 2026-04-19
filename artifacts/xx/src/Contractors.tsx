@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GstNoField } from "./gst";
+import { GstNoField, PanField } from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -247,6 +247,14 @@ export default function Contractors({
                     }
                     onEnter={addContractor}
                   />
+                ) : f.key === "panNo" ? (
+                  <PanField
+                    value={newContractor.panNo}
+                    onChange={(v) =>
+                      setNewContractor((c) => ({ ...c, panNo: v }))
+                    }
+                    onEnter={addContractor}
+                  />
                 ) : (
                   <input
                     type="text"
@@ -450,6 +458,13 @@ export default function Contractors({
                                 value={c.gstNo}
                                 onChange={(v) =>
                                   updateContractor(c.id, "gstNo", v)
+                                }
+                              />
+                            ) : f.key === "panNo" ? (
+                              <PanField
+                                value={c.panNo}
+                                onChange={(v) =>
+                                  updateContractor(c.id, "panNo", v)
                                 }
                               />
                             ) : (
