@@ -46,6 +46,8 @@ export const companiesTable = pgTable("companies", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   address: text("address").notNull().default(""),
+  state: text("state").notNull().default(""),
+  pincode: text("pincode").notNull().default(""),
   panNo: text("pan_no").notNull().default(""),
   gstNo: text("gst_no").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),

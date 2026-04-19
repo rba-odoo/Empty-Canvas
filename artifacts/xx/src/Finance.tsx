@@ -2647,6 +2647,8 @@ type Company = {
   id: string;
   name: string;
   address: string;
+  state: string;
+  pincode: string;
   panNo: string;
   gstNo: string;
 };
@@ -2654,6 +2656,8 @@ type Company = {
 const EMPTY_COMPANY: Omit<Company, "id"> = {
   name: "",
   address: "",
+  state: "",
+  pincode: "",
   panNo: "",
   gstNo: "",
 };
@@ -2790,6 +2794,7 @@ export function CompaniesMaster() {
   const [edit, setEdit] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
   const [editGstState, setEditGstState] = useState("");
   const [editGstSuffix, setEditGstSuffix] = useState("");
+  const indianStates = useGstStates();
 
   async function load() {
     const r = await fetch(`${API_BASE}companies`);
@@ -2801,6 +2806,8 @@ export function CompaniesMaster() {
             id: String(d.id ?? ""),
             name: String(d.name ?? ""),
             address: String(d.address ?? ""),
+            state: String(d.state ?? ""),
+            pincode: String(d.pincode ?? ""),
             panNo: String(d.panNo ?? ""),
             gstNo: String(d.gstNo ?? ""),
           })),
@@ -2880,6 +2887,42 @@ export function CompaniesMaster() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground w-[60px]">
+            State
+          </span>
+          <select
+            className={`${inputCls} w-[220px]`}
+            value={draft.state}
+            onChange={(e) => setDraft({ ...draft, state: e.target.value })}
+          >
+            <option value="">— Select state —</option>
+            {indianStates.map((s) => (
+              <option key={s.code} value={s.name}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs font-medium text-muted-foreground ml-3">
+            Pincode
+          </span>
+          <input
+            className={`${inputCls} w-[110px] font-mono tracking-wider`}
+            placeholder="6 digits"
+            value={draft.pincode}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                pincode: e.target.value.replace(/[^0-9]/g, "").slice(0, 6),
+              })
+            }
+            inputMode="numeric"
+            maxLength={6}
+          />
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {draft.pincode.length}/6
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground w-[60px]">
             PAN No.
           </span>
           <PanField
@@ -2946,24 +2989,52 @@ export function CompaniesMaster() {
                           />
                         </td>
                         <td className="px-2 py-1">
-                          <input
-                            className={inputCls}
-                            value={edit.address}
-                            onChange={(e) =>
-                              setEdit({ ...edit, address: e.target.value })
-                            }
-                          />
+                          <div className="flex flex-col gap-1">
+                            <input
+                              className={inputCls}
+                              value={edit.address}
+                              onChange={(e) =>
+                                setEdit({ ...edit, address: e.target.value })
+                              }
+                              placeholder="Address"
+                            />
+                            <div className="flex gap-1">
+                              <select
+                                className={`${inputCls} flex-1`}
+                                value={edit.state}
+                                onChange={(e) =>
+                                  setEdit({ ...edit, state: e.target.value })
+                                }
+                              >
+                                <option value="">— State —</option>
+                                {indianStates.map((s) => (
+                                  <option key={s.code} value={s.name}>
+                                    {s.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                className={`${inputCls} w-[90px] font-mono`}
+                                placeholder="Pincode"
+                                value={edit.pincode}
+                                inputMode="numeric"
+                                maxLength={6}
+                                onChange={(e) =>
+                                  setEdit({
+                                    ...edit,
+                                    pincode: e.target.value
+                                      .replace(/[^0-9]/g, "")
+                                      .slice(0, 6),
+                                  })
+                                }
+                              />
+                            </div>
+                          </div>
                         </td>
                         <td className="px-2 py-1">
                           <PanField
                             value={edit.panNo}
-                            onChange={(v) =>
-                              setEdit({
-                                ...edit,
-                                panNo: v,
-                                gstNo: composeGstWithPan(edit.gstNo, v),
-                              })
-                            }
+                            onChange={(v) => setEdit({ ...edit, panNo: v })}
                           />
                         </td>
                         <td className="px-2 py-1">
@@ -3002,7 +3073,14 @@ export function CompaniesMaster() {
                     ) : (
                       <>
                         <td className="px-3 py-2 font-medium">{r.name}</td>
-                        <td className="px-3 py-2">{r.address}</td>
+                        <td className="px-3 py-2">
+                          <div>{r.address}</div>
+                          {(r.state || r.pincode) && (
+                            <div className="text-[11px] text-muted-foreground">
+                              {[r.state, r.pincode].filter(Boolean).join(" — ")}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-3 py-2">{r.panNo}</td>
                         <td className="px-3 py-2">{r.gstNo}</td>
                         <td className="px-3 py-2 text-right">
@@ -3014,6 +3092,8 @@ export function CompaniesMaster() {
                                 setEdit({
                                   name: r.name,
                                   address: r.address,
+                                  state: r.state,
+                                  pincode: r.pincode,
                                   panNo: r.panNo,
                                   gstNo: r.gstNo,
                                 });

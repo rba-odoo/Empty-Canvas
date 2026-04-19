@@ -289,7 +289,7 @@ router.get("/companies", async (_req, res) => {
 });
 
 router.post("/companies", async (req, res) => {
-  const { id, name, address, panNo, gstNo } = req.body ?? {};
+  const { id, name, address, state, pincode, panNo, gstNo } = req.body ?? {};
   if (!isNonEmpty(id) || !isNonEmpty(name)) {
     return res.status(400).json({ error: "invalid payload" });
   }
@@ -299,6 +299,8 @@ router.post("/companies", async (req, res) => {
       id: id.trim(),
       name: name.trim(),
       address: typeof address === "string" ? address : "",
+      state: typeof state === "string" ? state : "",
+      pincode: typeof pincode === "string" ? pincode : "",
       panNo: typeof panNo === "string" ? panNo : "",
       gstNo: typeof gstNo === "string" ? gstNo : "",
     })
@@ -308,7 +310,7 @@ router.post("/companies", async (req, res) => {
 
 router.patch("/companies/:id", async (req, res) => {
   const update: Record<string, unknown> = {};
-  for (const f of ["name", "address", "panNo", "gstNo"] as const) {
+  for (const f of ["name", "address", "state", "pincode", "panNo", "gstNo"] as const) {
     if (typeof req.body?.[f] === "string") update[f] = req.body[f];
   }
   if (Object.keys(update).length === 0) return res.json({ ok: true });
