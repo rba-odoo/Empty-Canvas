@@ -368,6 +368,8 @@ type MastersTab =
   | "contractorNew"
   | "contractorList"
   | "contractorBillTypes"
+  | "contractorBill"
+  | "contractorWorkOrder"
   | "companies"
   | "paymentCert"
   | "clientPaymentTypes";
@@ -391,6 +393,8 @@ const MASTERS_GROUPS: MastersGroup[] = [
       { key: "contractorList", label: "Contractor List" },
       { key: "activities", label: "Activity" },
       { key: "contractorBillTypes", label: "Bill Types" },
+      { key: "contractorBill", label: "Bill" },
+      { key: "contractorWorkOrder", label: "Work Order" },
       { key: "companies", label: "Companies" },
       { key: "paymentCert", label: "Payment Certificate" },
     ],
@@ -1154,6 +1158,16 @@ function App() {
             {mastersTab === "contractorNew" && <Contractors mode="form" />}
             {mastersTab === "contractorList" && <Contractors mode="list" />}
             {mastersTab === "contractorBillTypes" && <ContractorBillTypesMaster />}
+            {mastersTab === "contractorBill" && (
+              <div className="text-xs text-muted-foreground">
+                Bill master — coming soon.
+              </div>
+            )}
+            {mastersTab === "contractorWorkOrder" && (
+              <div className="text-xs text-muted-foreground">
+                Work Order master — coming soon.
+              </div>
+            )}
             {mastersTab === "companies" && <CompaniesMaster />}
             {mastersTab === "paymentCert" && <PaymentCertTemplateMaster />}
             {mastersTab === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
