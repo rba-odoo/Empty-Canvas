@@ -133,8 +133,50 @@ router.get("/mobile-users", async (_req, res) => {
       username: r.username,
       password: r.password,
       label: r.label,
+      employeeId: r.employeeId,
     })),
   );
+});
+
+router.put("/mobile-users/by-employee/:employeeId", async (req, res) => {
+  const { employeeId } = req.params;
+  const { username, password } = req.body ?? {};
+  if (!isNonEmpty(username) || !isNonEmpty(password)) {
+    return res.status(400).json({ error: "username and password required" });
+  }
+  const u = username.trim();
+  const p = String(password);
+  const existing = await db
+    .select()
+    .from(mobileUsersTable)
+    .where(eq(mobileUsersTable.employeeId, employeeId));
+  try {
+    if (existing.length > 0) {
+      await db
+        .update(mobileUsersTable)
+        .set({ username: u, password: p })
+        .where(eq(mobileUsersTable.id, existing[0].id));
+      return res.json({ ok: true, id: existing[0].id });
+    }
+    const id = `mu_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await db.insert(mobileUsersTable).values({
+      id,
+      username: u,
+      password: p,
+      label: "",
+      employeeId,
+    });
+    res.json({ ok: true, id });
+  } catch {
+    res.status(409).json({ error: "username already exists" });
+  }
+});
+
+router.delete("/mobile-users/by-employee/:employeeId", async (req, res) => {
+  await db
+    .delete(mobileUsersTable)
+    .where(eq(mobileUsersTable.employeeId, req.params.employeeId));
+  res.json({ ok: true });
 });
 
 router.post("/mobile-users", async (req, res) => {
@@ -149,6 +191,7 @@ router.post("/mobile-users", async (req, res) => {
       username: username.trim(),
       password: String(password),
       label: typeof label === "string" ? label : "",
+      employeeId: "",
     });
   } catch {
     return res.status(409).json({ error: "username already exists" });

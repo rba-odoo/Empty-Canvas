@@ -5,6 +5,7 @@ export const mobileUsersTable = pgTable("mobile_users", {
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
   label: text("label").notNull().default(""),
+  employeeId: text("employee_id").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

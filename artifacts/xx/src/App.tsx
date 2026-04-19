@@ -2707,7 +2707,213 @@ function MobileAppScreen() {
   );
 }
 
+type EmpCred = {
+  username: string;
+  password: string;
+  dirty: boolean;
+  saving: boolean;
+  error?: string;
+};
+
 function CredentialsTab() {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [creds, setCreds] = useState<Record<string, EmpCred>>({});
+  const [showPw, setShowPw] = useState<Record<string, boolean>>({});
+
+  async function load() {
+    const [empRes, credRes] = await Promise.all([
+      fetch(`${API_BASE}employees`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`${API_BASE}mobile-users`).then((r) => (r.ok ? r.json() : [])),
+    ]);
+    const emps = Array.isArray(empRes) ? (empRes as Employee[]) : [];
+    const users = Array.isArray(credRes)
+      ? (credRes as (MobileUser & { employeeId?: string })[])
+      : [];
+    setEmployees(emps);
+    const next: Record<string, EmpCred> = {};
+    for (const e of emps) {
+      const u = users.find((x) => x.employeeId === e.id);
+      next[e.id] = {
+        username: u?.username ?? "",
+        password: u?.password ?? "",
+        dirty: false,
+        saving: false,
+      };
+    }
+    setCreds(next);
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  function setField(empId: string, field: "username" | "password", value: string) {
+    setCreds((s) => ({
+      ...s,
+      [empId]: { ...s[empId], [field]: value, dirty: true, error: undefined },
+    }));
+  }
+
+  async function save(empId: string) {
+    const c = creds[empId];
+    if (!c) return;
+    if (!c.username.trim() || !c.password) {
+      setCreds((s) => ({
+        ...s,
+        [empId]: { ...s[empId], error: "Username and password required" },
+      }));
+      return;
+    }
+    setCreds((s) => ({ ...s, [empId]: { ...s[empId], saving: true } }));
+    try {
+      const res = await fetch(
+        `${API_BASE}mobile-users/by-employee/${empId}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: c.username.trim(),
+            password: c.password,
+          }),
+        },
+      );
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error || "Failed to save");
+      }
+      setCreds((s) => ({
+        ...s,
+        [empId]: { ...s[empId], saving: false, dirty: false },
+      }));
+    } catch (err) {
+      setCreds((s) => ({
+        ...s,
+        [empId]: {
+          ...s[empId],
+          saving: false,
+          error: err instanceof Error ? err.message : "Failed",
+        },
+      }));
+    }
+  }
+
+  async function clearCred(empId: string) {
+    await fetch(`${API_BASE}mobile-users/by-employee/${empId}`, {
+      method: "DELETE",
+    });
+    setCreds((s) => ({
+      ...s,
+      [empId]: { username: "", password: "", dirty: false, saving: false },
+    }));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="text-xs text-muted-foreground">
+        Set a mobile login username and password for each employee. Leave blank
+        for employees who don't need access.
+      </div>
+      <div className="border border-border rounded-md overflow-x-auto">
+        <table className="w-full text-sm min-w-[820px]">
+          <thead className="bg-muted">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Employee</th>
+              <th className="text-left px-3 py-2 font-medium">Designation</th>
+              <th className="text-left px-3 py-2 font-medium">Username</th>
+              <th className="text-left px-3 py-2 font-medium">Password</th>
+              <th className="px-3 py-2 w-44"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {employees.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-3 py-6 text-center text-muted-foreground text-xs"
+                >
+                  No employees yet. Add employees in Masters → Employee Master.
+                </td>
+              </tr>
+            ) : (
+              employees.map((emp) => {
+                const c = creds[emp.id] ?? {
+                  username: "",
+                  password: "",
+                  dirty: false,
+                  saving: false,
+                };
+                return (
+                  <tr key={emp.id} className="border-t border-border align-top">
+                    <td className="px-3 py-2 font-medium">{emp.name}</td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {emp.designation || "—"}
+                    </td>
+                    <td className="px-2 py-1">
+                      <input
+                        value={c.username}
+                        onChange={(e) =>
+                          setField(emp.id, "username", e.target.value)
+                        }
+                        autoComplete="off"
+                        className="w-full h-8 px-2 rounded border border-border bg-background text-sm"
+                      />
+                    </td>
+                    <td className="px-2 py-1">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type={showPw[emp.id] ? "text" : "password"}
+                          value={c.password}
+                          onChange={(e) =>
+                            setField(emp.id, "password", e.target.value)
+                          }
+                          autoComplete="off"
+                          className="flex-1 h-8 px-2 rounded border border-border bg-background text-sm font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShowPw((s) => ({ ...s, [emp.id]: !s[emp.id] }))
+                          }
+                          className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                        >
+                          {showPw[emp.id] ? "Hide" : "Show"}
+                        </button>
+                      </div>
+                      {c.error && (
+                        <div className="text-[11px] text-red-600 mt-1">
+                          {c.error}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={!c.dirty || c.saving}
+                        onClick={() => void save(emp.id)}
+                        className="text-[11px] px-2 py-1 rounded border border-foreground bg-foreground text-background mr-1 disabled:opacity-40"
+                      >
+                        {c.saving ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void clearCred(emp.id)}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        Clear
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function _LegacyCredentialsTab() {
   const [users, setUsers] = useState<MobileUser[]>([]);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
