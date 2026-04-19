@@ -1300,8 +1300,8 @@ function ContractorBillEntries() {
         );
       })}
       {newBillFor && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border rounded-lg shadow-lg w-full max-w-3xl max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex">
+          <div className="bg-card border border-border w-full h-full flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <div className="text-sm font-medium">New Bill</div>
               <button
