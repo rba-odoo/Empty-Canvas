@@ -80,6 +80,11 @@ const CONTRACTOR_TEXT_FIELDS = [
   "aadharPhoto",
   "panPhoto",
   "gstPhoto",
+  "bankAccountName",
+  "bankAccountNo",
+  "bankIfsc",
+  "bankName",
+  "bankBranch",
 ] as const;
 
 router.get("/contractors", async (_req, res) => {
@@ -105,6 +110,11 @@ router.get("/contractors", async (_req, res) => {
       aadharPhoto: r.aadharPhoto,
       panPhoto: r.panPhoto,
       gstPhoto: r.gstPhoto,
+      bankAccountName: r.bankAccountName,
+      bankAccountNo: r.bankAccountNo,
+      bankIfsc: r.bankIfsc,
+      bankName: r.bankName,
+      bankBranch: r.bankBranch,
     })),
   );
 });

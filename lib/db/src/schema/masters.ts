@@ -26,6 +26,11 @@ export const contractorsTable = pgTable("contractors", {
   aadharPhoto: text("aadhar_photo").notNull().default(""),
   panPhoto: text("pan_photo").notNull().default(""),
   gstPhoto: text("gst_photo").notNull().default(""),
+  bankAccountName: text("bank_account_name").notNull().default(""),
+  bankAccountNo: text("bank_account_no").notNull().default(""),
+  bankIfsc: text("bank_ifsc").notNull().default(""),
+  bankName: text("bank_name").notNull().default(""),
+  bankBranch: text("bank_branch").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

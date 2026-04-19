@@ -26,6 +26,11 @@ type Contractor = {
   email: string;
   phoneNumber: string;
   extraPhones: string[];
+  bankAccountName: string;
+  bankAccountNo: string;
+  bankIfsc: string;
+  bankName: string;
+  bankBranch: string;
 };
 
 type ContractorTextField = Exclude<keyof Contractor, "id" | "extraPhones">;
@@ -51,6 +56,11 @@ const CONTRACTOR_FIELD_DEFS: {
   { key: "activity", label: "Activity", kind: "activity" },
   { key: "email", label: "Email", kind: "text" },
   { key: "phoneNumber", label: "PhoneNumber", kind: "text" },
+  { key: "bankAccountName", label: "A/C Holder Name", kind: "text" },
+  { key: "bankAccountNo", label: "Account No", kind: "text" },
+  { key: "bankIfsc", label: "IFSC Code", kind: "text" },
+  { key: "bankName", label: "Bank Name", kind: "text" },
+  { key: "bankBranch", label: "Branch", kind: "text" },
 ];
 
 const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
@@ -68,6 +78,11 @@ const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
   email: "",
   phoneNumber: "",
   extraPhones: [],
+  bankAccountName: "",
+  bankAccountNo: "",
+  bankIfsc: "",
+  bankName: "",
+  bankBranch: "",
 };
 
 type Activity = { id: string; name: string };
