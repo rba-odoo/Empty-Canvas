@@ -1015,7 +1015,8 @@ export function PaymentCertTemplateMaster() {
   );
 }
 
-type ContractorLite = { id: string; name: string };
+type ContractorLite = { id: string; name: string; activity: string };
+type ActivityLite = { id: string; name: string };
 type ContractorBill = {
   id: string;
   projectId: string;
@@ -1032,6 +1033,7 @@ function ContractorBillEntries() {
     { id: string; kind: string; name: string; code: string }[]
   >([]);
   const [contractors, setContractors] = useState<ContractorLite[]>([]);
+  const [activities, setActivities] = useState<ActivityLite[]>([]);
   const [billTypes, setBillTypes] = useState<{ id: string; name: string }[]>(
     [],
   );
@@ -1041,9 +1043,17 @@ function ContractorBillEntries() {
     date: string;
     amount: string;
     contractorId: string;
+    activityName: string;
     billTypeId: string;
     notes: string;
-  }>({ date: "", amount: "", contractorId: "", billTypeId: "", notes: "" });
+  }>({
+    date: "",
+    amount: "",
+    contractorId: "",
+    activityName: "",
+    billTypeId: "",
+    notes: "",
+  });
   const [error, setError] = useState<string | null>(null);
   const [newBillFor, setNewBillFor] = useState<string | null>(null);
   const [newBillTab, setNewBillTab] = useState<
@@ -1051,10 +1061,11 @@ function ContractorBillEntries() {
   >("paymentCert");
 
   async function loadAll() {
-    const [pRes, mRes, cRes, btRes, bRes] = await Promise.all([
+    const [pRes, mRes, cRes, aRes, btRes, bRes] = await Promise.all([
       fetch(`${API_BASE}projects`),
       fetch(`${API_BASE}pm-masters`),
       fetch(`${API_BASE}contractors`),
+      fetch(`${API_BASE}activities`),
       fetch(`${API_BASE}contractor-bill-types`),
       fetch(`${API_BASE}contractor-bills`),
     ]);
@@ -1064,6 +1075,17 @@ function ContractorBillEntries() {
       const data = await cRes.json();
       if (Array.isArray(data))
         setContractors(
+          data.map((d) => ({
+            id: String(d.id ?? ""),
+            name: String(d.name ?? ""),
+            activity: String(d.activity ?? ""),
+          })),
+        );
+    }
+    if (aRes.ok) {
+      const data = await aRes.json();
+      if (Array.isArray(data))
+        setActivities(
           data.map((d) => ({
             id: String(d.id ?? ""),
             name: String(d.name ?? ""),
@@ -1128,6 +1150,7 @@ function ContractorBillEntries() {
       date: "",
       amount: "",
       contractorId: "",
+      activityName: "",
       billTypeId: "",
       notes: "",
     });
@@ -1176,6 +1199,7 @@ function ContractorBillEntries() {
                   date: "",
                   amount: "",
                   contractorId: "",
+                  activityName: "",
                   billTypeId: "",
                   notes: "",
                 });
@@ -1210,8 +1234,16 @@ function ContractorBillEntries() {
                   <button
                     type="button"
                     onClick={() => {
-                      setNewBillFor(p.id);
+                          setNewBillFor(p.id);
                       setNewBillTab("paymentCert");
+                      setDraft({
+                        date: "",
+                        amount: "",
+                        contractorId: "",
+                        activityName: "",
+                        billTypeId: "",
+                        notes: "",
+                      });
                     }}
                     className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background"
                   >
@@ -1338,6 +1370,20 @@ function ContractorBillEntries() {
             <div className="flex-1 overflow-auto min-h-[300px]">
               {newBillTab === "measurements" ? (
                 <MeasurementsTab />
+              ) : newBillTab === "bill" ? (
+                <BillFormTab
+                  contractors={contractors}
+                  activities={activities}
+                  billTypes={billTypes}
+                  draft={draft}
+                  setDraft={setDraft}
+                  error={error}
+                  onSave={async () => {
+                    if (!newBillFor) return;
+                    await addBill(newBillFor);
+                    setNewBillFor(null);
+                  }}
+                />
               ) : (
                 <div className="p-6" />
               )}
@@ -1345,6 +1391,184 @@ function ContractorBillEntries() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function BillFormTab({
+  contractors,
+  activities,
+  billTypes,
+  draft,
+  setDraft,
+  error,
+  onSave,
+}: {
+  contractors: ContractorLite[];
+  activities: ActivityLite[];
+  billTypes: { id: string; name: string }[];
+  draft: {
+    date: string;
+    amount: string;
+    contractorId: string;
+    activityName: string;
+    billTypeId: string;
+    notes: string;
+  };
+  setDraft: React.Dispatch<React.SetStateAction<typeof draft>>;
+  error: string | null;
+  onSave: () => void | Promise<void>;
+}) {
+  const selected = contractors.find((c) => c.id === draft.contractorId);
+  const contractorActivityNames = (selected?.activity ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const activityOptions = contractorActivityNames.length
+    ? contractorActivityNames
+    : activities.map((a) => a.name);
+  const showActivityPicker = !selected || contractorActivityNames.length !== 1;
+  const lockedActivity =
+    selected && contractorActivityNames.length === 1
+      ? contractorActivityNames[0]
+      : "";
+
+  const fieldCls =
+    "h-9 px-2 rounded border border-border bg-background text-sm w-full";
+
+  return (
+    <div className="p-6 max-w-2xl mx-auto flex flex-col gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Contractor
+          </span>
+          <select
+            value={draft.contractorId}
+            onChange={(e) => {
+              const cid = e.target.value;
+              const c = contractors.find((x) => x.id === cid);
+              const acts = (c?.activity ?? "")
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              setDraft((d) => ({
+                ...d,
+                contractorId: cid,
+                activityName: acts.length === 1 ? acts[0] : "",
+              }));
+            }}
+            className={fieldCls}
+          >
+            <option value="">Select contractor…</option>
+            {contractors.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Activity
+          </span>
+          {showActivityPicker ? (
+            <select
+              value={draft.activityName}
+              onChange={(e) =>
+                setDraft((d) => ({ ...d, activityName: e.target.value }))
+              }
+              disabled={!draft.contractorId && activityOptions.length === 0}
+              className={fieldCls}
+            >
+              <option value="">Select activity…</option>
+              {activityOptions.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              value={lockedActivity}
+              readOnly
+              className={fieldCls + " bg-muted/40"}
+            />
+          )}
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Bill Type
+          </span>
+          <select
+            value={draft.billTypeId}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, billTypeId: e.target.value }))
+            }
+            className={fieldCls}
+          >
+            <option value="">Select bill type…</option>
+            {billTypes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Date
+          </span>
+          <input
+            type="date"
+            value={draft.date}
+            onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value }))}
+            className={fieldCls}
+          />
+        </label>
+
+        <label className="flex flex-col gap-1">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Amount
+          </span>
+          <input
+            type="number"
+            inputMode="decimal"
+            value={draft.amount}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, amount: e.target.value }))
+            }
+            className={fieldCls}
+          />
+        </label>
+      </div>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          Notes
+        </span>
+        <textarea
+          rows={3}
+          value={draft.notes}
+          onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
+          className="px-2 py-1.5 rounded border border-border bg-background text-sm w-full resize-y"
+        />
+      </label>
+
+      {error && <p className="text-xs text-red-600">{error}</p>}
+
+      <div className="flex justify-end pt-2">
+        <button
+          type="button"
+          onClick={() => void onSave()}
+          className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
+        >
+          Save Bill
+        </button>
+      </div>
     </div>
   );
 }
