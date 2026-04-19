@@ -102,19 +102,17 @@ export function PanField({
   const valid = isValidPan(value);
   const empty = value.length === 0;
   const incomplete = value.length > 0 && value.length < 10;
-  let hint: { text: string; tone: "muted" | "ok" | "err" };
-  if (empty) {
-    hint = { text: "5 letters + 4 digits + 1 letter", tone: "muted" };
-  } else if (incomplete) {
+  let status: { text: string; tone: "muted" | "ok" | "err" } | null = null;
+  if (incomplete) {
     const next = value.length < 5 || value.length === 9 ? "letter" : "digit";
-    hint = {
+    status = {
       text: `Need ${10 - value.length} more (next: ${next})`,
       tone: "muted",
     };
-  } else if (valid) {
-    hint = { text: "Valid PAN", tone: "ok" };
-  } else {
-    hint = { text: "Invalid PAN format", tone: "err" };
+  } else if (!empty && valid) {
+    status = { text: "Valid PAN", tone: "ok" };
+  } else if (!empty && !valid) {
+    status = { text: "Invalid PAN format", tone: "err" };
   }
   return (
     <div className={`flex items-center gap-2 flex-wrap ${className ?? ""}`}>
@@ -136,17 +134,22 @@ export function PanField({
       <span className="text-xs text-muted-foreground tabular-nums">
         {value.length}/10
       </span>
-      <span
-        className={`text-xs ${
-          hint.tone === "err"
-            ? "text-red-600"
-            : hint.tone === "ok"
-              ? "text-green-600"
-              : "text-muted-foreground italic"
-        }`}
-      >
-        {hint.text}
+      <span className="text-xs text-muted-foreground italic">
+        5 letters + 4 digits + 1 letter
       </span>
+      {status && (
+        <span
+          className={`text-xs ${
+            status.tone === "err"
+              ? "text-red-600"
+              : status.tone === "ok"
+                ? "text-green-600"
+                : "text-muted-foreground italic"
+          }`}
+        >
+          {status.text}
+        </span>
+      )}
     </div>
   );
 }
