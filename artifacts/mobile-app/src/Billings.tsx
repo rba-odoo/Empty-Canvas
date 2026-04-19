@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AuthUser } from "./auth";
 
-const API_BASE = `${import.meta.env.BASE_URL}api/`;
+const API_BASE = "/api/";
 
 type Approval = {
   id: string;

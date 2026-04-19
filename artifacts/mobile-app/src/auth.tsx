@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 
-const API_BASE = `${import.meta.env.BASE_URL}api/`;
+const API_BASE = "/api/";
 const STORAGE_KEY = "xx_mobile_auth_v1";
 
 export type AuthUser = {
