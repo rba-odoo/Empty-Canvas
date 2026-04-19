@@ -2666,6 +2666,78 @@ function composeGstWithPan(gst: string, pan: string): string {
   return (state + p + suffix).slice(0, 15);
 }
 
+function EntityGstField({
+  value,
+  pan,
+  onChange,
+}: {
+  value: string;
+  pan: string;
+  onChange: (v: string) => void;
+}) {
+  const states = useGstStates();
+  const clean = (value || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const stateSeg = clean.slice(0, 2);
+  const suffixSeg = clean.length > 12 ? clean.slice(12, 15) : "";
+  const cleanPan = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
+  const matched = lookupStateByGst(stateSeg, states);
+
+  function setState(v: string) {
+    const s = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 2);
+    onChange((s + cleanPan + suffixSeg).slice(0, 15));
+  }
+  function setSuffix(v: string) {
+    const s = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3);
+    onChange((stateSeg + cleanPan + s).slice(0, 15));
+  }
+
+  const segCls =
+    "px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring font-mono uppercase tracking-wider text-center";
+
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      <div className="flex items-center gap-1">
+        <input
+          value={stateSeg}
+          onChange={(e) => setState(e.target.value)}
+          maxLength={2}
+          placeholder="ST"
+          title="State code (positions 1-2)"
+          className={`${segCls} w-[52px]`}
+        />
+        <div
+          title="PAN (positions 3-12) — driven by PAN above"
+          className={`${segCls} w-[140px] bg-muted/40 text-muted-foreground cursor-not-allowed select-none`}
+        >
+          {cleanPan || <span className="italic text-[11px]">PAN above</span>}
+        </div>
+        <input
+          value={suffixSeg}
+          onChange={(e) => setSuffix(e.target.value)}
+          maxLength={3}
+          placeholder="EZC"
+          title="Entity / check code (positions 13-15)"
+          className={`${segCls} w-[64px]`}
+        />
+      </div>
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {clean.length}/15
+      </span>
+      <span
+        className={`text-xs ${
+          matched ? "text-foreground" : "text-muted-foreground italic"
+        }`}
+      >
+        {matched
+          ? matched.name
+          : stateSeg.length >= 2
+            ? `Unknown state code "${stateSeg}"`
+            : "State will appear here"}
+      </span>
+    </div>
+  );
+}
+
 export function CompaniesMaster() {
   const [rows, setRows] = useState<Company[]>([]);
   const [draft, setDraft] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
@@ -2772,14 +2844,10 @@ export function CompaniesMaster() {
           <span className="text-xs font-medium text-muted-foreground w-[60px]">
             GST No.
           </span>
-          <GstNoField
+          <EntityGstField
             value={draft.gstNo}
-            onChange={(v) =>
-              setDraft({
-                ...draft,
-                gstNo: composeGstWithPan(v, draft.panNo),
-              })
-            }
+            pan={draft.panNo}
+            onChange={(v) => setDraft({ ...draft, gstNo: v })}
           />
         </div>
         <div>
@@ -2850,14 +2918,10 @@ export function CompaniesMaster() {
                           />
                         </td>
                         <td className="px-2 py-1">
-                          <GstNoField
+                          <EntityGstField
                             value={edit.gstNo}
-                            onChange={(v) =>
-                              setEdit({
-                                ...edit,
-                                gstNo: composeGstWithPan(v, edit.panNo),
-                              })
-                            }
+                            pan={edit.panNo}
+                            onChange={(v) => setEdit({ ...edit, gstNo: v })}
                           />
                         </td>
                         <td className="px-2 py-1 text-right">
