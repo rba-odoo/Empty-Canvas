@@ -4,6 +4,7 @@ import Finance, {
   ClientPaymentTypesMaster,
   ContractorBillTypesMaster,
   CompaniesMaster,
+  GstStatesMaster,
   PaymentCertTemplateMaster,
 } from "./Finance";
 import Contractors from "./Contractors";
@@ -370,6 +371,7 @@ type MastersTab =
   | "contractorBillTypes"
   | "contractorBill"
   | "contractorWorkOrder"
+  | "contractorGst"
   | "companies"
   | "paymentCert"
   | "clientPaymentTypes";
@@ -395,6 +397,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
       { key: "contractorBillTypes", label: "Bill Types" },
       { key: "contractorBill", label: "Bill" },
       { key: "contractorWorkOrder", label: "Work Order" },
+      { key: "contractorGst", label: "GST" },
       { key: "companies", label: "Companies" },
       { key: "paymentCert", label: "Payment Certificate" },
     ],
@@ -1168,6 +1171,7 @@ function App() {
                 Work Order master — coming soon.
               </div>
             )}
+            {mastersTab === "contractorGst" && <GstStatesMaster />}
             {mastersTab === "companies" && <CompaniesMaster />}
             {mastersTab === "paymentCert" && <PaymentCertTemplateMaster />}
             {mastersTab === "clientPaymentTypes" && <ClientPaymentTypesMaster />}

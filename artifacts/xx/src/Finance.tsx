@@ -2452,6 +2452,189 @@ export function ContractorBillTypesMaster() {
   );
 }
 
+const DEFAULT_GST_STATES: { code: string; name: string }[] = [
+  { code: "01", name: "Jammu & Kashmir" },
+  { code: "02", name: "Himachal Pradesh" },
+  { code: "03", name: "Punjab" },
+  { code: "04", name: "Chandigarh" },
+  { code: "05", name: "Uttarakhand" },
+  { code: "06", name: "Haryana" },
+  { code: "07", name: "Delhi" },
+  { code: "08", name: "Rajasthan" },
+  { code: "09", name: "Uttar Pradesh" },
+  { code: "10", name: "Bihar" },
+  { code: "11", name: "Sikkim" },
+  { code: "12", name: "Arunachal Pradesh" },
+  { code: "13", name: "Nagaland" },
+  { code: "14", name: "Manipur" },
+  { code: "15", name: "Mizoram" },
+  { code: "16", name: "Tripura" },
+  { code: "17", name: "Meghalaya" },
+  { code: "18", name: "Assam" },
+  { code: "19", name: "West Bengal" },
+  { code: "20", name: "Jharkhand" },
+  { code: "21", name: "Odisha" },
+  { code: "22", name: "Chhattisgarh" },
+  { code: "23", name: "Madhya Pradesh" },
+  { code: "24", name: "Gujarat" },
+  { code: "25", name: "Daman & Diu" },
+  { code: "26", name: "Dadra & Nagar Haveli" },
+  { code: "27", name: "Maharashtra" },
+  { code: "28", name: "Andhra Pradesh (Old)" },
+  { code: "29", name: "Karnataka" },
+  { code: "30", name: "Goa" },
+  { code: "31", name: "Lakshadweep" },
+  { code: "32", name: "Kerala" },
+  { code: "33", name: "Tamil Nadu" },
+  { code: "34", name: "Puducherry" },
+  { code: "35", name: "Andaman & Nicobar Islands" },
+  { code: "36", name: "Telangana" },
+  { code: "37", name: "Andhra Pradesh (New)" },
+  { code: "38", name: "Ladakh" },
+];
+
+const GST_STATES_KEY = "xx.gstStates.v1";
+
+export function GstStatesMaster() {
+  const [rows, setRows] = useState<{ code: string; name: string }[]>(() => {
+    try {
+      const raw = localStorage.getItem(GST_STATES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_GST_STATES;
+  });
+  const [newCode, setNewCode] = useState("");
+  const [newName, setNewName] = useState("");
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(GST_STATES_KEY, JSON.stringify(rows));
+    } catch {
+      // ignore
+    }
+  }, [rows]);
+
+  function patch(idx: number, p: Partial<{ code: string; name: string }>) {
+    setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...p } : r)));
+  }
+  function remove(idx: number) {
+    setRows((prev) => prev.filter((_, i) => i !== idx));
+  }
+  function add() {
+    const c = newCode.trim();
+    const n = newName.trim();
+    if (!c || !n) return;
+    setRows((prev) => [...prev, { code: c, name: n }]);
+    setNewCode("");
+    setNewName("");
+  }
+  function resetDefaults() {
+    if (confirm("Reset GST state list to defaults?")) {
+      setRows(DEFAULT_GST_STATES);
+    }
+  }
+
+  const inp =
+    "h-8 px-2 rounded border border-border bg-background text-xs outline-none focus:ring-1 focus:ring-ring";
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          GST State Codes
+        </div>
+        <button
+          type="button"
+          onClick={resetDefaults}
+          className="text-xs px-2 py-1 rounded-md border border-border hover:bg-muted"
+        >
+          Reset to defaults
+        </button>
+      </div>
+
+      <div className="flex gap-2 items-center rounded-md border border-border bg-card p-3">
+        <input
+          value={newCode}
+          onChange={(e) => setNewCode(e.target.value)}
+          placeholder="Code"
+          className={inp + " w-20"}
+        />
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") add();
+          }}
+          placeholder="State name"
+          className={inp + " flex-1"}
+        />
+        <button
+          type="button"
+          onClick={add}
+          disabled={!newCode.trim() || !newName.trim()}
+          className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+        >
+          Add
+        </button>
+      </div>
+
+      <div className="border border-border rounded-md overflow-hidden">
+        <table className="w-full text-xs">
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr>
+              <th className="text-left px-3 py-2 w-24">Code</th>
+              <th className="text-left px-3 py-2">State</th>
+              <th className="w-12"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i} className="border-t border-border">
+                <td className="px-2 py-1">
+                  <input
+                    value={r.code}
+                    onChange={(e) => patch(i, { code: e.target.value })}
+                    className={inp + " w-20"}
+                  />
+                </td>
+                <td className="px-2 py-1">
+                  <input
+                    value={r.name}
+                    onChange={(e) => patch(i, { name: e.target.value })}
+                    className={inp + " w-full"}
+                  />
+                </td>
+                <td className="px-2 py-1 text-center">
+                  <button
+                    type="button"
+                    onClick={() => remove(i)}
+                    className="text-muted-foreground hover:text-destructive"
+                    title="Remove"
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={3} className="px-3 py-4 text-center text-muted-foreground">
+                  No states. Click "Reset to defaults" to restore the standard list.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 type Company = {
   id: string;
   name: string;
