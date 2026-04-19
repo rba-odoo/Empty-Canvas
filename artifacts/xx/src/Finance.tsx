@@ -1034,6 +1034,13 @@ type ContractorBill = {
   date: string;
   amount: string;
   notes: string;
+  status?: string;
+  payload?: {
+    paymentCert?: { notes?: string };
+    bill?: BillData;
+    measurements?: MeasurementsData;
+    workOrder?: { notes?: string };
+  } | null;
 };
 
 function ContractorBillEntries() {
@@ -1065,6 +1072,7 @@ function ContractorBillEntries() {
   });
   const [error, setError] = useState<string | null>(null);
   const [newBillFor, setNewBillFor] = useState<string | null>(null);
+  const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [newBillTab, setNewBillTab] = useState<
     "paymentCert" | "bill" | "measurements" | "workOrder"
   >("paymentCert");
@@ -1088,6 +1096,29 @@ function ContractorBillEntries() {
     setMeasurementsData(makeEmptyMeasurements());
     setPaymentCertNotes("");
     setWorkOrderNotes("");
+    setEditingBillId(null);
+  }
+
+  function openEditBill(b: ContractorBill) {
+    setEditingBillId(b.id);
+    setNewBillFor(b.projectId);
+    setNewBillTab("paymentCert");
+    setError(null);
+    setDraft({
+      date: b.date ?? "",
+      amount: b.amount ?? "",
+      contractorId: b.contractorId ?? "",
+      activityName: "",
+      billTypeId: b.billTypeId ?? "",
+      notes: b.notes ?? "",
+    });
+    const p = b.payload ?? {};
+    setBillData(p.bill ? { ...makeEmptyBillData(), ...p.bill } : makeEmptyBillData());
+    setMeasurementsData(
+      p.measurements ? { ...makeEmptyMeasurements(), ...p.measurements } : makeEmptyMeasurements(),
+    );
+    setPaymentCertNotes(p.paymentCert?.notes ?? "");
+    setWorkOrderNotes(p.workOrder?.notes ?? "");
   }
 
   async function loadAll() {
@@ -1158,7 +1189,6 @@ function ContractorBillEntries() {
 
   async function addBill(projectId: string, status: "draft" | "submitted") {
     setError(null);
-    const id = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const grandTotal = billData.items.reduce((s, it) => {
       const qty = parseFloat(it.qty) || 0;
       const rate = parseFloat(it.rate) || 0;
@@ -1169,26 +1199,35 @@ function ContractorBillEntries() {
     }, 0);
     const amount = grandTotal > 0 ? grandTotal.toFixed(2) : draft.amount || "0";
     const date = billData.header.invoiceDate || draft.date || "";
-    const res = await fetch(`${API_BASE}contractor-bills`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        id,
-        projectId,
-        contractorId: draft.contractorId,
-        billTypeId: draft.billTypeId,
-        date,
-        amount,
-        notes: draft.notes,
-        status,
-        payload: {
-          paymentCert: { notes: paymentCertNotes },
-          bill: billData,
-          measurements: measurementsData,
-          workOrder: { notes: workOrderNotes },
-        },
-      }),
-    });
+    const body = {
+      contractorId: draft.contractorId,
+      billTypeId: draft.billTypeId,
+      date,
+      amount,
+      notes: draft.notes,
+      status,
+      payload: {
+        paymentCert: { notes: paymentCertNotes },
+        bill: billData,
+        measurements: measurementsData,
+        workOrder: { notes: workOrderNotes },
+      },
+    };
+    let res: Response;
+    if (editingBillId) {
+      res = await fetch(`${API_BASE}contractor-bills/${editingBillId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    } else {
+      const id = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      res = await fetch(`${API_BASE}contractor-bills`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id, projectId, ...body }),
+      });
+    }
     if (!res.ok) {
       setError("Failed to save bill.");
       return;
@@ -1336,15 +1375,39 @@ function ContractorBillEntries() {
                             <td className="px-3 py-2 text-right tabular-nums">
                               {Number(b.amount || 0).toFixed(2)}
                             </td>
-                            <td className="px-3 py-2">{b.notes}</td>
+                            <td className="px-3 py-2">
+                              <div className="flex items-center gap-2">
+                                {b.status && (
+                                  <span
+                                    className={`text-[10px] px-1.5 py-0.5 rounded uppercase tracking-wider ${
+                                      b.status === "submitted"
+                                        ? "bg-foreground text-background"
+                                        : "bg-muted text-muted-foreground"
+                                    }`}
+                                  >
+                                    {b.status}
+                                  </span>
+                                )}
+                                <span className="truncate">{b.notes}</span>
+                              </div>
+                            </td>
                             <td className="px-3 py-2 text-right">
-                              <button
-                                type="button"
-                                onClick={() => void removeBill(b.id)}
-                                className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
-                              >
-                                Delete
-                              </button>
+                              <div className="flex gap-1 justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditBill(b)}
+                                  className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void removeBill(b.id)}
+                                  className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-destructive"
+                                >
+                                  Delete
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))
@@ -1375,10 +1438,15 @@ function ContractorBillEntries() {
         <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex">
           <div className="bg-card border border-border w-full h-full flex flex-col">
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-              <div className="text-sm font-medium">New Bill</div>
+              <div className="text-sm font-medium">
+                {editingBillId ? "Edit Bill" : "New Bill"}
+              </div>
               <button
                 type="button"
-                onClick={() => setNewBillFor(null)}
+                onClick={() => {
+                  setNewBillFor(null);
+                  resetNewBill();
+                }}
                 className="text-xs px-2 py-1 rounded border border-border hover:bg-muted"
               >
                 Close
@@ -1416,7 +1484,7 @@ function ContractorBillEntries() {
                       onClick={async () => {
                         if (!newBillFor) return;
                         await addBill(newBillFor, "draft");
-                        if (!error) setNewBillFor(null);
+                        setNewBillFor(null);
                       }}
                       className="text-sm px-4 py-2 rounded-md border border-border bg-background hover:bg-muted"
                     >
@@ -1427,7 +1495,7 @@ function ContractorBillEntries() {
                       onClick={async () => {
                         if (!newBillFor) return;
                         await addBill(newBillFor, "submitted");
-                        if (!error) setNewBillFor(null);
+                        setNewBillFor(null);
                       }}
                       className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
                     >
