@@ -514,6 +514,12 @@ function App() {
 
   const [activities, setActivities] = useState<Activity[]>([]);
   const [newActivityName, setNewActivityName] = useState("");
+  const [showNewActivityModal, setShowNewActivityModal] = useState(false);
+  const [draftActivityName, setDraftActivityName] = useState("");
+  const [draftSubs, setDraftSubs] = useState<string[]>([]);
+  const [draftSubInput, setDraftSubInput] = useState("");
+  const [draftChecklist, setDraftChecklist] = useState<string[]>([]);
+  const [draftChkInput, setDraftChkInput] = useState("");
   const [expandedActivityId, setExpandedActivityId] = useState<string | null>(
     null,
   );
@@ -555,6 +561,33 @@ function App() {
     };
     setActivities((prev) => [...prev, row]);
     setNewActivityName("");
+    fetch(`${API_BASE}activities`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    }).catch(() => {});
+  }
+
+  function openNewActivityModal() {
+    setDraftActivityName("");
+    setDraftSubs([]);
+    setDraftSubInput("");
+    setDraftChecklist([]);
+    setDraftChkInput("");
+    setShowNewActivityModal(true);
+  }
+
+  function saveDraftActivity() {
+    const name = draftActivityName.trim();
+    if (!name) return;
+    const row: Activity = {
+      id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      subactivities: draftSubs,
+      checklist: draftChecklist,
+    };
+    setActivities((prev) => [...prev, row]);
+    setShowNewActivityModal(false);
     fetch(`${API_BASE}activities`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1090,6 +1123,7 @@ function App() {
       ) : screen === "pm" ? (
         <ProjectManagement />
       ) : screen === "masters" ? (
+        <>
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-3xl mx-auto">
             <div className="flex flex-col gap-2 mb-5 border-b border-border pb-3">
@@ -1260,24 +1294,13 @@ function App() {
                 <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
                   Activity
                 </div>
-                <div className="flex gap-2 mb-4 rounded-md border border-border bg-card p-3">
-                  <input
-                    type="text"
-                    value={newActivityName}
-                    onChange={(e) => setNewActivityName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") addActivity();
-                    }}
-                    placeholder="Activity name (e.g. Plumbing)"
-                    className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                  />
+                <div className="mb-4">
                   <button
                     type="button"
-                    onClick={addActivity}
-                    disabled={!newActivityName.trim()}
-                    className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                    onClick={openNewActivityModal}
+                    className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
                   >
-                    Add
+                    + Add new
                   </button>
                 </div>
                 {activities.length === 0 ? (
@@ -1449,6 +1472,185 @@ function App() {
             )}
           </div>
         </div>
+      {showNewActivityModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-stretch justify-stretch">
+          <div className="bg-background flex flex-col w-full h-full">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+              <h2 className="text-base font-medium">New Activity</h2>
+              <button
+                type="button"
+                onClick={() => setShowNewActivityModal(false)}
+                className="text-sm text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto p-6 max-w-2xl mx-auto w-full flex flex-col gap-6">
+              <div>
+                <label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                  Activity Name
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={draftActivityName}
+                  onChange={(e) => setDraftActivityName(e.target.value)}
+                  placeholder="e.g. Plumbing"
+                  className="mt-1 w-full px-3 py-2 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+              </div>
+
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                  Subactivities
+                </div>
+                <div className="flex flex-col gap-2">
+                  {draftSubs.map((s, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={s}
+                        onChange={(e) =>
+                          setDraftSubs((prev) =>
+                            prev.map((v, i) =>
+                              i === idx ? e.target.value : v,
+                            ),
+                          )
+                        }
+                        className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftSubs((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                        className="text-xs text-muted-foreground hover:text-destructive"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={draftSubInput}
+                      onChange={(e) => setDraftSubInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          const v = draftSubInput.trim();
+                          if (!v) return;
+                          setDraftSubs((p) => [...p, v]);
+                          setDraftSubInput("");
+                        }
+                      }}
+                      placeholder="Add subactivity"
+                      className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = draftSubInput.trim();
+                        if (!v) return;
+                        setDraftSubs((p) => [...p, v]);
+                        setDraftSubInput("");
+                      }}
+                      disabled={!draftSubInput.trim()}
+                      className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted disabled:opacity-40"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                  Checklist
+                </div>
+                <div className="flex flex-col gap-2">
+                  {draftChecklist.map((s, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={s}
+                        onChange={(e) =>
+                          setDraftChecklist((prev) =>
+                            prev.map((v, i) =>
+                              i === idx ? e.target.value : v,
+                            ),
+                          )
+                        }
+                        className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraftChecklist((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                        className="text-xs text-muted-foreground hover:text-destructive"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={draftChkInput}
+                      onChange={(e) => setDraftChkInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          const v = draftChkInput.trim();
+                          if (!v) return;
+                          setDraftChecklist((p) => [...p, v]);
+                          setDraftChkInput("");
+                        }
+                      }}
+                      placeholder="Add checklist item"
+                      className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const v = draftChkInput.trim();
+                        if (!v) return;
+                        setDraftChecklist((p) => [...p, v]);
+                        setDraftChkInput("");
+                      }}
+                      disabled={!draftChkInput.trim()}
+                      className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted disabled:opacity-40"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div className="border-t border-border px-6 py-3 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowNewActivityModal(false)}
+                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveDraftActivity}
+                disabled={!draftActivityName.trim()}
+                className="text-xs px-4 py-1.5 rounded-md border border-border bg-foreground text-background hover:opacity-90 disabled:opacity-40"
+              >
+                Save Activity
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+        </>
       ) : (
 
       <div className="flex flex-1 min-h-0">
