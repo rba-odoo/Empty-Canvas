@@ -58,6 +58,92 @@ const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
 
 type Activity = { id: string; name: string };
 
+const GST_STATES_KEY = "xx.gstStates.v1";
+
+function loadGstStates(): { code: string; name: string }[] {
+  try {
+    const raw = localStorage.getItem(GST_STATES_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+function useGstStateLookup() {
+  const [states, setStates] = useState<{ code: string; name: string }[]>(() =>
+    loadGstStates(),
+  );
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key === GST_STATES_KEY) setStates(loadGstStates());
+    }
+    function onFocus() {
+      setStates(loadGstStates());
+    }
+    window.addEventListener("storage", onStorage);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, []);
+  return (gst: string): string => {
+    const code = (gst || "").slice(0, 2);
+    if (code.length < 2) return "";
+    const m = states.find((s) => s.code === code);
+    return m?.name ?? "";
+  };
+}
+
+function sanitizeGst(v: string): string {
+  return v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15);
+}
+
+function GstNoField({
+  value,
+  onChange,
+  onEnter,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onEnter?: () => void;
+}) {
+  const lookup = useGstStateLookup();
+  const stateName = lookup(value);
+  return (
+    <div className="flex items-center gap-2">
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(sanitizeGst(e.target.value))}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && onEnter) onEnter();
+        }}
+        maxLength={15}
+        placeholder="15-char GSTIN"
+        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring w-[200px] font-mono uppercase tracking-wider"
+      />
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {value.length}/15
+      </span>
+      <span
+        className={`text-xs ${
+          stateName ? "text-foreground" : "text-muted-foreground italic"
+        }`}
+      >
+        {stateName ||
+          (value.length >= 2
+            ? `Unknown state code "${value.slice(0, 2)}"`
+            : "State will appear here")}
+      </span>
+    </div>
+  );
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -238,6 +324,14 @@ export default function Contractors({
                       </option>
                     ))}
                   </select>
+                ) : f.key === "gstNo" ? (
+                  <GstNoField
+                    value={newContractor.gstNo}
+                    onChange={(v) =>
+                      setNewContractor((c) => ({ ...c, gstNo: v }))
+                    }
+                    onEnter={addContractor}
+                  />
                 ) : (
                   <input
                     type="text"
@@ -436,6 +530,13 @@ export default function Contractors({
                                   </option>
                                 ))}
                               </select>
+                            ) : f.key === "gstNo" ? (
+                              <GstNoField
+                                value={c.gstNo}
+                                onChange={(v) =>
+                                  updateContractor(c.id, "gstNo", v)
+                                }
+                              />
                             ) : (
                               <input
                                 type="text"
