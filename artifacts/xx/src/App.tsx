@@ -2738,11 +2738,12 @@ function CredentialsTab() {
     const next: Record<string, EmpCred> = {};
     for (const e of emps) {
       const u = users.find((x) => x.employeeId === e.id);
-      const hasExisting = !!u;
+      const desired = defaultUsername(e.name);
+      const usernameMismatch = !!u && u.username !== desired;
       next[e.id] = {
-        username: u?.username ?? defaultUsername(e.name),
+        username: desired,
         password: u?.password ?? "",
-        dirty: !hasExisting && !!e.name.trim(),
+        dirty: !u || usernameMismatch,
         saving: false,
       };
     }
@@ -2855,14 +2856,9 @@ function CredentialsTab() {
                       {emp.designation || "—"}
                     </td>
                     <td className="px-2 py-1">
-                      <input
-                        value={c.username}
-                        onChange={(e) =>
-                          setField(emp.id, "username", e.target.value)
-                        }
-                        autoComplete="off"
-                        className="w-full h-8 px-2 rounded border border-border bg-background text-sm"
-                      />
+                      <div className="h-8 px-2 flex items-center rounded border border-border bg-muted/40 text-sm font-mono">
+                        {defaultUsername(emp.name) || "—"}
+                      </div>
                     </td>
                     <td className="px-2 py-1">
                       <div className="flex items-center gap-2">
