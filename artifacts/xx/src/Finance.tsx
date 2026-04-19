@@ -1196,13 +1196,19 @@ function ContractorBillEntries() {
 
   async function addBill(projectId: string, status: "draft" | "submitted") {
     setError(null);
+    const bs = (billData.billTo.state || "").trim().toLowerCase();
+    const ss = (billData.shipTo.state || "").trim().toLowerCase();
+    const interState = !!bs && !!ss && bs !== ss;
     const grandTotal = billData.items.reduce((s, it) => {
       const qty = parseFloat(it.qty) || 0;
       const rate = parseFloat(it.rate) || 0;
       const taxable = qty * rate;
-      const cgst = (taxable * (parseFloat(it.cgstPct) || 0)) / 100;
-      const sgst = (taxable * (parseFloat(it.sgstPct) || 0)) / 100;
-      return s + taxable + cgst + sgst;
+      const cgstPct = parseFloat(it.cgstPct) || 0;
+      const sgstPct = parseFloat(it.sgstPct) || 0;
+      const tax = interState
+        ? (taxable * (cgstPct + sgstPct)) / 100
+        : (taxable * cgstPct) / 100 + (taxable * sgstPct) / 100;
+      return s + taxable + tax;
     }, 0);
     const amount = grandTotal > 0 ? grandTotal.toFixed(2) : draft.amount || "0";
     const date = billData.header.invoiceDate || draft.date || "";
@@ -1998,6 +2004,11 @@ function BillInvoiceForm({
     );
   }
 
+  const interState =
+    !!billTo.state &&
+    !!shipTo.state &&
+    billTo.state.trim().toLowerCase() !== shipTo.state.trim().toLowerCase();
+
   const calc = items.map((it) => {
     const qty = num(it.qty);
     const rate = num(it.rate);
@@ -2005,16 +2016,21 @@ function BillInvoiceForm({
     const taxable = amount;
     const cgstPct = num(it.cgstPct);
     const sgstPct = num(it.sgstPct);
+    if (interState) {
+      const igstPct = cgstPct + sgstPct;
+      const igst = (taxable * igstPct) / 100;
+      return { amount, taxable, cgst: 0, sgst: 0, igst, total: taxable + igst };
+    }
     const cgst = (taxable * cgstPct) / 100;
     const sgst = (taxable * sgstPct) / 100;
-    const total = taxable + cgst + sgst;
-    return { amount, taxable, cgst, sgst, total };
+    return { amount, taxable, cgst, sgst, igst: 0, total: taxable + cgst + sgst };
   });
 
   const totalBeforeTax = calc.reduce((s, c) => s + c.taxable, 0);
   const totalCgst = calc.reduce((s, c) => s + c.cgst, 0);
   const totalSgst = calc.reduce((s, c) => s + c.sgst, 0);
-  const totalTax = totalCgst + totalSgst;
+  const totalIgst = calc.reduce((s, c) => s + c.igst, 0);
+  const totalTax = totalCgst + totalSgst + totalIgst;
   const grandTotal = totalBeforeTax + totalTax;
 
   const cell =
@@ -2111,10 +2127,19 @@ function BillInvoiceForm({
               <th className="border border-border px-2 py-1 w-24">
                 Taxable Value
               </th>
-              <th className="border border-border px-2 py-1 w-14">CGST %</th>
-              <th className="border border-border px-2 py-1 w-24">CGST Amt</th>
-              <th className="border border-border px-2 py-1 w-14">SGST %</th>
-              <th className="border border-border px-2 py-1 w-24">SGST Amt</th>
+              {interState ? (
+                <>
+                  <th className="border border-border px-2 py-1 w-14">IGST %</th>
+                  <th className="border border-border px-2 py-1 w-24">IGST Amt</th>
+                </>
+              ) : (
+                <>
+                  <th className="border border-border px-2 py-1 w-14">CGST %</th>
+                  <th className="border border-border px-2 py-1 w-24">CGST Amt</th>
+                  <th className="border border-border px-2 py-1 w-14">SGST %</th>
+                  <th className="border border-border px-2 py-1 w-24">SGST Amt</th>
+                </>
+              )}
               <th className="border border-border px-2 py-1 w-24">Total</th>
               <th className="border border-border px-2 py-1 w-8"></th>
             </tr>
@@ -2172,30 +2197,53 @@ function BillInvoiceForm({
                   <td className="border border-border px-2 py-1 text-right tabular-nums">
                     {c.taxable ? c.taxable.toFixed(2) : ""}
                   </td>
-                  <td className="border border-border p-0">
-                    <input
-                      value={it.cgstPct}
-                      onChange={(e) =>
-                        patchItem(it.id, { cgstPct: e.target.value })
-                      }
-                      className={cellNum}
-                    />
-                  </td>
-                  <td className="border border-border px-2 py-1 text-right tabular-nums">
-                    {c.cgst ? c.cgst.toFixed(2) : ""}
-                  </td>
-                  <td className="border border-border p-0">
-                    <input
-                      value={it.sgstPct}
-                      onChange={(e) =>
-                        patchItem(it.id, { sgstPct: e.target.value })
-                      }
-                      className={cellNum}
-                    />
-                  </td>
-                  <td className="border border-border px-2 py-1 text-right tabular-nums">
-                    {c.sgst ? c.sgst.toFixed(2) : ""}
-                  </td>
+                  {interState ? (
+                    <>
+                      <td className="border border-border p-0">
+                        <input
+                          value={String(
+                            (num(it.cgstPct) + num(it.sgstPct)) || "",
+                          )}
+                          onChange={(e) => {
+                            const v = num(e.target.value);
+                            const half = (v / 2).toString();
+                            patchItem(it.id, { cgstPct: half, sgstPct: half });
+                          }}
+                          className={cellNum}
+                        />
+                      </td>
+                      <td className="border border-border px-2 py-1 text-right tabular-nums">
+                        {c.igst ? c.igst.toFixed(2) : ""}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="border border-border p-0">
+                        <input
+                          value={it.cgstPct}
+                          onChange={(e) =>
+                            patchItem(it.id, { cgstPct: e.target.value })
+                          }
+                          className={cellNum}
+                        />
+                      </td>
+                      <td className="border border-border px-2 py-1 text-right tabular-nums">
+                        {c.cgst ? c.cgst.toFixed(2) : ""}
+                      </td>
+                      <td className="border border-border p-0">
+                        <input
+                          value={it.sgstPct}
+                          onChange={(e) =>
+                            patchItem(it.id, { sgstPct: e.target.value })
+                          }
+                          className={cellNum}
+                        />
+                      </td>
+                      <td className="border border-border px-2 py-1 text-right tabular-nums">
+                        {c.sgst ? c.sgst.toFixed(2) : ""}
+                      </td>
+                    </>
+                  )}
                   <td className="border border-border px-2 py-1 text-right tabular-nums font-medium">
                     {c.total ? c.total.toFixed(2) : ""}
                   </td>
@@ -2267,8 +2315,14 @@ function BillInvoiceForm({
         </div>
         <div className="p-3 flex flex-col gap-1 text-xs">
           <SummaryRow label="Total Amount before Tax" value={totalBeforeTax} />
-          <SummaryRow label="Add: CGST" value={totalCgst} />
-          <SummaryRow label="Add: SGST" value={totalSgst} />
+          {interState ? (
+            <SummaryRow label="Add: IGST" value={totalIgst} />
+          ) : (
+            <>
+              <SummaryRow label="Add: CGST" value={totalCgst} />
+              <SummaryRow label="Add: SGST" value={totalSgst} />
+            </>
+          )}
           <SummaryRow label="Total Tax Amount" value={totalTax} />
           <SummaryRow
             label="Total Amount after Tax"
