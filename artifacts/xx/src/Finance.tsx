@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
-import { downloadBillPdf } from "./billPdf";
+import { downloadBillPdf, viewBillPdf } from "./billPdf";
 import QRCode from "qrcode";
 import type { BillPrintMeta } from "./BillPrint";
 import {
@@ -1515,39 +1515,74 @@ function ContractorBillEntries() {
                             <td className="px-3 py-2 text-right">
                               <div className="flex gap-1 justify-end">
                                 {b.status === "submitted" && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void (async () => {
-                                        const meta: BillPrintMeta = {
-                                          billId: b.id,
-                                          billDate: b.date,
-                                          contractorName: contractorName(
-                                            b.contractorId,
-                                          ),
-                                          billTypeName: billTypeName(
-                                            b.billTypeId,
-                                          ),
-                                          projectName: fullName,
-                                        };
-                                        try {
-                                          const sig =
-                                            await buildSignatureMeta(b.id, b.date);
-                                          Object.assign(meta, sig);
-                                        } catch {
-                                          // ignore signature errors, still print
-                                        }
-                                        await downloadBillPdf(
-                                          b.payload ?? {},
-                                          meta,
-                                          `bill-${b.date || b.id}.pdf`,
-                                        );
-                                      })()
-                                    }
-                                    className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
-                                  >
-                                    PDF
-                                  </button>
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void (async () => {
+                                          const meta: BillPrintMeta = {
+                                            billId: b.id,
+                                            billDate: b.date,
+                                            contractorName: contractorName(
+                                              b.contractorId,
+                                            ),
+                                            billTypeName: billTypeName(
+                                              b.billTypeId,
+                                            ),
+                                            projectName: fullName,
+                                          };
+                                          try {
+                                            const sig = await buildSignatureMeta(
+                                              b.id,
+                                              b.date,
+                                            );
+                                            Object.assign(meta, sig);
+                                          } catch {
+                                            // ignore signature errors, still preview
+                                          }
+                                          await viewBillPdf(b.payload ?? {}, meta);
+                                        })()
+                                      }
+                                      className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                                    >
+                                      View
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void (async () => {
+                                          const meta: BillPrintMeta = {
+                                            billId: b.id,
+                                            billDate: b.date,
+                                            contractorName: contractorName(
+                                              b.contractorId,
+                                            ),
+                                            billTypeName: billTypeName(
+                                              b.billTypeId,
+                                            ),
+                                            projectName: fullName,
+                                          };
+                                          try {
+                                            const sig = await buildSignatureMeta(
+                                              b.id,
+                                              b.date,
+                                            );
+                                            Object.assign(meta, sig);
+                                          } catch {
+                                            // ignore signature errors, still print
+                                          }
+                                          await downloadBillPdf(
+                                            b.payload ?? {},
+                                            meta,
+                                            `bill-${b.date || b.id}.pdf`,
+                                          );
+                                        })()
+                                      }
+                                      className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                                    >
+                                      PDF
+                                    </button>
+                                  </>
                                 )}
                                 {b.status === "submitted" && (
                                   <button
