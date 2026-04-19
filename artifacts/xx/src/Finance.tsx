@@ -2683,11 +2683,21 @@ function EntityGstField({
   const matched = lookupStateByGst(stateSeg, states);
 
   function setState(v: string) {
-    const s = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 2);
+    const s = v.replace(/[^0-9]/g, "").slice(0, 2);
     onChange((s + cleanPan + suffixSeg).slice(0, 15));
   }
   function setSuffix(v: string) {
-    const s = v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3);
+    const cleaned = v.toUpperCase().replace(/[^0-9A-Z]/g, "");
+    let s = "";
+    for (const ch of cleaned) {
+      const i = s.length;
+      if (i >= 3) break;
+      if (i === 0 || i === 2) {
+        if (/[0-9]/.test(ch)) s += ch;
+      } else {
+        if (/[A-Z]/.test(ch)) s += ch;
+      }
+    }
     onChange((stateSeg + cleanPan + s).slice(0, 15));
   }
 

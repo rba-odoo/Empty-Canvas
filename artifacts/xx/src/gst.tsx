@@ -45,8 +45,24 @@ export function lookupStateByGst(
   return states.find((s) => s.code === code) ?? null;
 }
 
+function isDigitPos(i: number): boolean {
+  // 0-based: positions 0,1 (state), 7-10 (PAN digits), 12 (entity), 14 (check)
+  return i === 0 || i === 1 || (i >= 7 && i <= 10) || i === 12 || i === 14;
+}
+
 export function sanitizeGst(v: string): string {
-  return v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15);
+  const cleaned = v.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  let out = "";
+  for (const ch of cleaned) {
+    const i = out.length;
+    if (i >= 15) break;
+    if (isDigitPos(i)) {
+      if (/[0-9]/.test(ch)) out += ch;
+    } else {
+      if (/[A-Z]/.test(ch)) out += ch;
+    }
+  }
+  return out;
 }
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
