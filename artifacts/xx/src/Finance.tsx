@@ -1061,6 +1061,7 @@ function ContractorBillEntries() {
     contractorId: string;
     activityName: string;
     billTypeId: string;
+    unit: "meter" | "feet";
     notes: string;
   }>({
     date: "",
@@ -1068,6 +1069,7 @@ function ContractorBillEntries() {
     contractorId: "",
     activityName: "",
     billTypeId: "",
+    unit: "meter",
     notes: "",
   });
   const [error, setError] = useState<string | null>(null);
@@ -1090,6 +1092,7 @@ function ContractorBillEntries() {
       contractorId: "",
       activityName: "",
       billTypeId: "",
+      unit: "meter",
       notes: "",
     });
     setBillData(makeEmptyBillData());
@@ -1110,6 +1113,10 @@ function ContractorBillEntries() {
       contractorId: b.contractorId ?? "",
       activityName: "",
       billTypeId: b.billTypeId ?? "",
+      unit:
+        (b.payload as { meta?: { unit?: string } } | null)?.meta?.unit === "feet"
+          ? "feet"
+          : "meter",
       notes: b.notes ?? "",
     });
     const p = b.payload ?? {};
@@ -1207,6 +1214,7 @@ function ContractorBillEntries() {
       notes: draft.notes,
       status,
       payload: {
+        meta: { unit: draft.unit },
         paymentCert: { notes: paymentCertNotes },
         bill: billData,
         measurements: measurementsData,
@@ -1279,6 +1287,7 @@ function ContractorBillEntries() {
                   amount: "",
                   contractorId: "",
                   activityName: "",
+                  unit: "meter",
                   billTypeId: "",
                   notes: "",
                 });
@@ -1321,6 +1330,7 @@ function ContractorBillEntries() {
                         contractorId: "",
                         activityName: "",
                         billTypeId: "",
+                        unit: "meter",
                         notes: "",
                       });
                     }}
@@ -1567,6 +1577,7 @@ function BillFormTab({
     contractorId: string;
     activityName: string;
     billTypeId: string;
+    unit: "meter" | "feet";
     notes: string;
   };
   setDraft: React.Dispatch<React.SetStateAction<typeof draft>>;
@@ -1597,6 +1608,27 @@ function BillFormTab({
               </option>
             ))}
           </select>
+        </label>
+        <label className="flex flex-col gap-1 w-[180px]">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Unit
+          </span>
+          <div className="inline-flex rounded border border-border overflow-hidden h-9">
+            {(["meter", "feet"] as const).map((u) => (
+              <button
+                key={u}
+                type="button"
+                onClick={() => setDraft((d) => ({ ...d, unit: u }))}
+                className={`flex-1 text-sm px-3 capitalize ${
+                  draft.unit === u
+                    ? "bg-foreground text-background"
+                    : "bg-background hover:bg-muted"
+                }`}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
         </label>
       </div>
 
