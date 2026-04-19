@@ -21,6 +21,10 @@ export type BillPrintMeta = {
   contractorName: string;
   billTypeName: string;
   projectName: string;
+  signedByName?: string;
+  signedByDesignation?: string;
+  signedAt?: string;
+  qrDataUrl?: string;
 };
 
 const A4_WIDTH_PX = 794;
@@ -116,6 +120,43 @@ function PaymentCertPage({
       <MetaHeader meta={meta} />
       <div style={h2}>Notes</div>
       <div style={notesBlock}>{payload.paymentCert?.notes || ""}</div>
+      {meta.signedByName && (
+        <div
+          style={{
+            marginTop: 24,
+            display: "flex",
+            justifyContent: "flex-end",
+            alignItems: "flex-start",
+            gap: 16,
+          }}
+        >
+          <div style={{ textAlign: "right", fontSize: 12 }}>
+            <div style={{ fontWeight: 600 }}>Digitally Signed by</div>
+            <div style={{ marginTop: 2 }}>{meta.signedByName}</div>
+            {meta.signedByDesignation && (
+              <div style={{ color: "#555" }}>{meta.signedByDesignation}</div>
+            )}
+            {meta.signedAt && (
+              <div style={{ color: "#777", fontSize: 10, marginTop: 2 }}>
+                {meta.signedAt}
+              </div>
+            )}
+          </div>
+          {meta.qrDataUrl && (
+            <img
+              src={meta.qrDataUrl}
+              alt="Authenticity QR"
+              style={{
+                width: 90,
+                height: 90,
+                border: "1px solid #ccc",
+                padding: 2,
+                background: "#fff",
+              }}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

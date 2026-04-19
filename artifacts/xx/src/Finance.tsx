@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
 import { downloadBillPdf } from "./billPdf";
+import QRCode from "qrcode";
+import type { BillPrintMeta } from "./BillPrint";
 import {
   GstNoField,
   PanField,
@@ -1044,6 +1046,41 @@ type ContractorBill = {
   } | null;
 };
 
+async function buildSignatureMeta(
+  billId: string,
+  billDate: string,
+): Promise<Partial<BillPrintMeta>> {
+  const employees: Array<{
+    id: string;
+    name: string;
+    designation: string;
+  }> = await fetch(`${API_BASE}employees`)
+    .then((r) => (r.ok ? r.json() : []))
+    .catch(() => []);
+  const qs = employees.find((e) =>
+    (e.designation || "").trim().toLowerCase().includes("quantity surveyor"),
+  );
+  const signedAt = new Date().toISOString();
+  const payload = {
+    type: "bill-signature",
+    billId,
+    billDate,
+    signedAt,
+    signedBy: qs?.name ?? "",
+    designation: qs?.designation ?? "",
+  };
+  const qrDataUrl = await QRCode.toDataURL(JSON.stringify(payload), {
+    margin: 1,
+    width: 240,
+  });
+  return {
+    signedByName: qs?.name ?? "(no Quantity Surveyor on file)",
+    signedByDesignation: qs?.designation ?? "Quantity Surveyor",
+    signedAt: new Date(signedAt).toLocaleString(),
+    qrDataUrl,
+  };
+}
+
 function ContractorBillEntries() {
   const [projects, setProjects] = useState<ProjectLite[]>([]);
   const [pmMasters, setPmMasters] = useState<
@@ -1440,9 +1477,8 @@ function ContractorBillEntries() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      void downloadBillPdf(
-                                        b.payload ?? {},
-                                        {
+                                      void (async () => {
+                                        const meta: BillPrintMeta = {
                                           billId: b.id,
                                           billDate: b.date,
                                           contractorName: contractorName(
@@ -1452,9 +1488,20 @@ function ContractorBillEntries() {
                                             b.billTypeId,
                                           ),
                                           projectName: fullName,
-                                        },
-                                        `bill-${b.date || b.id}.pdf`,
-                                      )
+                                        };
+                                        try {
+                                          const sig =
+                                            await buildSignatureMeta(b.id, b.date);
+                                          Object.assign(meta, sig);
+                                        } catch {
+                                          // ignore signature errors, still print
+                                        }
+                                        await downloadBillPdf(
+                                          b.payload ?? {},
+                                          meta,
+                                          `bill-${b.date || b.id}.pdf`,
+                                        );
+                                      })()
                                     }
                                     className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
                                   >
