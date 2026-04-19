@@ -1366,8 +1366,8 @@ function makeMeasurementRow(): MeasurementRow {
   return {
     id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     jobCode: "",
-    floor: "",
-    spaceName: "",
+    floor: "Des1",
+    spaceName: "Des2",
     typ: "",
     nos: "",
     length: "",
