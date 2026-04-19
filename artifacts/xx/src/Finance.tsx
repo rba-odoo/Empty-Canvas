@@ -14,7 +14,7 @@ const TABS: [FinanceTab, string][] = [
 
 type ClientPaymentType = { id: string; name: string };
 
-function ClientPaymentTypesMaster() {
+export function ClientPaymentTypesMaster() {
   const [rows, setRows] = useState<ClientPaymentType[]>([]);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -463,59 +463,7 @@ function ClientPaymentEntries() {
 }
 
 function ClientPayment() {
-  const [section, setSection] = useState<ClientPaymentSection>("entries");
-  const [mastersTab, setMastersTab] = useState<"types">("types");
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-1 border-b border-border">
-        {([
-          ["entries", "Entries"],
-          ["masters", "Masters"],
-        ] as [ClientPaymentSection, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSection(key)}
-            className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
-              section === key
-                ? "border-foreground text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {section === "entries" && <ClientPaymentEntries />}
-
-      {section === "masters" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-1 border-b border-border">
-            {([["types", "Client Payment Type"]] as [
-              "types",
-              string,
-            ][]).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setMastersTab(key)}
-                className={`text-[11px] px-3 py-2 -mb-px border-b-2 transition-colors ${
-                  mastersTab === key
-                    ? "border-foreground text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {mastersTab === "types" && <ClientPaymentTypesMaster />}
-        </div>
-      )}
-    </div>
-  );
+  return <ClientPaymentEntries />;
 }
 
 type MiscPayment = {
@@ -803,7 +751,7 @@ function pcId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function PaymentCertTemplateMaster() {
+export function PaymentCertTemplateMaster() {
   const [config, setConfig] = useState<PCConfig>(DEFAULT_PC_CONFIG);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -1395,7 +1343,7 @@ function ContractorBillEntries() {
   );
 }
 
-function ContractorBillTypesMaster() {
+export function ContractorBillTypesMaster() {
   const [rows, setRows] = useState<{ id: string; name: string }[]>([]);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1557,7 +1505,7 @@ const EMPTY_COMPANY: Omit<Company, "id"> = {
   gstNo: "",
 };
 
-function CompaniesMaster() {
+export function CompaniesMaster() {
   const [rows, setRows] = useState<Company[]>([]);
   const [draft, setDraft] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -1793,72 +1741,7 @@ function CompaniesMaster() {
 }
 
 function ContractorBills() {
-  const [section, setSection] = useState<ContractorBillsSection>("entries");
-  const [mTab, setMTab] = useState<ContractorMastersTab>("new");
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-1 border-b border-border">
-        {(
-          [
-            ["entries", "Entries"],
-            ["masters", "Masters"],
-          ] as [ContractorBillsSection, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSection(key)}
-            className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
-              section === key
-                ? "border-foreground text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {section === "entries" && <ContractorBillEntries />}
-
-      {section === "masters" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-1 border-b border-border">
-            {(
-              [
-                ["new", "New Contractor"],
-                ["list", "Contractor List"],
-                ["billTypes", "Bill Types"],
-                ["workOrder", "Work Order"],
-                ["entities", "Entities"],
-                ["paymentCert", "Payment Certificate"],
-              ] as [ContractorMastersTab, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setMTab(key)}
-                className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
-                  mTab === key
-                    ? "border-foreground text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {mTab === "new" && <Contractors mode="form" />}
-          {mTab === "list" && <Contractors mode="list" />}
-          {mTab === "billTypes" && <ContractorBillTypesMaster />}
-          {mTab === "workOrder" && null}
-          {mTab === "entities" && <CompaniesMaster />}
-          {mTab === "paymentCert" && <PaymentCertTemplateMaster />}
-        </div>
-      )}
-    </div>
-  );
+  return <ContractorBillEntries />;
 }
 
 export default function Finance() {

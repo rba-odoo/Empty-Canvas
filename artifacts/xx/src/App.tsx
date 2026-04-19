@@ -1,6 +1,12 @@
 import { useRef, useState, useEffect } from "react";
 import ProjectManagement from "./ProjectManagement";
-import Finance from "./Finance";
+import Finance, {
+  ClientPaymentTypesMaster,
+  ContractorBillTypesMaster,
+  CompaniesMaster,
+  PaymentCertTemplateMaster,
+} from "./Finance";
+import Contractors from "./Contractors";
 
 type ShapeKind = "square" | "triangle" | "line" | "drawer";
 
@@ -356,7 +362,44 @@ function AxesOverlay() {
 }
 
 type Screen = "design" | "masters" | "pm" | "finance";
-type MastersTab = "types" | "activities";
+type MastersTab =
+  | "types"
+  | "activities"
+  | "contractorNew"
+  | "contractorList"
+  | "contractorBillTypes"
+  | "companies"
+  | "paymentCert"
+  | "clientPaymentTypes";
+
+type MastersGroup = {
+  label: string;
+  tabs: { key: MastersTab; label: string }[];
+};
+
+const MASTERS_GROUPS: MastersGroup[] = [
+  {
+    label: "General",
+    tabs: [
+      { key: "types", label: "Type" },
+      { key: "activities", label: "Activity" },
+    ],
+  },
+  {
+    label: "Contractors",
+    tabs: [
+      { key: "contractorNew", label: "New Contractor" },
+      { key: "contractorList", label: "Contractor List" },
+      { key: "contractorBillTypes", label: "Bill Types" },
+      { key: "companies", label: "Companies" },
+      { key: "paymentCert", label: "Payment Certificate" },
+    ],
+  },
+  {
+    label: "Finance",
+    tabs: [{ key: "clientPaymentTypes", label: "Client Payment Type" }],
+  },
+];
 
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -1048,28 +1091,38 @@ function App() {
         <ProjectManagement />
       ) : screen === "masters" ? (
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-          <div className="max-w-2xl mx-auto">
-            <div className="flex items-center gap-1 mb-5 border-b border-border">
-              {(
-                [
-                  ["types", "Type"],
-                  ["activities", "Activity"],
-                ] as [MastersTab, string][]
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setMastersTab(key)}
-                  className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
-                    mastersTab === key
-                      ? "border-foreground text-foreground"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
+          <div className="max-w-3xl mx-auto">
+            <div className="flex flex-col gap-2 mb-5 border-b border-border pb-3">
+              {MASTERS_GROUPS.map((group) => (
+                <div key={group.label} className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground w-24 shrink-0">
+                    {group.label}
+                  </span>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {group.tabs.map(({ key, label }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setMastersTab(key)}
+                        className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
+                          mastersTab === key
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
+            {mastersTab === "contractorNew" && <Contractors mode="form" />}
+            {mastersTab === "contractorList" && <Contractors mode="list" />}
+            {mastersTab === "contractorBillTypes" && <ContractorBillTypesMaster />}
+            {mastersTab === "companies" && <CompaniesMaster />}
+            {mastersTab === "paymentCert" && <PaymentCertTemplateMaster />}
+            {mastersTab === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
             {mastersTab === "types" && (
               <>
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
