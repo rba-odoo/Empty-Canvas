@@ -2658,6 +2658,14 @@ const EMPTY_COMPANY: Omit<Company, "id"> = {
   gstNo: "",
 };
 
+function composeGstWithPan(gst: string, pan: string): string {
+  const g = (gst || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const p = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
+  const state = g.slice(0, 2);
+  const suffix = g.length > 12 ? g.slice(12, 15) : "";
+  return (state + p + suffix).slice(0, 15);
+}
+
 export function CompaniesMaster() {
   const [rows, setRows] = useState<Company[]>([]);
   const [draft, setDraft] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
@@ -2751,7 +2759,13 @@ export function CompaniesMaster() {
           </span>
           <PanField
             value={draft.panNo}
-            onChange={(v) => setDraft({ ...draft, panNo: v })}
+            onChange={(v) =>
+              setDraft({
+                ...draft,
+                panNo: v,
+                gstNo: composeGstWithPan(draft.gstNo, v),
+              })
+            }
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2760,7 +2774,12 @@ export function CompaniesMaster() {
           </span>
           <GstNoField
             value={draft.gstNo}
-            onChange={(v) => setDraft({ ...draft, gstNo: v })}
+            onChange={(v) =>
+              setDraft({
+                ...draft,
+                gstNo: composeGstWithPan(v, draft.panNo),
+              })
+            }
           />
         </div>
         <div>
@@ -2821,13 +2840,24 @@ export function CompaniesMaster() {
                         <td className="px-2 py-1">
                           <PanField
                             value={edit.panNo}
-                            onChange={(v) => setEdit({ ...edit, panNo: v })}
+                            onChange={(v) =>
+                              setEdit({
+                                ...edit,
+                                panNo: v,
+                                gstNo: composeGstWithPan(edit.gstNo, v),
+                              })
+                            }
                           />
                         </td>
                         <td className="px-2 py-1">
                           <GstNoField
                             value={edit.gstNo}
-                            onChange={(v) => setEdit({ ...edit, gstNo: v })}
+                            onChange={(v) =>
+                              setEdit({
+                                ...edit,
+                                gstNo: composeGstWithPan(v, edit.panNo),
+                              })
+                            }
                           />
                         </td>
                         <td className="px-2 py-1 text-right">
