@@ -1424,22 +1424,15 @@ function BillFormTab({
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const activityOptions = contractorActivityNames.length
-    ? contractorActivityNames
-    : activities.map((a) => a.name);
-  const showActivityPicker = !selected || contractorActivityNames.length !== 1;
-  const lockedActivity =
-    selected && contractorActivityNames.length === 1
-      ? contractorActivityNames[0]
-      : "";
+  const activityOptions = contractorActivityNames;
 
   const fieldCls =
     "h-9 px-2 rounded border border-border bg-background text-sm w-full";
 
   return (
-    <div className="p-6 max-w-2xl mx-auto flex flex-col gap-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <label className="flex flex-col gap-1">
+    <div className="p-6 flex flex-col gap-4">
+      <div className="flex flex-wrap gap-4">
+        <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Contractor
           </span>
@@ -1469,36 +1462,7 @@ function BillFormTab({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Activity
-          </span>
-          {showActivityPicker ? (
-            <select
-              value={draft.activityName}
-              onChange={(e) =>
-                setDraft((d) => ({ ...d, activityName: e.target.value }))
-              }
-              disabled={!draft.contractorId && activityOptions.length === 0}
-              className={fieldCls}
-            >
-              <option value="">Select activity…</option>
-              {activityOptions.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              value={lockedActivity}
-              readOnly
-              className={fieldCls + " bg-muted/40"}
-            />
-          )}
-        </label>
-
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Bill Type
           </span>
@@ -1518,7 +1482,34 @@ function BillFormTab({
           </select>
         </label>
 
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Activity
+          </span>
+          <select
+            value={draft.activityName}
+            onChange={(e) =>
+              setDraft((d) => ({ ...d, activityName: e.target.value }))
+            }
+            disabled={!selected || activityOptions.length === 0}
+            className={fieldCls}
+          >
+            <option value="">
+              {selected
+                ? activityOptions.length === 0
+                  ? "No activities for contractor"
+                  : "Select activity…"
+                : "Select contractor first"}
+            </option>
+            {activityOptions.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex flex-col gap-1 flex-1 min-w-[140px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Date
           </span>
@@ -1529,34 +1520,7 @@ function BillFormTab({
             className={fieldCls}
           />
         </label>
-
-        <label className="flex flex-col gap-1">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Amount
-          </span>
-          <input
-            type="number"
-            inputMode="decimal"
-            value={draft.amount}
-            onChange={(e) =>
-              setDraft((d) => ({ ...d, amount: e.target.value }))
-            }
-            className={fieldCls}
-          />
-        </label>
       </div>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-          Notes
-        </span>
-        <textarea
-          rows={3}
-          value={draft.notes}
-          onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))}
-          className="px-2 py-1.5 rounded border border-border bg-background text-sm w-full resize-y"
-        />
-      </label>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 
