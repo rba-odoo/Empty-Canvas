@@ -102,16 +102,10 @@ export function PanField({
   const valid = isValidPan(value);
   const empty = value.length === 0;
   const incomplete = value.length > 0 && value.length < 10;
-  let status: { text: string; tone: "muted" | "ok" | "err" } | null = null;
-  if (incomplete) {
-    const next = value.length < 5 || value.length === 9 ? "letter" : "digit";
-    status = {
-      text: `Need ${10 - value.length} more (next: ${next})`,
-      tone: "muted",
-    };
-  } else if (!empty && valid) {
+  let status: { text: string; tone: "ok" | "err" } | null = null;
+  if (!empty && !incomplete && valid) {
     status = { text: "Valid PAN", tone: "ok" };
-  } else if (!empty && !valid) {
+  } else if (!empty && !incomplete && !valid) {
     status = { text: "Invalid PAN format", tone: "err" };
   }
   return (
@@ -140,11 +134,7 @@ export function PanField({
       {status && (
         <span
           className={`text-xs ${
-            status.tone === "err"
-              ? "text-red-600"
-              : status.tone === "ok"
-                ? "text-green-600"
-                : "text-muted-foreground italic"
+            status.tone === "err" ? "text-red-600" : "text-green-600"
           }`}
         >
           {status.text}
