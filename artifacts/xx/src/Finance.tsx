@@ -1485,7 +1485,6 @@ function MeasurementsTab() {
                         update(r.id, { jobCode: e.target.value })
                       }
                       className={inputCls + " resize-y min-h-[28px]"}
-                      placeholder="e.g. Solid wood Mesh door Making"
                     />
                   </td>
                   <td className="px-1 py-1">
@@ -1493,7 +1492,6 @@ function MeasurementsTab() {
                       value={r.floor}
                       onChange={(e) => update(r.id, { floor: e.target.value })}
                       className={inputCls}
-                      placeholder="GF"
                     />
                   </td>
                   <td className="px-1 py-1">
@@ -1503,7 +1501,6 @@ function MeasurementsTab() {
                         update(r.id, { spaceName: e.target.value })
                       }
                       className={inputCls}
-                      placeholder="Foyer"
                     />
                   </td>
                   <td className="px-1 py-1">
@@ -1569,7 +1566,6 @@ function MeasurementsTab() {
                         update(r.id, { remarks: e.target.value })
                       }
                       className={inputCls}
-                      placeholder="RA01"
                     />
                   </td>
                   <td className="px-1 py-1 text-center">
