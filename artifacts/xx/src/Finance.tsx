@@ -1538,6 +1538,7 @@ function ContractorBillEntries() {
                   setDraft={setDraft}
                   billData={billData}
                   setBillData={setBillData}
+                  measurements={measurementsData}
                 />
               ) : (
                 <div className="p-6 flex flex-col gap-4">
@@ -1569,6 +1570,7 @@ function BillFormTab({
   setDraft,
   billData,
   setBillData,
+  measurements,
 }: {
   billTypes: { id: string; name: string }[];
   draft: {
@@ -1583,6 +1585,7 @@ function BillFormTab({
   setDraft: React.Dispatch<React.SetStateAction<typeof draft>>;
   billData: BillData;
   setBillData: React.Dispatch<React.SetStateAction<BillData>>;
+  measurements: MeasurementsData;
 }) {
   const fieldCls =
     "h-9 px-2 rounded border border-border bg-background text-sm w-full";
@@ -1632,7 +1635,12 @@ function BillFormTab({
         </label>
       </div>
 
-      <BillInvoiceForm value={billData} onChange={setBillData} />
+      <BillInvoiceForm
+        value={billData}
+        onChange={setBillData}
+        measurements={measurements}
+        unit={draft.unit}
+      />
     </div>
   );
 }
@@ -1800,9 +1808,13 @@ export function makeEmptyBillData(): BillData {
 function BillInvoiceForm({
   value,
   onChange,
+  measurements,
+  unit,
 }: {
   value: BillData;
   onChange: (v: BillData) => void;
+  measurements: MeasurementsData;
+  unit: "meter" | "feet";
 }) {
   const header = value.header;
   const billTo = value.billTo;
@@ -1882,6 +1894,47 @@ function BillInvoiceForm({
       })
       .catch(() => {});
   }, [gstStates]);
+
+  useEffect(() => {
+    type Group = { jobCode: string; uom: string; qty: number };
+    const groups = new Map<string, Group>();
+    const order: string[] = [];
+    for (const r of measurements.rows) {
+      const code = (r.jobCode ?? "").trim();
+      if (!code) continue;
+      const c = computeQty(r);
+      const qty = unit === "meter" ? c.meterQty : c.footQty;
+      const uom = unit === "meter" ? c.meterUnit : c.footUnit;
+      const key = `${code}||${uom}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.qty += qty;
+      } else {
+        groups.set(key, { jobCode: code, uom, qty });
+        order.push(key);
+      }
+    }
+    onChange({
+      ...value,
+      items: order.map((key) => {
+        const g = groups.get(key)!;
+        const prev = value.items.find(
+          (it) => it.description === g.jobCode && it.uom === g.uom,
+        );
+        return {
+          id: prev?.id ?? `it_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          description: g.jobCode,
+          hsn: prev?.hsn ?? "",
+          uom: g.uom,
+          qty: g.qty ? g.qty.toFixed(2) : "",
+          rate: prev?.rate ?? "",
+          cgstPct: prev?.cgstPct ?? "9",
+          sgstPct: prev?.sgstPct ?? "9",
+        };
+      }),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [measurements, unit]);
 
   function patchItem(id: string, patch: Partial<InvoiceItem>) {
     setItems((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -1995,7 +2048,7 @@ function BillInvoiceForm({
             <tr>
               <th className="border border-border px-2 py-1 w-10">S.No</th>
               <th className="border border-border px-2 py-1 text-left">
-                Product Description
+                Job Code
               </th>
               <th className="border border-border px-2 py-1 w-20">HSN Code</th>
               <th className="border border-border px-2 py-1 w-16">UOM</th>
