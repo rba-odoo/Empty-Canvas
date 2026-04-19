@@ -382,7 +382,6 @@ const MASTERS_GROUPS: MastersGroup[] = [
     label: "General",
     tabs: [
       { key: "types", label: "Type" },
-      { key: "activities", label: "Activity" },
     ],
   },
   {
@@ -390,6 +389,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
     tabs: [
       { key: "contractorNew", label: "New Contractor" },
       { key: "contractorList", label: "Contractor List" },
+      { key: "activities", label: "Activity" },
       { key: "contractorBillTypes", label: "Bill Types" },
       { key: "companies", label: "Companies" },
       { key: "paymentCert", label: "Payment Certificate" },
