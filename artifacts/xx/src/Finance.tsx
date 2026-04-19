@@ -1335,10 +1335,272 @@ function ContractorBillEntries() {
                 </button>
               ))}
             </div>
-            <div className="flex-1 overflow-auto p-6 min-h-[300px]" />
+            <div className="flex-1 overflow-auto min-h-[300px]">
+              {newBillTab === "measurements" ? (
+                <MeasurementsTab />
+              ) : (
+                <div className="p-6" />
+              )}
+            </div>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+type MeasurementRow = {
+  id: string;
+  jobCode: string;
+  floor: string;
+  spaceName: string;
+  typ: string;
+  nos: string;
+  length: string;
+  width: string;
+  height: string;
+  remarks: string;
+};
+
+function makeMeasurementRow(): MeasurementRow {
+  return {
+    id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    jobCode: "",
+    floor: "",
+    spaceName: "",
+    typ: "",
+    nos: "",
+    length: "",
+    width: "",
+    height: "",
+    remarks: "",
+  };
+}
+
+function num(v: string): number {
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function computeQty(r: MeasurementRow): {
+  meterQty: number;
+  meterUnit: string;
+  footQty: number;
+  footUnit: string;
+} {
+  const typ = num(r.typ) || 1;
+  const nos = num(r.nos) || 1;
+  const dims: number[] = [];
+  if (num(r.length) > 0) dims.push(num(r.length));
+  if (num(r.width) > 0) dims.push(num(r.width));
+  if (num(r.height) > 0) dims.push(num(r.height));
+  if (dims.length === 0) {
+    const q = num(r.typ) * (num(r.nos) || 0) || num(r.nos) || num(r.typ) || 0;
+    return { meterQty: q, meterUnit: "Nos", footQty: q, footUnit: "Nos" };
+  }
+  const product = dims.reduce((a, b) => a * b, 1);
+  const meterQty = typ * nos * product;
+  const meterUnit = dims.length === 1 ? "Rmt" : dims.length === 2 ? "Sqm" : "Cum";
+  const conv = dims.length === 1 ? 3.28084 : dims.length === 2 ? 10.7639 : 35.3147;
+  const footUnit = dims.length === 1 ? "Rft" : dims.length === 2 ? "Sft" : "Cft";
+  return { meterQty, meterUnit, footQty: meterQty * conv, footUnit };
+}
+
+function fmt(n: number): string {
+  if (!n) return "";
+  return n.toFixed(2);
+}
+
+function MeasurementsTab() {
+  const [rows, setRows] = useState<MeasurementRow[]>(() => [
+    makeMeasurementRow(),
+  ]);
+
+  function update(id: string, patch: Partial<MeasurementRow>) {
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }
+
+  function remove(id: string) {
+    setRows((prev) =>
+      prev.length === 1 ? [makeMeasurementRow()] : prev.filter((r) => r.id !== id),
+    );
+  }
+
+  function addRow() {
+    setRows((prev) => [...prev, makeMeasurementRow()]);
+  }
+
+  const inputCls =
+    "w-full bg-transparent px-1.5 py-1 text-[12px] outline-none focus:bg-muted/40 rounded";
+  const numCls = inputCls + " text-right";
+
+  return (
+    <div className="p-3">
+      <div className="overflow-x-auto border border-border rounded-md">
+        <table className="w-full border-collapse text-[12px]">
+          <thead>
+            <tr className="bg-muted/40 text-muted-foreground">
+              {[
+                ["SL.No", "w-12"],
+                ["Job Code", "min-w-[180px]"],
+                ["Floor", "w-20"],
+                ["Space Name", "w-28"],
+                ["Typ", "w-14"],
+                ["Nos", "w-14"],
+                ["Length", "w-20"],
+                ["Width", "w-20"],
+                ["Height", "w-20"],
+                ["Unit", "w-14"],
+                ["Qty/Meter", "w-20"],
+                ["Unit", "w-14"],
+                ["Qty/Foot", "w-20"],
+                ["Remarks", "w-20"],
+                ["", "w-8"],
+              ].map(([label, w], i) => (
+                <th
+                  key={i}
+                  className={`${w} text-left font-medium px-2 py-1.5 border-b border-border whitespace-nowrap`}
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, idx) => {
+              const q = computeQty(r);
+              return (
+                <tr
+                  key={r.id}
+                  className="border-b border-border last:border-b-0 align-top"
+                >
+                  <td className="px-2 py-1 text-center text-muted-foreground">
+                    {idx + 1}
+                  </td>
+                  <td className="px-1 py-1">
+                    <textarea
+                      rows={1}
+                      value={r.jobCode}
+                      onChange={(e) =>
+                        update(r.id, { jobCode: e.target.value })
+                      }
+                      className={inputCls + " resize-y min-h-[28px]"}
+                      placeholder="e.g. Solid wood Mesh door Making"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.floor}
+                      onChange={(e) => update(r.id, { floor: e.target.value })}
+                      className={inputCls}
+                      placeholder="GF"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.spaceName}
+                      onChange={(e) =>
+                        update(r.id, { spaceName: e.target.value })
+                      }
+                      className={inputCls}
+                      placeholder="Foyer"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.typ}
+                      onChange={(e) => update(r.id, { typ: e.target.value })}
+                      className={numCls}
+                      inputMode="decimal"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.nos}
+                      onChange={(e) => update(r.id, { nos: e.target.value })}
+                      className={numCls}
+                      inputMode="decimal"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.length}
+                      onChange={(e) =>
+                        update(r.id, { length: e.target.value })
+                      }
+                      className={numCls}
+                      inputMode="decimal"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.width}
+                      onChange={(e) => update(r.id, { width: e.target.value })}
+                      className={numCls}
+                      inputMode="decimal"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.height}
+                      onChange={(e) =>
+                        update(r.id, { height: e.target.value })
+                      }
+                      className={numCls}
+                      inputMode="decimal"
+                    />
+                  </td>
+                  <td className="px-2 py-1 text-muted-foreground text-[11px]">
+                    {q.meterUnit}
+                  </td>
+                  <td className="px-2 py-1 text-right tabular-nums">
+                    {fmt(q.meterQty)}
+                  </td>
+                  <td className="px-2 py-1 text-muted-foreground text-[11px]">
+                    {q.footUnit}
+                  </td>
+                  <td className="px-2 py-1 text-right tabular-nums">
+                    {fmt(q.footQty)}
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.remarks}
+                      onChange={(e) =>
+                        update(r.id, { remarks: e.target.value })
+                      }
+                      className={inputCls}
+                      placeholder="RA01"
+                    />
+                  </td>
+                  <td className="px-1 py-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => remove(r.id)}
+                      className="text-muted-foreground hover:text-destructive text-sm leading-none"
+                      title="Remove row"
+                    >
+                      ×
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="mt-2 flex justify-between items-center">
+        <button
+          type="button"
+          onClick={addRow}
+          className="text-xs px-3 py-1.5 rounded border border-border hover:bg-muted"
+        >
+          + Add row
+        </button>
+        <div className="text-[11px] text-muted-foreground">
+          Qty auto-calculated · 1 m = 3.281 ft · 1 sqm = 10.764 sft · 1 cum =
+          35.315 cft
+        </div>
+      </div>
     </div>
   );
 }
