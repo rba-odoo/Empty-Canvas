@@ -2763,6 +2763,9 @@ function EntityGstField({
       <span className="text-xs text-muted-foreground tabular-nums">
         {total}/15
       </span>
+      <span className="text-xs text-muted-foreground italic">
+        2 Digits + PAN No + 1 Digit + 1 Letter + 1 Digit
+      </span>
       <span
         className={`text-xs ${
           matched ? "text-foreground" : "text-muted-foreground italic"
