@@ -96,10 +96,8 @@ export function parseGstSegments(gstNo: string): {
   state: string;
   suffix: string;
 } {
-  const g = gstNo || "";
-  const state = g.slice(0, 2);
-  const suffix = g.length > 12 ? g.slice(12, 15) : "";
-  return { state, suffix };
+  // Single-box mode: keep whole value in `state`, leave suffix empty.
+  return { state: gstNo || "", suffix: "" };
 }
 
 export function composeGstFromSegments(
@@ -107,7 +105,10 @@ export function composeGstFromSegments(
   pan: string,
   suffix: string,
 ): string {
-  return `${state || ""}${pan || ""}${suffix || ""}`;
+  const s = state || "";
+  // Single-box mode: when "state" holds the entire GSTIN, use it as-is.
+  if (s.length > 2) return s;
+  return `${s}${pan || ""}${suffix || ""}`;
 }
 
 export function EntityGstField({
@@ -122,21 +123,18 @@ export function EntityGstField({
   onStateChange: (v: string) => void;
   onSuffixChange: (v: string) => void;
 }) {
+  // Combine any legacy split values for display, then store everything in `state`.
+  const combined = (state || "").length > 2 ? state : `${state || ""}${suffix || ""}`;
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <input
-        value={state}
-        onChange={(e) => onStateChange(e.target.value)}
-        placeholder="State"
-        className={`${plainInputCls} w-[80px]`}
-      />
-      <input
-        value={suffix}
-        onChange={(e) => onSuffixChange(e.target.value)}
-        placeholder="Suffix"
-        className={`${plainInputCls} w-[100px]`}
-      />
-    </div>
+    <input
+      value={combined}
+      onChange={(e) => {
+        onStateChange(e.target.value);
+        onSuffixChange("");
+      }}
+      placeholder="GSTIN"
+      className={`${plainInputCls} w-[260px]`}
+    />
   );
 }
 
