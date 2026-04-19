@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
@@ -1524,6 +1524,8 @@ function BillFormTab({
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 
+      <BillInvoiceForm />
+
       <div className="flex justify-end pt-2">
         <button
           type="button"
@@ -1533,6 +1535,484 @@ function BillFormTab({
           Save Bill
         </button>
       </div>
+    </div>
+  );
+}
+
+type InvoiceItem = {
+  id: string;
+  description: string;
+  hsn: string;
+  uom: string;
+  qty: string;
+  rate: string;
+  cgstPct: string;
+  sgstPct: string;
+};
+
+function makeInvoiceItem(): InvoiceItem {
+  return {
+    id: `it_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    description: "",
+    hsn: "",
+    uom: "",
+    qty: "",
+    rate: "",
+    cgstPct: "9",
+    sgstPct: "9",
+  };
+}
+
+function numberToWordsIN(n: number): string {
+  if (!Number.isFinite(n)) return "";
+  const a = [
+    "",
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven",
+    "Eight",
+    "Nine",
+    "Ten",
+    "Eleven",
+    "Twelve",
+    "Thirteen",
+    "Fourteen",
+    "Fifteen",
+    "Sixteen",
+    "Seventeen",
+    "Eighteen",
+    "Nineteen",
+  ];
+  const b = [
+    "",
+    "",
+    "Twenty",
+    "Thirty",
+    "Forty",
+    "Fifty",
+    "Sixty",
+    "Seventy",
+    "Eighty",
+    "Ninety",
+  ];
+  function two(num: number): string {
+    if (num < 20) return a[num];
+    return (b[Math.floor(num / 10)] + (num % 10 ? " " + a[num % 10] : "")).trim();
+  }
+  function three(num: number): string {
+    const h = Math.floor(num / 100);
+    const r = num % 100;
+    let s = "";
+    if (h) s += a[h] + " Hundred";
+    if (r) s += (s ? " " : "") + two(r);
+    return s;
+  }
+  const intPart = Math.floor(n);
+  if (intPart === 0) return "Zero";
+  let num = intPart;
+  const crore = Math.floor(num / 10000000);
+  num %= 10000000;
+  const lakh = Math.floor(num / 100000);
+  num %= 100000;
+  const thousand = Math.floor(num / 1000);
+  num %= 1000;
+  const hundreds = num;
+  let out = "";
+  if (crore) out += two(crore) + " Crore ";
+  if (lakh) out += two(lakh) + " Lakh ";
+  if (thousand) out += two(thousand) + " Thousand ";
+  if (hundreds) out += three(hundreds);
+  return out.trim();
+}
+
+function BillInvoiceForm() {
+  const [header, setHeader] = useState({
+    invoiceNo: "",
+    invoiceDate: "",
+    reverseCharge: "N",
+    state: "",
+  });
+  const [billTo, setBillTo] = useState({
+    name: "",
+    address: "",
+    gstin: "",
+    state: "",
+    code: "",
+  });
+  const [shipTo, setShipTo] = useState({
+    name: "",
+    address: "",
+    gstin: "",
+    state: "",
+    code: "",
+  });
+  const [items, setItems] = useState<InvoiceItem[]>([makeInvoiceItem()]);
+  const [bank, setBank] = useState({
+    name: "",
+    acNo: "",
+    ifsc: "",
+    bank: "",
+    branch: "",
+  });
+
+  function patchItem(id: string, patch: Partial<InvoiceItem>) {
+    setItems((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }
+  function removeItem(id: string) {
+    setItems((prev) =>
+      prev.length === 1 ? [makeInvoiceItem()] : prev.filter((r) => r.id !== id),
+    );
+  }
+
+  const calc = items.map((it) => {
+    const qty = num(it.qty);
+    const rate = num(it.rate);
+    const amount = qty * rate;
+    const taxable = amount;
+    const cgstPct = num(it.cgstPct);
+    const sgstPct = num(it.sgstPct);
+    const cgst = (taxable * cgstPct) / 100;
+    const sgst = (taxable * sgstPct) / 100;
+    const total = taxable + cgst + sgst;
+    return { amount, taxable, cgst, sgst, total };
+  });
+
+  const totalBeforeTax = calc.reduce((s, c) => s + c.taxable, 0);
+  const totalCgst = calc.reduce((s, c) => s + c.cgst, 0);
+  const totalSgst = calc.reduce((s, c) => s + c.sgst, 0);
+  const totalTax = totalCgst + totalSgst;
+  const grandTotal = totalBeforeTax + totalTax;
+
+  const cell =
+    "px-2 py-1 border border-border bg-background text-[12px] outline-none focus:bg-muted/40 w-full";
+  const cellNum = cell + " text-right tabular-nums";
+  const labelCls = "text-[10px] uppercase tracking-wider text-muted-foreground";
+  const inp =
+    "w-full px-2 py-1 text-[12px] rounded border border-border bg-background outline-none focus:ring-1 focus:ring-ring";
+
+  return (
+    <div className="border border-border rounded-md bg-card overflow-hidden">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-2 p-3 border-b border-border">
+        <label className="flex items-center gap-2">
+          <span className={labelCls + " w-32 shrink-0"}>Invoice No</span>
+          <input
+            value={header.invoiceNo}
+            onChange={(e) =>
+              setHeader((h) => ({ ...h, invoiceNo: e.target.value }))
+            }
+            className={inp}
+          />
+        </label>
+        <label className="flex items-center gap-2">
+          <span className={labelCls + " w-32 shrink-0"}>Invoice Date</span>
+          <input
+            type="date"
+            value={header.invoiceDate}
+            onChange={(e) =>
+              setHeader((h) => ({ ...h, invoiceDate: e.target.value }))
+            }
+            className={inp}
+          />
+        </label>
+        <label className="flex items-center gap-2">
+          <span className={labelCls + " w-32 shrink-0"}>Reverse Charge</span>
+          <select
+            value={header.reverseCharge}
+            onChange={(e) =>
+              setHeader((h) => ({ ...h, reverseCharge: e.target.value }))
+            }
+            className={inp}
+          >
+            <option value="N">N</option>
+            <option value="Y">Y</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2">
+          <span className={labelCls + " w-32 shrink-0"}>State</span>
+          <input
+            value={header.state}
+            onChange={(e) =>
+              setHeader((h) => ({ ...h, state: e.target.value }))
+            }
+            className={inp}
+          />
+        </label>
+      </div>
+
+      <div className="grid grid-cols-2 border-b border-border">
+        <PartyBlock title="Bill to Party" value={billTo} onChange={setBillTo} />
+        <div className="border-l border-border">
+          <PartyBlock title="Ship to Party" value={shipTo} onChange={setShipTo} />
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-[12px]">
+          <thead className="bg-muted/40 text-muted-foreground">
+            <tr>
+              <th className="border border-border px-2 py-1 w-10">S.No</th>
+              <th className="border border-border px-2 py-1 text-left">
+                Product Description
+              </th>
+              <th className="border border-border px-2 py-1 w-20">HSN Code</th>
+              <th className="border border-border px-2 py-1 w-16">UOM</th>
+              <th className="border border-border px-2 py-1 w-16">Qty</th>
+              <th className="border border-border px-2 py-1 w-20">Rate</th>
+              <th className="border border-border px-2 py-1 w-24">Amount</th>
+              <th className="border border-border px-2 py-1 w-24">
+                Taxable Value
+              </th>
+              <th className="border border-border px-2 py-1 w-14">CGST %</th>
+              <th className="border border-border px-2 py-1 w-24">CGST Amt</th>
+              <th className="border border-border px-2 py-1 w-14">SGST %</th>
+              <th className="border border-border px-2 py-1 w-24">SGST Amt</th>
+              <th className="border border-border px-2 py-1 w-24">Total</th>
+              <th className="border border-border px-2 py-1 w-8"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((it, i) => {
+              const c = calc[i];
+              return (
+                <tr key={it.id}>
+                  <td className="border border-border px-2 py-1 text-center">
+                    {i + 1}
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.description}
+                      onChange={(e) =>
+                        patchItem(it.id, { description: e.target.value })
+                      }
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.hsn}
+                      onChange={(e) => patchItem(it.id, { hsn: e.target.value })}
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.uom}
+                      onChange={(e) => patchItem(it.id, { uom: e.target.value })}
+                      className={cell}
+                    />
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.qty}
+                      onChange={(e) => patchItem(it.id, { qty: e.target.value })}
+                      className={cellNum}
+                    />
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.rate}
+                      onChange={(e) =>
+                        patchItem(it.id, { rate: e.target.value })
+                      }
+                      className={cellNum}
+                    />
+                  </td>
+                  <td className="border border-border px-2 py-1 text-right tabular-nums">
+                    {c.amount ? c.amount.toFixed(2) : ""}
+                  </td>
+                  <td className="border border-border px-2 py-1 text-right tabular-nums">
+                    {c.taxable ? c.taxable.toFixed(2) : ""}
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.cgstPct}
+                      onChange={(e) =>
+                        patchItem(it.id, { cgstPct: e.target.value })
+                      }
+                      className={cellNum}
+                    />
+                  </td>
+                  <td className="border border-border px-2 py-1 text-right tabular-nums">
+                    {c.cgst ? c.cgst.toFixed(2) : ""}
+                  </td>
+                  <td className="border border-border p-0">
+                    <input
+                      value={it.sgstPct}
+                      onChange={(e) =>
+                        patchItem(it.id, { sgstPct: e.target.value })
+                      }
+                      className={cellNum}
+                    />
+                  </td>
+                  <td className="border border-border px-2 py-1 text-right tabular-nums">
+                    {c.sgst ? c.sgst.toFixed(2) : ""}
+                  </td>
+                  <td className="border border-border px-2 py-1 text-right tabular-nums font-medium">
+                    {c.total ? c.total.toFixed(2) : ""}
+                  </td>
+                  <td className="border border-border px-1 py-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() => removeItem(it.id)}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      ×
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex items-center gap-2 px-3 py-2 border-y border-border">
+        <button
+          type="button"
+          onClick={() => setItems((p) => [...p, makeInvoiceItem()])}
+          className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted"
+        >
+          + Add row
+        </button>
+        <button
+          type="button"
+          onClick={() => setItems([makeInvoiceItem()])}
+          className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted"
+        >
+          Clear all
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-0">
+        <div className="p-3 border-r border-border">
+          <div className={labelCls + " mb-1"}>Total Invoice Amount in Words</div>
+          <div className="text-xs italic min-h-[40px] px-2 py-1 rounded border border-border bg-background">
+            {grandTotal > 0
+              ? `Rupees ${numberToWordsIN(Math.round(grandTotal))} Only`
+              : ""}
+          </div>
+
+          <div className={labelCls + " mt-4 mb-2"}>Bank Details</div>
+          <div className="grid grid-cols-[80px_1fr] gap-y-1 gap-x-2 text-xs">
+            {(
+              [
+                ["NAME", "name"],
+                ["A/C NO", "acNo"],
+                ["IFSC", "ifsc"],
+                ["BANK", "bank"],
+                ["BRANCH", "branch"],
+              ] as [string, keyof typeof bank][]
+            ).map(([lbl, key]) => (
+              <Fragment key={key}>
+                <span className="text-muted-foreground self-center">{lbl}</span>
+                <input
+                  value={bank[key]}
+                  onChange={(e) =>
+                    setBank((b) => ({ ...b, [key]: e.target.value }))
+                  }
+                  className={inp}
+                />
+              </Fragment>
+            ))}
+          </div>
+        </div>
+        <div className="p-3 flex flex-col gap-1 text-xs">
+          <SummaryRow label="Total Amount before Tax" value={totalBeforeTax} />
+          <SummaryRow label="Add: CGST" value={totalCgst} />
+          <SummaryRow label="Add: SGST" value={totalSgst} />
+          <SummaryRow label="Total Tax Amount" value={totalTax} />
+          <SummaryRow
+            label="Total Amount after Tax"
+            value={grandTotal}
+            bold
+          />
+          <div className="flex justify-between border-t border-border mt-2 pt-2 text-muted-foreground">
+            <span>GST on Reverse Charge</span>
+            <span>{header.reverseCharge === "Y" ? "Yes" : "No"}</span>
+          </div>
+          <div className="mt-auto pt-6 text-right text-muted-foreground italic">
+            Authorised signatory
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PartyBlock({
+  title,
+  value,
+  onChange,
+}: {
+  title: string;
+  value: { name: string; address: string; gstin: string; state: string; code: string };
+  onChange: (v: typeof value) => void;
+}) {
+  const inp =
+    "w-full px-2 py-1 text-[12px] rounded border border-border bg-background outline-none focus:ring-1 focus:ring-ring";
+  return (
+    <div className="p-3 flex flex-col gap-2">
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+        {title}
+      </div>
+      <input
+        placeholder="Name"
+        value={value.name}
+        onChange={(e) => onChange({ ...value, name: e.target.value })}
+        className={inp}
+      />
+      <textarea
+        rows={2}
+        placeholder="Address"
+        value={value.address}
+        onChange={(e) => onChange({ ...value, address: e.target.value })}
+        className={inp + " resize-y"}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          placeholder="GSTIN"
+          value={value.gstin}
+          onChange={(e) => onChange({ ...value, gstin: e.target.value })}
+          className={inp}
+        />
+        <input
+          placeholder="Code"
+          value={value.code}
+          onChange={(e) => onChange({ ...value, code: e.target.value })}
+          className={inp}
+        />
+      </div>
+      <input
+        placeholder="State"
+        value={value.state}
+        onChange={(e) => onChange({ ...value, state: e.target.value })}
+        className={inp}
+      />
+    </div>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+  bold,
+}: {
+  label: string;
+  value: number;
+  bold?: boolean;
+}) {
+  return (
+    <div
+      className={`flex justify-between px-2 py-1 rounded ${
+        bold ? "bg-muted/40 font-semibold" : ""
+      }`}
+    >
+      <span>{label}</span>
+      <span className="tabular-nums">{value ? value.toFixed(2) : "0.00"}</span>
     </div>
   );
 }
