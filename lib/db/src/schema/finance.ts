@@ -37,6 +37,7 @@ export const contractorBillsTable = pgTable("contractor_bills", {
   date: text("date").notNull().default(""),
   amount: numeric("amount", { precision: 14, scale: 2 }).notNull().default("0"),
   notes: text("notes").notNull().default(""),
+  status: text("status").notNull().default("draft"),
   payload: jsonb("payload")
     .$type<Record<string, unknown>>()
     .notNull()

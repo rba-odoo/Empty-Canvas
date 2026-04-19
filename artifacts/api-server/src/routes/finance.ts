@@ -228,7 +228,7 @@ router.get("/contractor-bills", async (_req, res) => {
 });
 
 router.post("/contractor-bills", async (req, res) => {
-  const { id, projectId, contractorId, billTypeId, date, notes, payload } =
+  const { id, projectId, contractorId, billTypeId, date, notes, payload, status } =
     req.body ?? {};
   if (!isNonEmpty(id) || !isNonEmpty(projectId)) {
     return res.status(400).json({ error: "invalid payload" });
@@ -244,6 +244,7 @@ router.post("/contractor-bills", async (req, res) => {
       date: typeof date === "string" ? date : "",
       amount: amt,
       notes: typeof notes === "string" ? notes : "",
+      status: status === "submitted" ? "submitted" : "draft",
       payload:
         payload && typeof payload === "object" && !Array.isArray(payload)
           ? (payload as Record<string, unknown>)
@@ -261,6 +262,8 @@ router.patch("/contractor-bills/:id", async (req, res) => {
     update.billTypeId = req.body.billTypeId;
   if (typeof req.body?.date === "string") update.date = req.body.date;
   if (typeof req.body?.notes === "string") update.notes = req.body.notes;
+  if (req.body?.status === "draft" || req.body?.status === "submitted")
+    update.status = req.body.status;
   const amt = normalizeAmount(req.body?.amount);
   if (amt !== null) update.amount = amt;
   if (

@@ -1156,7 +1156,7 @@ function ContractorBillEntries() {
     return billTypes.find((t) => t.id === id)?.name ?? "";
   }
 
-  async function addBill(projectId: string) {
+  async function addBill(projectId: string, status: "draft" | "submitted") {
     setError(null);
     const id = `cb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const grandTotal = billData.items.reduce((s, it) => {
@@ -1180,6 +1180,7 @@ function ContractorBillEntries() {
         date,
         amount,
         notes: draft.notes,
+        status,
         payload: {
           paymentCert: { notes: paymentCertNotes },
           bill: billData,
@@ -1409,17 +1410,28 @@ function ContractorBillEntries() {
             <div className="flex-1 overflow-auto min-h-[300px]">
               {newBillTab === "paymentCert" ? (
                 <div className="p-6 flex flex-col gap-4">
-                  <div className="flex justify-end">
+                  <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={async () => {
                         if (!newBillFor) return;
-                        await addBill(newBillFor);
+                        await addBill(newBillFor, "draft");
+                        if (!error) setNewBillFor(null);
+                      }}
+                      className="text-sm px-4 py-2 rounded-md border border-border bg-background hover:bg-muted"
+                    >
+                      Save as Draft
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!newBillFor) return;
+                        await addBill(newBillFor, "submitted");
                         if (!error) setNewBillFor(null);
                       }}
                       className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
                     >
-                      Save Bill
+                      Submit
                     </button>
                   </div>
                   {error && <p className="text-xs text-red-600">{error}</p>}
