@@ -48,6 +48,9 @@ type LineItem = {
   quantity?: number | string;
   rate?: number | string;
   amount?: number | string;
+  cgstPct?: number | string;
+  sgstPct?: number | string;
+  igstPct?: number | string;
 };
 
 function inr(n: number) {
@@ -353,60 +356,190 @@ function BillDetail({
           {lines.length === 0 ? (
             <div className="p-3 text-xs text-slate-400">No line items.</div>
           ) : (
-            <table className="w-full text-xs">
-              <thead className="text-slate-500">
-                <tr className="border-b border-slate-100">
-                  <th className="text-left px-3 py-2 font-medium">Job</th>
-                  <th className="text-right px-3 py-2 font-medium w-12">Qty</th>
-                  <th className="text-right px-3 py-2 font-medium w-16">
-                    Rate
-                  </th>
-                  <th className="text-right px-3 py-2 font-medium w-20">
-                    Amount
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((l, idx) => {
-                  const qty = Number(l.qty ?? l.quantity ?? 0);
-                  const rate = Number(l.rate ?? 0);
-                  const amt = Number(
-                    l.amount ?? (qty * rate || 0),
-                  );
-                  return (
-                    <tr key={idx} className="border-t border-slate-100">
-                      <td className="px-3 py-2 text-slate-700">
-                        <div className="font-medium truncate">
-                          {l.jobCode || l.code || l.description || `#${idx + 1}`}
-                        </div>
-                        {l.uom && (
-                          <div className="text-[10px] text-slate-400">
-                            {l.uom}
-                          </div>
+            (() => {
+              const billHdr = item.payload?.bill as
+                | { billTo?: { state?: string }; shipTo?: { state?: string } }
+                | undefined;
+              const bs = (billHdr?.billTo?.state || "").trim().toLowerCase();
+              const ss = (billHdr?.shipTo?.state || "").trim().toLowerCase();
+              const interState = !!(bs && ss && bs !== ss);
+              let totBase = 0;
+              let totCgst = 0;
+              let totSgst = 0;
+              let totIgst = 0;
+              const rows = lines.map((l) => {
+                const qty = Number(l.qty ?? l.quantity ?? 0);
+                const rate = Number(l.rate ?? 0);
+                const base = Number(l.amount ?? qty * rate) || 0;
+                const cgstPct = Number(l.cgstPct ?? 0) || 0;
+                const sgstPct = Number(l.sgstPct ?? 0) || 0;
+                const igstPct =
+                  Number(l.igstPct ?? 0) || cgstPct + sgstPct;
+                const cgst = interState ? 0 : (base * cgstPct) / 100;
+                const sgst = interState ? 0 : (base * sgstPct) / 100;
+                const igst = interState ? (base * igstPct) / 100 : 0;
+                totBase += base;
+                totCgst += cgst;
+                totSgst += sgst;
+                totIgst += igst;
+                return {
+                  l,
+                  qty,
+                  rate,
+                  base,
+                  cgst,
+                  sgst,
+                  igst,
+                  cgstPct,
+                  sgstPct,
+                  igstPct,
+                  total: base + cgst + sgst + igst,
+                };
+              });
+              const grand = totBase + totCgst + totSgst + totIgst;
+              return (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs min-w-[560px]">
+                    <thead className="text-slate-500">
+                      <tr className="border-b border-slate-100">
+                        <th className="text-left px-3 py-2 font-medium">Job</th>
+                        <th className="text-right px-2 py-2 font-medium w-12">
+                          Qty
+                        </th>
+                        <th className="text-right px-2 py-2 font-medium w-16">
+                          Rate
+                        </th>
+                        <th className="text-right px-2 py-2 font-medium w-20">
+                          Amount
+                        </th>
+                        {interState ? (
+                          <>
+                            <th className="text-right px-2 py-2 font-medium w-12">
+                              IGST%
+                            </th>
+                            <th className="text-right px-2 py-2 font-medium w-16">
+                              IGST
+                            </th>
+                          </>
+                        ) : (
+                          <>
+                            <th className="text-right px-2 py-2 font-medium w-12">
+                              CGST%
+                            </th>
+                            <th className="text-right px-2 py-2 font-medium w-16">
+                              CGST
+                            </th>
+                            <th className="text-right px-2 py-2 font-medium w-12">
+                              SGST%
+                            </th>
+                            <th className="text-right px-2 py-2 font-medium w-16">
+                              SGST
+                            </th>
+                          </>
                         )}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {qty || "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {rate ? inr(rate) : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums font-medium">
-                        {inr(amt)}
-                      </td>
-                    </tr>
-                  );
-                })}
-                <tr className="border-t border-slate-200 bg-slate-50">
-                  <td colSpan={3} className="px-3 py-2 text-slate-500">
-                    Bill Total
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums font-semibold">
-                    ₹ {inr(item.amount)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                        <th className="text-right px-3 py-2 font-medium w-20">
+                          Total
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r, idx) => (
+                        <tr
+                          key={idx}
+                          className="border-t border-slate-100 align-top"
+                        >
+                          <td className="px-3 py-2 text-slate-700">
+                            <div className="font-medium truncate">
+                              {r.l.jobCode ||
+                                r.l.code ||
+                                r.l.description ||
+                                `#${idx + 1}`}
+                            </div>
+                            {r.l.uom && (
+                              <div className="text-[10px] text-slate-400">
+                                {r.l.uom}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {r.qty || "—"}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {r.rate ? inr(r.rate) : "—"}
+                          </td>
+                          <td className="px-2 py-2 text-right tabular-nums">
+                            {inr(r.base)}
+                          </td>
+                          {interState ? (
+                            <>
+                              <td className="px-2 py-2 text-right tabular-nums text-slate-500">
+                                {r.igstPct || "—"}
+                              </td>
+                              <td className="px-2 py-2 text-right tabular-nums">
+                                {r.igst ? inr(r.igst) : "—"}
+                              </td>
+                            </>
+                          ) : (
+                            <>
+                              <td className="px-2 py-2 text-right tabular-nums text-slate-500">
+                                {r.cgstPct || "—"}
+                              </td>
+                              <td className="px-2 py-2 text-right tabular-nums">
+                                {r.cgst ? inr(r.cgst) : "—"}
+                              </td>
+                              <td className="px-2 py-2 text-right tabular-nums text-slate-500">
+                                {r.sgstPct || "—"}
+                              </td>
+                              <td className="px-2 py-2 text-right tabular-nums">
+                                {r.sgst ? inr(r.sgst) : "—"}
+                              </td>
+                            </>
+                          )}
+                          <td className="px-3 py-2 text-right tabular-nums font-medium">
+                            {inr(r.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="text-slate-700">
+                      <tr className="border-t border-slate-200 bg-slate-50">
+                        <td
+                          className="px-3 py-2 font-medium text-right"
+                          colSpan={3}
+                        >
+                          Subtotal
+                        </td>
+                        <td className="px-2 py-2 text-right tabular-nums font-medium">
+                          {inr(totBase)}
+                        </td>
+                        {interState ? (
+                          <>
+                            <td className="px-2 py-2"></td>
+                            <td className="px-2 py-2 text-right tabular-nums">
+                              {inr(totIgst)}
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="px-2 py-2"></td>
+                            <td className="px-2 py-2 text-right tabular-nums">
+                              {inr(totCgst)}
+                            </td>
+                            <td className="px-2 py-2"></td>
+                            <td className="px-2 py-2 text-right tabular-nums">
+                              {inr(totSgst)}
+                            </td>
+                          </>
+                        )}
+                        <td className="px-3 py-2 text-right tabular-nums font-semibold">
+                          {inr(grand)}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              );
+            })()
           )}
         </div>
 
