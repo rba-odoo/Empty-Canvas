@@ -2666,25 +2666,55 @@ function composeGstWithPan(gst: string, pan: string): string {
   return (state + p + suffix).slice(0, 15);
 }
 
+export function parseGstSegments(gstNo: string): {
+  state: string;
+  suffix: string;
+} {
+  const g = (gstNo || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const stateRaw = g.slice(0, 2);
+  const state = /^\d{1,2}$/.test(stateRaw) ? stateRaw : "";
+  let suffix = "";
+  if (g.length >= 15) {
+    const s = g.slice(12, 15);
+    if (/^\d[A-Z]\d$/.test(s)) suffix = s;
+  }
+  return { state, suffix };
+}
+
+export function composeGstFromSegments(
+  state: string,
+  pan: string,
+  suffix: string,
+): string {
+  const st = (state || "").replace(/[^0-9]/g, "").slice(0, 2);
+  const p = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
+  const sf = (suffix || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3);
+  if (!st && !p && !sf) return "";
+  return st + p + sf;
+}
+
 function EntityGstField({
-  value,
+  state,
+  suffix,
   pan,
-  onChange,
+  onStateChange,
+  onSuffixChange,
 }: {
-  value: string;
+  state: string;
+  suffix: string;
   pan: string;
-  onChange: (v: string) => void;
+  onStateChange: (v: string) => void;
+  onSuffixChange: (v: string) => void;
 }) {
   const states = useGstStates();
-  const clean = (value || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-  const stateSeg = clean.slice(0, 2);
-  const suffixSeg = clean.length > 12 ? clean.slice(12, 15) : "";
+  const stateSeg = (state || "").replace(/[^0-9]/g, "").slice(0, 2);
+  const suffixSeg = (suffix || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3);
   const cleanPan = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
   const matched = lookupStateByGst(stateSeg, states);
+  const total = stateSeg.length + cleanPan.length + suffixSeg.length;
 
   function setState(v: string) {
-    const s = v.replace(/[^0-9]/g, "").slice(0, 2);
-    onChange((s + cleanPan + suffixSeg).slice(0, 15));
+    onStateChange(v.replace(/[^0-9]/g, "").slice(0, 2));
   }
   function setSuffix(v: string) {
     const cleaned = v.toUpperCase().replace(/[^0-9A-Z]/g, "");
@@ -2698,7 +2728,7 @@ function EntityGstField({
         if (/[A-Z]/.test(ch)) s += ch;
       }
     }
-    onChange((stateSeg + cleanPan + s).slice(0, 15));
+    onSuffixChange(s);
   }
 
   const segCls =
@@ -2731,7 +2761,7 @@ function EntityGstField({
         />
       </div>
       <span className="text-xs text-muted-foreground tabular-nums">
-        {clean.length}/15
+        {total}/15
       </span>
       <span
         className={`text-xs ${
@@ -2751,8 +2781,12 @@ function EntityGstField({
 export function CompaniesMaster() {
   const [rows, setRows] = useState<Company[]>([]);
   const [draft, setDraft] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
+  const [draftGstState, setDraftGstState] = useState("");
+  const [draftGstSuffix, setDraftGstSuffix] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [edit, setEdit] = useState<Omit<Company, "id">>(EMPTY_COMPANY);
+  const [editGstState, setEditGstState] = useState("");
+  const [editGstSuffix, setEditGstSuffix] = useState("");
 
   async function load() {
     const r = await fetch(`${API_BASE}companies`);
@@ -2779,12 +2813,15 @@ export function CompaniesMaster() {
     const name = draft.name.trim();
     if (!name) return;
     const id = `co_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const gstNo = composeGstFromSegments(draftGstState, draft.panNo, draftGstSuffix);
     await fetch(`${API_BASE}companies`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, ...draft, name }),
+      body: JSON.stringify({ id, ...draft, name, gstNo }),
     });
     setDraft(EMPTY_COMPANY);
+    setDraftGstState("");
+    setDraftGstSuffix("");
     await load();
   }
 
@@ -2792,13 +2829,16 @@ export function CompaniesMaster() {
     if (!editingId) return;
     const name = edit.name.trim();
     if (!name) return;
+    const gstNo = composeGstFromSegments(editGstState, edit.panNo, editGstSuffix);
     await fetch(`${API_BASE}companies/${editingId}`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...edit, name }),
+      body: JSON.stringify({ ...edit, name, gstNo }),
     });
     setEditingId(null);
     setEdit(EMPTY_COMPANY);
+    setEditGstState("");
+    setEditGstSuffix("");
     await load();
   }
 
@@ -2841,13 +2881,7 @@ export function CompaniesMaster() {
           </span>
           <PanField
             value={draft.panNo}
-            onChange={(v) =>
-              setDraft({
-                ...draft,
-                panNo: v,
-                gstNo: composeGstWithPan(draft.gstNo, v),
-              })
-            }
+            onChange={(v) => setDraft({ ...draft, panNo: v })}
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -2855,9 +2889,11 @@ export function CompaniesMaster() {
             GST No.
           </span>
           <EntityGstField
-            value={draft.gstNo}
+            state={draftGstState}
+            suffix={draftGstSuffix}
             pan={draft.panNo}
-            onChange={(v) => setDraft({ ...draft, gstNo: v })}
+            onStateChange={setDraftGstState}
+            onSuffixChange={setDraftGstSuffix}
           />
         </div>
         <div>
@@ -2929,9 +2965,11 @@ export function CompaniesMaster() {
                         </td>
                         <td className="px-2 py-1">
                           <EntityGstField
-                            value={edit.gstNo}
+                            state={editGstState}
+                            suffix={editGstSuffix}
                             pan={edit.panNo}
-                            onChange={(v) => setEdit({ ...edit, gstNo: v })}
+                            onStateChange={setEditGstState}
+                            onSuffixChange={setEditGstSuffix}
                           />
                         </td>
                         <td className="px-2 py-1 text-right">
@@ -2948,6 +2986,8 @@ export function CompaniesMaster() {
                               onClick={() => {
                                 setEditingId(null);
                                 setEdit(EMPTY_COMPANY);
+                                setEditGstState("");
+                                setEditGstSuffix("");
                               }}
                               className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
                             >
@@ -2974,6 +3014,9 @@ export function CompaniesMaster() {
                                   panNo: r.panNo,
                                   gstNo: r.gstNo,
                                 });
+                                const seg = parseGstSegments(r.gstNo);
+                                setEditGstState(seg.state);
+                                setEditGstSuffix(seg.suffix);
                               }}
                               className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
                             >
