@@ -14,11 +14,20 @@ export const employeesTable = pgTable("employees", {
   designation: text("designation").notNull().default(""),
   phone: text("phone").notNull().default(""),
   email: text("email").notNull().default(""),
+  officialEmail: text("official_email").notNull().default(""),
+  personalEmail: text("personal_email").notNull().default(""),
   address: text("address").notNull().default(""),
   joinDate: text("join_date").notNull().default(""),
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const designationsTable = pgTable("designations", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type MobileUserRow = typeof mobileUsersTable.$inferSelect;
 export type EmployeeRow = typeof employeesTable.$inferSelect;
+export type DesignationRow = typeof designationsTable.$inferSelect;

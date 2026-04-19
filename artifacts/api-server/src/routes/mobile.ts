@@ -1,5 +1,10 @@
 import { Router, type IRouter } from "express";
-import { db, mobileUsersTable, employeesTable } from "@workspace/db";
+import {
+  db,
+  mobileUsersTable,
+  employeesTable,
+  designationsTable,
+} from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -13,10 +18,54 @@ const EMP_FIELDS = [
   "designation",
   "phone",
   "email",
+  "officialEmail",
+  "personalEmail",
   "address",
   "joinDate",
   "notes",
 ] as const;
+
+router.get("/designations", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(designationsTable)
+    .orderBy(designationsTable.createdAt);
+  res.json(rows.map((r) => ({ id: r.id, name: r.name })));
+});
+
+router.post("/designations", async (req, res) => {
+  const b = req.body ?? {};
+  if (!isNonEmpty(b.name)) {
+    return res.status(400).json({ error: "name required" });
+  }
+  const id =
+    typeof b.id === "string" && b.id
+      ? b.id
+      : `desig_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  await db
+    .insert(designationsTable)
+    .values({ id, name: (b.name as string).trim() });
+  res.json({ ok: true, id });
+});
+
+router.patch("/designations/:id", async (req, res) => {
+  const b = req.body ?? {};
+  if (!isNonEmpty(b.name)) {
+    return res.status(400).json({ error: "name required" });
+  }
+  await db
+    .update(designationsTable)
+    .set({ name: (b.name as string).trim() })
+    .where(eq(designationsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/designations/:id", async (req, res) => {
+  await db
+    .delete(designationsTable)
+    .where(eq(designationsTable.id, req.params.id));
+  res.json({ ok: true });
+});
 
 router.get("/employees", async (_req, res) => {
   const rows = await db
@@ -30,6 +79,8 @@ router.get("/employees", async (_req, res) => {
       designation: r.designation,
       phone: r.phone,
       email: r.email,
+      officialEmail: r.officialEmail,
+      personalEmail: r.personalEmail,
       address: r.address,
       joinDate: r.joinDate,
       notes: r.notes,

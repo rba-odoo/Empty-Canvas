@@ -376,7 +376,8 @@ type MastersTab =
   | "paymentCert"
   | "clientPaymentTypes"
   | "mobileCredentials"
-  | "employees";
+  | "employees"
+  | "designations";
 
 type MastersGroup = {
   label: string;
@@ -388,6 +389,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
     label: "General",
     tabs: [
       { key: "types", label: "Type" },
+      { key: "designations", label: "Designation" },
       { key: "employees", label: "Employee Master" },
     ],
   },
@@ -1190,6 +1192,7 @@ function App() {
             {mastersTab === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
             {mastersTab === "mobileCredentials" && <CredentialsTab />}
             {mastersTab === "employees" && <EmployeeMaster />}
+            {mastersTab === "designations" && <DesignationsMaster />}
             {mastersTab === "types" && (
               <>
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
@@ -2223,10 +2226,182 @@ type Employee = {
   designation: string;
   phone: string;
   email: string;
+  officialEmail: string;
+  personalEmail: string;
   address: string;
   joinDate: string;
   notes: string;
 };
+
+type Designation = { id: string; name: string };
+
+function DesignationsMaster() {
+  const [rows, setRows] = useState<Designation[]>([]);
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
+  async function load() {
+    const r = await fetch(`${API_BASE}designations`);
+    if (r.ok) setRows(await r.json());
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function add() {
+    const n = name.trim();
+    if (!n) return;
+    await fetch(`${API_BASE}designations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: n }),
+    });
+    setName("");
+    await load();
+  }
+
+  async function saveEdit() {
+    if (!editingId) return;
+    const n = editName.trim();
+    if (!n) return;
+    await fetch(`${API_BASE}designations/${editingId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: n }),
+    });
+    setEditingId(null);
+    setEditName("");
+    await load();
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}designations/${id}`, { method: "DELETE" });
+    if (editingId === id) {
+      setEditingId(null);
+      setEditName("");
+    }
+    await load();
+  }
+
+  const inputCls =
+    "h-8 px-2 rounded border border-border bg-background text-xs w-full";
+
+  return (
+    <div className="space-y-4">
+      <div className="border border-border rounded p-4">
+        <div className="text-xs font-medium mb-3">Add Designation</div>
+        <div className="flex gap-2">
+          <input
+            className={inputCls}
+            placeholder="e.g. Site Engineer, Project Manager"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void add();
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => void add()}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background whitespace-nowrap"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+
+      <div className="border border-border rounded overflow-hidden">
+        <table className="w-full text-xs">
+          <thead className="bg-muted">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Name</th>
+              <th className="px-3 py-2 w-32"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td
+                  colSpan={2}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
+                  No designations yet.
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-3 py-2">
+                  {editingId === r.id ? (
+                    <input
+                      autoFocus
+                      className={inputCls}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void saveEdit();
+                        if (e.key === "Escape") {
+                          setEditingId(null);
+                          setEditName("");
+                        }
+                      }}
+                    />
+                  ) : (
+                    r.name
+                  )}
+                </td>
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  {editingId === r.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void saveEdit()}
+                        className="text-[11px] px-2 py-1 rounded border border-foreground bg-foreground text-background mr-1"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditName("");
+                        }}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(r.id);
+                          setEditName(r.name);
+                        }}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted mr-1"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void remove(r.id)}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-destructive"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 function EmployeeMaster() {
   const [rows, setRows] = useState<Employee[]>([]);
@@ -2235,12 +2410,24 @@ function EmployeeMaster() {
     designation: "",
     phone: "",
     email: "",
+    officialEmail: "",
+    personalEmail: "",
     address: "",
     joinDate: "",
     notes: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [designations, setDesignations] = useState<Designation[]>([]);
+
+  useEffect(() => {
+    fetch(`${API_BASE}designations`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => {
+        if (Array.isArray(d)) setDesignations(d as Designation[]);
+      })
+      .catch(() => {});
+  }, []);
 
   function refresh() {
     fetch(`${API_BASE}employees`)
@@ -2274,6 +2461,8 @@ function EmployeeMaster() {
         designation: "",
         phone: "",
         email: "",
+        officialEmail: "",
+        personalEmail: "",
         address: "",
         joinDate: "",
         notes: "",
@@ -2302,9 +2491,9 @@ function EmployeeMaster() {
 
   const fieldDefs: { key: keyof Omit<Employee, "id">; label: string; type?: string }[] = [
     { key: "name", label: "Name" },
-    { key: "designation", label: "Designation" },
     { key: "phone", label: "Phone" },
-    { key: "email", label: "Email" },
+    { key: "officialEmail", label: "Official email", type: "email" },
+    { key: "personalEmail", label: "Personal email", type: "email" },
     { key: "joinDate", label: "Join date", type: "date" },
     { key: "address", label: "Address" },
   ];
@@ -2317,6 +2506,25 @@ function EmployeeMaster() {
       >
         <div className="text-sm font-medium">Add new employee</div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Designation
+            </span>
+            <select
+              value={form.designation}
+              onChange={(e) =>
+                setForm((s) => ({ ...s, designation: e.target.value }))
+              }
+              className="h-9 px-2 rounded border border-border bg-background text-sm"
+            >
+              <option value="">— Select —</option>
+              {designations.map((d) => (
+                <option key={d.id} value={d.name}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
           {fieldDefs.map((f) => (
             <label key={f.key} className="flex flex-col gap-1">
               <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -2357,13 +2565,14 @@ function EmployeeMaster() {
       </form>
 
       <div className="border border-border rounded-md overflow-x-auto">
-        <table className="w-full text-sm min-w-[900px]">
+        <table className="w-full text-sm min-w-[1100px]">
           <thead className="bg-muted">
             <tr>
               <th className="text-left px-3 py-2 font-medium">Name</th>
               <th className="text-left px-3 py-2 font-medium">Designation</th>
               <th className="text-left px-3 py-2 font-medium">Phone</th>
-              <th className="text-left px-3 py-2 font-medium">Email</th>
+              <th className="text-left px-3 py-2 font-medium">Official email</th>
+              <th className="text-left px-3 py-2 font-medium">Personal email</th>
               <th className="text-left px-3 py-2 font-medium">Join date</th>
               <th className="text-left px-3 py-2 font-medium">Address</th>
               <th className="text-left px-3 py-2 font-medium">Notes</th>
@@ -2374,7 +2583,7 @@ function EmployeeMaster() {
             {rows.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   className="px-3 py-6 text-center text-muted-foreground text-xs"
                 >
                   No employees yet.
@@ -2383,12 +2592,43 @@ function EmployeeMaster() {
             ) : (
               rows.map((emp) => (
                 <tr key={emp.id} className="border-t border-border align-top">
+                  <td className="px-2 py-1">
+                    <input
+                      defaultValue={emp.name}
+                      onBlur={(e) => {
+                        const v = e.target.value;
+                        if (v !== emp.name) update(emp.id, { name: v });
+                      }}
+                      className="w-full h-8 px-2 rounded border border-transparent hover:border-border focus:border-border bg-transparent text-sm"
+                    />
+                  </td>
+                  <td className="px-2 py-1">
+                    <select
+                      value={emp.designation}
+                      onChange={(e) =>
+                        update(emp.id, { designation: e.target.value })
+                      }
+                      className="w-full h-8 px-2 rounded border border-transparent hover:border-border focus:border-border bg-transparent text-sm"
+                    >
+                      <option value="">—</option>
+                      {designations.map((d) => (
+                        <option key={d.id} value={d.name}>
+                          {d.name}
+                        </option>
+                      ))}
+                      {emp.designation &&
+                        !designations.some((d) => d.name === emp.designation) && (
+                          <option value={emp.designation}>
+                            {emp.designation}
+                          </option>
+                        )}
+                    </select>
+                  </td>
                   {(
                     [
-                      "name",
-                      "designation",
                       "phone",
-                      "email",
+                      "officialEmail",
+                      "personalEmail",
                       "joinDate",
                       "address",
                       "notes",
@@ -2396,7 +2636,13 @@ function EmployeeMaster() {
                   ).map((k) => (
                     <td key={k} className="px-2 py-1">
                       <input
-                        type={k === "joinDate" ? "date" : "text"}
+                        type={
+                          k === "joinDate"
+                            ? "date"
+                            : k === "officialEmail" || k === "personalEmail"
+                              ? "email"
+                              : "text"
+                        }
                         defaultValue={emp[k]}
                         onBlur={(e) => {
                           const v = e.target.value;
