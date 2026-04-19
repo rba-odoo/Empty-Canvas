@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/site-photos/"
+title = "Site Photos (Mobile Demo)"
+version = "1.0.0"
+id = "artifacts/site-photos"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/site-photos/" ]
+localPort = 22840
+
+[services.development]
+run = "pnpm --filter @workspace/site-photos run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/site-photos", "run", "build" ]
+publicDir = "artifacts/site-photos/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22840"
+BASE_PATH = "/site-photos/"
