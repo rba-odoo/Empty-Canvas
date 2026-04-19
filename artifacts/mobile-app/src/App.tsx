@@ -46,6 +46,55 @@ const TABS: { key: TabKey; label: string; icon: JSX.Element }[] = [
   },
 ];
 
+function HomeScreen() {
+  const today = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return (
+    <div className="flex-1 flex flex-col px-5 pt-6">
+      <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+        {today}
+      </div>
+      <h2 className="mt-1 text-2xl font-semibold text-slate-900">
+        Welcome back
+      </h2>
+      <p className="mt-1 text-sm text-slate-500">
+        Your workspace is ready. Pick a section from the menu below to get
+        started.
+      </p>
+
+      <div className="mt-8 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-5 py-10 text-center">
+        <div className="mx-auto h-12 w-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#64748b"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+        </div>
+        <div className="mt-3 text-sm font-medium text-slate-700">
+          Nothing here yet
+        </div>
+        <div className="mt-1 text-xs text-slate-500">
+          Content for this screen will appear here.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EmptyTab({ title }: { title: string }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
@@ -90,7 +139,11 @@ export default function App() {
         </header>
 
         <main className="flex-1 flex flex-col pb-24">
-          <EmptyTab title={activeTab.label} />
+          {active === "billings" ? (
+            <HomeScreen />
+          ) : (
+            <EmptyTab title={activeTab.label} />
+          )}
         </main>
 
         <nav className="fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none">
