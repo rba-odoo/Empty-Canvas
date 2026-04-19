@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
+import { GstNoField, useGstStates, lookupStateByGst } from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -1954,6 +1955,7 @@ function PartyBlock({
 }) {
   const inp =
     "w-full px-2 py-1 text-[12px] rounded border border-border bg-background outline-none focus:ring-1 focus:ring-ring";
+  const gstStates = useGstStates();
   return (
     <div className="p-3 flex flex-col gap-2">
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
@@ -1972,11 +1974,23 @@ function PartyBlock({
         onChange={(e) => onChange({ ...value, address: e.target.value })}
         className={inp + " resize-y"}
       />
+      <GstNoField
+        value={value.gstin}
+        onChange={(v) => {
+          const next = { ...value, gstin: v };
+          const m = lookupStateByGst(v, gstStates);
+          if (m) {
+            next.state = m.name;
+            next.code = m.code;
+          }
+          onChange(next);
+        }}
+      />
       <div className="grid grid-cols-2 gap-2">
         <input
-          placeholder="GSTIN"
-          value={value.gstin}
-          onChange={(e) => onChange({ ...value, gstin: e.target.value })}
+          placeholder="State"
+          value={value.state}
+          onChange={(e) => onChange({ ...value, state: e.target.value })}
           className={inp}
         />
         <input
@@ -1986,12 +2000,6 @@ function PartyBlock({
           className={inp}
         />
       </div>
-      <input
-        placeholder="State"
-        value={value.state}
-        onChange={(e) => onChange({ ...value, state: e.target.value })}
-        className={inp}
-      />
     </div>
   );
 }
@@ -2741,12 +2749,13 @@ export function CompaniesMaster() {
           value={draft.panNo}
           onChange={(e) => setDraft({ ...draft, panNo: e.target.value })}
         />
-        <input
-          className={`${inputCls} col-span-2`}
-          placeholder="GST No."
-          value={draft.gstNo}
-          onChange={(e) => setDraft({ ...draft, gstNo: e.target.value })}
-        />
+        <div className="col-span-2">
+          <GstNoField
+            value={draft.gstNo}
+            onChange={(v) => setDraft({ ...draft, gstNo: v })}
+            showStateName={false}
+          />
+        </div>
         <button
           type="button"
           onClick={() => void add()}
@@ -2810,12 +2819,10 @@ export function CompaniesMaster() {
                           />
                         </td>
                         <td className="px-2 py-1">
-                          <input
-                            className={inputCls}
+                          <GstNoField
                             value={edit.gstNo}
-                            onChange={(e) =>
-                              setEdit({ ...edit, gstNo: e.target.value })
-                            }
+                            onChange={(v) => setEdit({ ...edit, gstNo: v })}
+                            showStateName={false}
                           />
                         </td>
                         <td className="px-2 py-1 text-right">
