@@ -1133,30 +1133,32 @@ function App() {
         <>
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-5xl mx-auto">
-            <div className="flex items-center gap-3 flex-wrap mb-5 border-b border-border pb-3">
-              {MASTERS_GROUPS.map((group, gi) => (
-                <Fragment key={group.label}>
-                  {gi > 0 && (
-                    <span className="h-5 w-px bg-border" aria-hidden />
-                  )}
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="flex flex-col gap-2 mb-5 border-b border-border pb-3">
+              {MASTERS_GROUPS.map((group) => (
+                <div
+                  key={group.label}
+                  className="flex items-center gap-2 flex-wrap"
+                >
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground w-28 shrink-0">
                     {group.label}
                   </span>
-                  {group.tabs.map(({ key, label }) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setMastersTab(key)}
-                      className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
-                        mastersTab === key
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </Fragment>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {group.tabs.map(({ key, label }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setMastersTab(key)}
+                        className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
+                          mastersTab === key
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
             {mastersTab === "contractorNew" && <Contractors mode="form" />}
