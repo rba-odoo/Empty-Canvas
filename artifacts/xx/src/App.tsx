@@ -1012,7 +1012,7 @@ function App() {
               [
                 ["design", "Design"],
                 ["masters", "Masters"],
-                ["pm", "Project Management"],
+                ["pm", "Project Details"],
                 ["finance", "Finance"],
               ] as [Screen, string][]
             ).map(([key, label]) => (

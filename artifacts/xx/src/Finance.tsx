@@ -298,7 +298,7 @@ function ClientPaymentEntries() {
   if (projects.length === 0) {
     return (
       <div className="text-xs text-muted-foreground">
-        No projects yet. Create projects in the Project Management tab first.
+        No projects yet. Create projects in the Project Details tab first.
       </div>
     );
   }
@@ -1197,7 +1197,7 @@ function ContractorBillEntries() {
   if (projects.length === 0) {
     return (
       <div className="text-xs text-muted-foreground">
-        No projects yet. Create projects in the Project Management tab first.
+        No projects yet. Create projects in the Project Details tab first.
       </div>
     );
   }
