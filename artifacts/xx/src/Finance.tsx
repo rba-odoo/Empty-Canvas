@@ -1638,6 +1638,14 @@ function numberToWordsIN(n: number): string {
   return out.trim();
 }
 
+type PartyBank = {
+  name: string;
+  acNo: string;
+  ifsc: string;
+  bank: string;
+  branch: string;
+};
+
 type PartyOption = {
   id: string;
   label: string;
@@ -1649,6 +1657,7 @@ type PartyOption = {
     state: string;
     code: string;
   };
+  bank?: PartyBank;
 };
 
 function BillInvoiceForm() {
@@ -1704,6 +1713,13 @@ function BillInvoiceForm() {
                 gstin,
                 state: m?.name ?? String(d.state ?? ""),
                 code: m?.code ?? "",
+              },
+              bank: {
+                name: String(d.bankAccountName ?? ""),
+                acNo: String(d.bankAccountNo ?? ""),
+                ifsc: String(d.bankIfsc ?? ""),
+                bank: String(d.bankName ?? ""),
+                branch: String(d.bankBranch ?? ""),
               },
             };
           }),
@@ -1835,6 +1851,9 @@ function BillInvoiceForm() {
             onChange={setShipTo}
             options={contractorOptions}
             optionLabel="Select Contractor"
+            onSelectOption={(opt) => {
+              if (opt?.bank) setBank(opt.bank);
+            }}
           />
         </div>
       </div>
@@ -2038,6 +2057,7 @@ function PartyBlock({
   onChange,
   options,
   optionLabel = "Select",
+  onSelectOption,
 }: {
   title: string;
   value: {
@@ -2051,6 +2071,7 @@ function PartyBlock({
   onChange: (v: typeof value) => void;
   options?: PartyOption[];
   optionLabel?: string;
+  onSelectOption?: (opt: PartyOption | null) => void;
 }) {
   const inp =
     "w-full px-2 py-1 text-[12px] rounded border border-border bg-background outline-none focus:ring-1 focus:ring-ring";
@@ -2067,8 +2088,9 @@ function PartyBlock({
           onChange={(e) => {
             const id = e.target.value;
             setSelectedId(id);
-            const opt = options.find((o) => o.id === id);
+            const opt = options.find((o) => o.id === id) ?? null;
             if (opt) onChange(opt.fill);
+            onSelectOption?.(opt);
           }}
           className={inp}
         >
