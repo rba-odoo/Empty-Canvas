@@ -1676,10 +1676,71 @@ function BillFormTab({
 }) {
   const fieldCls =
     "h-9 px-2 rounded border border-border bg-background text-sm w-full";
+  const gstStates = useGstStates();
+  const [companies, setCompanies] = useState<
+    { id: string; name: string; data: Record<string, unknown> }[]
+  >([]);
+  const [selectedBillToId, setSelectedBillToId] = useState("");
+  useEffect(() => {
+    fetch(`${API_BASE}companies`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        setCompanies(
+          rows.map((d: Record<string, unknown>) => ({
+            id: String(d.id ?? ""),
+            name: String(d.name ?? ""),
+            data: d,
+          })),
+        );
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="p-6 flex flex-col gap-4">
       <div className="flex flex-wrap gap-4">
+        <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Bill to Party
+          </span>
+          <select
+            value={selectedBillToId}
+            onChange={(e) => {
+              const id = e.target.value;
+              setSelectedBillToId(id);
+              if (!id) return;
+              const c = companies.find((x) => x.id === id);
+              if (!c) return;
+              const d = c.data;
+              const gstin = String(d.gstNo ?? "");
+              const m = lookupStateByGst(gstin, gstStates);
+              setBillData((prev) => ({
+                ...prev,
+                header: {
+                  ...prev.header,
+                  state: m?.name ?? String(d.state ?? ""),
+                },
+                billTo: {
+                  name: String(d.name ?? ""),
+                  address: String(d.address ?? ""),
+                  pincode: String(d.pincode ?? ""),
+                  gstin,
+                  state: m?.name ?? String(d.state ?? ""),
+                  code: m?.code ?? "",
+                },
+              }));
+            }}
+            className={fieldCls}
+          >
+            <option value="">Select bill to party…</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Bill Type
@@ -1971,66 +2032,6 @@ function BillInvoiceForm({
       ...value,
       bank: typeof next === "function" ? (next as (b: BankDetails) => BankDetails)(value.bank) : next,
     });
-  const [companyOptions, setCompanyOptions] = useState<PartyOption[]>([]);
-  const [contractorOptions, setContractorOptions] = useState<PartyOption[]>([]);
-  const gstStates = useGstStates();
-  useEffect(() => {
-    fetch(`${API_BASE}companies`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (!Array.isArray(rows)) return;
-        setCompanyOptions(
-          rows.map((d: Record<string, unknown>) => {
-            const gstin = String(d.gstNo ?? "");
-            const m = lookupStateByGst(gstin, gstStates);
-            return {
-              id: String(d.id ?? ""),
-              label: String(d.name ?? ""),
-              fill: {
-                name: String(d.name ?? ""),
-                address: String(d.address ?? ""),
-                pincode: String(d.pincode ?? ""),
-                gstin,
-                state: m?.name ?? String(d.state ?? ""),
-                code: m?.code ?? "",
-              },
-            };
-          }),
-        );
-      })
-      .catch(() => {});
-    fetch(`${API_BASE}contractors`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (!Array.isArray(rows)) return;
-        setContractorOptions(
-          rows.map((d: Record<string, unknown>) => {
-            const gstin = String(d.gstNo ?? "");
-            const m = lookupStateByGst(gstin, gstStates);
-            return {
-              id: String(d.id ?? ""),
-              label: String(d.name ?? ""),
-              fill: {
-                name: String(d.name ?? ""),
-                address: String(d.address ?? ""),
-                pincode: String(d.pincode ?? ""),
-                gstin,
-                state: m?.name ?? String(d.state ?? ""),
-                code: m?.code ?? "",
-              },
-              bank: {
-                name: String(d.bankAccountName ?? ""),
-                acNo: String(d.bankAccountNo ?? ""),
-                ifsc: String(d.bankIfsc ?? ""),
-                bank: String(d.bankName ?? ""),
-                branch: String(d.bankBranch ?? ""),
-              },
-            };
-          }),
-        );
-      })
-      .catch(() => {});
-  }, [gstStates]);
 
   useEffect(() => {
     type Group = { jobCode: string; uom: string; qty: number };
@@ -2169,19 +2170,12 @@ function BillInvoiceForm({
           title="Bill to Party"
           value={billTo}
           onChange={setBillTo}
-          options={companyOptions}
-          optionLabel="Select Entity"
         />
         <div className="border-l border-border">
           <PartyBlock
             title="Ship to Party"
             value={shipTo}
             onChange={setShipTo}
-            options={contractorOptions}
-            optionLabel="Select Contractor"
-            onSelectOption={(opt) => {
-              if (opt?.bank) setBank(opt.bank);
-            }}
           />
         </div>
       </div>
