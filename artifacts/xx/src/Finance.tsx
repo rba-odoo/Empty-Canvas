@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
+import { downloadBillPdf } from "./billPdf";
 import {
   GstNoField,
   PanField,
@@ -1435,6 +1436,31 @@ function ContractorBillEntries() {
                             </td>
                             <td className="px-3 py-2 text-right">
                               <div className="flex gap-1 justify-end">
+                                {b.status === "submitted" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void downloadBillPdf(
+                                        b.payload ?? {},
+                                        {
+                                          billId: b.id,
+                                          billDate: b.date,
+                                          contractorName: contractorName(
+                                            b.contractorId,
+                                          ),
+                                          billTypeName: billTypeName(
+                                            b.billTypeId,
+                                          ),
+                                          projectName: fullName,
+                                        },
+                                        `bill-${b.date || b.id}.pdf`,
+                                      )
+                                    }
+                                    className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                                  >
+                                    PDF
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => openEditBill(b)}
