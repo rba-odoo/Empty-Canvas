@@ -94,6 +94,11 @@ export default function Contractors({
   >(null);
   const [newContractor, setNewContractor] =
     useState<Omit<Contractor, "id">>(EMPTY_CONTRACTOR);
+  const [newGstState, setNewGstState] = useState("");
+  const [newGstSuffix, setNewGstSuffix] = useState("");
+  const [gstSegs, setGstSegs] = useState<
+    Record<string, { state: string; suffix: string }>
+  >({});
 
   const patchTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
@@ -118,14 +123,16 @@ export default function Contractors({
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
         if (Array.isArray(rows)) {
-          setContractors(
-            (rows as Partial<Contractor>[]).map((r) => ({
-              ...EMPTY_CONTRACTOR,
-              ...r,
-              id: String(r.id ?? ""),
-              extraPhones: Array.isArray(r.extraPhones) ? r.extraPhones : [],
-            })),
-          );
+          const list = (rows as Partial<Contractor>[]).map((r) => ({
+            ...EMPTY_CONTRACTOR,
+            ...r,
+            id: String(r.id ?? ""),
+            extraPhones: Array.isArray(r.extraPhones) ? r.extraPhones : [],
+          }));
+          setContractors(list);
+          const segs: Record<string, { state: string; suffix: string }> = {};
+          for (const c of list) segs[c.id] = parseGstSegments(c.gstNo);
+          setGstSegs(segs);
         }
       })
       .catch(() => {});
@@ -146,13 +153,26 @@ export default function Contractors({
   function addContractor() {
     const name = newContractor.name.trim();
     if (!name) return;
+    const id = `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const gstNo = composeGstFromSegments(
+      newGstState,
+      newContractor.panNo,
+      newGstSuffix,
+    );
     const row: Contractor = {
       ...newContractor,
+      gstNo,
       name,
-      id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      id,
     };
     setContractors((prev) => [...prev, row]);
+    setGstSegs((prev) => ({
+      ...prev,
+      [id]: { state: newGstState, suffix: newGstSuffix },
+    }));
     setNewContractor(EMPTY_CONTRACTOR);
+    setNewGstState("");
+    setNewGstSuffix("");
     fetch(`${API_BASE}contractors`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -267,48 +287,18 @@ export default function Contractors({
                     }
                   />
                 ) : f.key === "gstNo" ? (
-                  (() => {
-                    const seg = parseGstSegments(newContractor.gstNo);
-                    return (
-                      <EntityGstField
-                        state={seg.state}
-                        suffix={seg.suffix}
-                        pan={newContractor.panNo}
-                        onStateChange={(v) =>
-                          setNewContractor((c) => ({
-                            ...c,
-                            gstNo: composeGstFromSegments(
-                              v,
-                              c.panNo,
-                              parseGstSegments(c.gstNo).suffix,
-                            ),
-                          }))
-                        }
-                        onSuffixChange={(v) =>
-                          setNewContractor((c) => ({
-                            ...c,
-                            gstNo: composeGstFromSegments(
-                              parseGstSegments(c.gstNo).state,
-                              c.panNo,
-                              v,
-                            ),
-                          }))
-                        }
-                      />
-                    );
-                  })()
+                  <EntityGstField
+                    state={newGstState}
+                    suffix={newGstSuffix}
+                    pan={newContractor.panNo}
+                    onStateChange={setNewGstState}
+                    onSuffixChange={setNewGstSuffix}
+                  />
                 ) : f.key === "panNo" ? (
                   <PanField
                     value={newContractor.panNo}
                     onChange={(v) =>
-                      setNewContractor((c) => {
-                        const seg = parseGstSegments(c.gstNo);
-                        return {
-                          ...c,
-                          panNo: v,
-                          gstNo: composeGstFromSegments(seg.state, v, seg.suffix),
-                        };
-                      })
+                      setNewContractor((c) => ({ ...c, panNo: v }))
                     }
                     onEnter={addContractor}
                   />
@@ -526,34 +516,55 @@ export default function Contractors({
                               />
                             ) : f.key === "gstNo" ? (
                               (() => {
-                                const seg = parseGstSegments(c.gstNo);
+                                const seg = gstSegs[c.id] ?? {
+                                  state: "",
+                                  suffix: "",
+                                };
                                 return (
                                   <EntityGstField
                                     state={seg.state}
                                     suffix={seg.suffix}
                                     pan={c.panNo}
-                                    onStateChange={(v) =>
-                                      updateContractor(
-                                        c.id,
-                                        "gstNo",
-                                        composeGstFromSegments(
-                                          v,
-                                          c.panNo,
-                                          parseGstSegments(c.gstNo).suffix,
+                                    onStateChange={(v) => {
+                                      const next = { ...seg, state: v };
+                                      setGstSegs((p) => ({
+                                        ...p,
+                                        [c.id]: next,
+                                      }));
+                                      const gstNo = composeGstFromSegments(
+                                        v,
+                                        c.panNo,
+                                        seg.suffix,
+                                      );
+                                      setContractors((prev) =>
+                                        prev.map((x) =>
+                                          x.id === c.id ? { ...x, gstNo } : x,
                                         ),
-                                      )
-                                    }
-                                    onSuffixChange={(v) =>
-                                      updateContractor(
-                                        c.id,
-                                        "gstNo",
-                                        composeGstFromSegments(
-                                          parseGstSegments(c.gstNo).state,
-                                          c.panNo,
-                                          v,
+                                      );
+                                      debouncedPatch(`contractors/${c.id}`, {
+                                        gstNo,
+                                      });
+                                    }}
+                                    onSuffixChange={(v) => {
+                                      const next = { ...seg, suffix: v };
+                                      setGstSegs((p) => ({
+                                        ...p,
+                                        [c.id]: next,
+                                      }));
+                                      const gstNo = composeGstFromSegments(
+                                        seg.state,
+                                        c.panNo,
+                                        v,
+                                      );
+                                      setContractors((prev) =>
+                                        prev.map((x) =>
+                                          x.id === c.id ? { ...x, gstNo } : x,
                                         ),
-                                      )
-                                    }
+                                      );
+                                      debouncedPatch(`contractors/${c.id}`, {
+                                        gstNo,
+                                      });
+                                    }}
                                   />
                                 );
                               })()
@@ -561,29 +572,25 @@ export default function Contractors({
                               <PanField
                                 value={c.panNo}
                                 onChange={(v) => {
-                                  const seg = parseGstSegments(c.gstNo);
+                                  const seg = gstSegs[c.id] ?? {
+                                    state: "",
+                                    suffix: "",
+                                  };
+                                  const gstNo = composeGstFromSegments(
+                                    seg.state,
+                                    v,
+                                    seg.suffix,
+                                  );
                                   setContractors((prev) =>
                                     prev.map((x) =>
                                       x.id === c.id
-                                        ? {
-                                            ...x,
-                                            panNo: v,
-                                            gstNo: composeGstFromSegments(
-                                              seg.state,
-                                              v,
-                                              seg.suffix,
-                                            ),
-                                          }
+                                        ? { ...x, panNo: v, gstNo }
                                         : x,
                                     ),
                                   );
                                   debouncedPatch(`contractors/${c.id}`, {
                                     panNo: v,
-                                    gstNo: composeGstFromSegments(
-                                      seg.state,
-                                      v,
-                                      seg.suffix,
-                                    ),
+                                    gstNo,
                                   });
                                 }}
                               />
