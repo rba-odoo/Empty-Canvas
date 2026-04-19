@@ -2717,6 +2717,7 @@ type EmpCred = {
   password: string;
   dirty: boolean;
   saving: boolean;
+  editing: boolean;
   error?: string;
 };
 
@@ -2741,10 +2742,11 @@ function CredentialsTab() {
       const desired = defaultUsername(e.name);
       const usernameMismatch = !!u && u.username !== desired;
       next[e.id] = {
-        username: desired,
+        username: u?.username ?? desired,
         password: u?.password ?? "",
         dirty: !u || usernameMismatch,
         saving: false,
+        editing: false,
       };
     }
     setCreds(next);
@@ -2810,7 +2812,15 @@ function CredentialsTab() {
     });
     setCreds((s) => ({
       ...s,
-      [empId]: { username: "", password: "", dirty: false, saving: false },
+      [empId]: {
+        username: defaultUsername(
+          employees.find((e) => e.id === empId)?.name ?? "",
+        ),
+        password: "",
+        dirty: false,
+        saving: false,
+        editing: false,
+      },
     }));
   }
 
@@ -2856,9 +2866,20 @@ function CredentialsTab() {
                       {emp.designation || "—"}
                     </td>
                     <td className="px-2 py-1">
-                      <div className="h-8 px-2 flex items-center rounded border border-border bg-muted/40 text-sm font-mono">
-                        {defaultUsername(emp.name) || "—"}
-                      </div>
+                      {c.editing ? (
+                        <input
+                          value={c.username}
+                          onChange={(e) =>
+                            setField(emp.id, "username", e.target.value)
+                          }
+                          autoComplete="off"
+                          className="w-full h-8 px-2 rounded border border-border bg-background text-sm font-mono"
+                        />
+                      ) : (
+                        <div className="h-8 px-2 flex items-center rounded border border-border bg-muted/40 text-sm font-mono">
+                          {c.username || defaultUsername(emp.name) || "—"}
+                        </div>
+                      )}
                     </td>
                     <td className="px-2 py-1">
                       <div className="flex items-center gap-2">
@@ -2888,6 +2909,18 @@ function CredentialsTab() {
                       )}
                     </td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCreds((s) => ({
+                            ...s,
+                            [emp.id]: { ...s[emp.id], editing: !s[emp.id].editing },
+                          }))
+                        }
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted mr-1"
+                      >
+                        {c.editing ? "Lock" : "Edit"}
+                      </button>
                       <button
                         type="button"
                         disabled={!c.dirty || c.saving}
