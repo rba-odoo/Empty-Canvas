@@ -1182,6 +1182,18 @@ function ContractorBillEntries() {
       .reduce((s, b) => s + (Number(b.amount) || 0), 0);
   }
 
+  function draftTotalFor(projectId: string) {
+    return bills
+      .filter((b) => b.projectId === projectId && b.status !== "submitted")
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+  }
+
+  function submittedTotalFor(projectId: string) {
+    return bills
+      .filter((b) => b.projectId === projectId && b.status === "submitted")
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+  }
+
   function projectBills(projectId: string) {
     return bills.filter((b) => b.projectId === projectId);
   }
@@ -1280,6 +1292,8 @@ function ContractorBillEntries() {
           `${p.clientFirstName} ${p.clientLastName}`.trim() ||
           "(unnamed client)";
         const total = totalFor(p.id);
+        const draftTotal = draftTotalFor(p.id);
+        const submittedTotal = submittedTotalFor(p.id);
         const list = projectBills(p.id);
         return (
           <div key={p.id} className="rounded-md border border-border bg-card">
@@ -1429,18 +1443,44 @@ function ContractorBillEntries() {
                         ))
                       )}
                       {list.length > 0 && (
-                        <tr className="border-t border-border bg-muted/40">
-                          <td
-                            className="px-3 py-2 font-medium"
-                            colSpan={3}
-                          >
-                            Total
-                          </td>
-                          <td className="px-3 py-2 text-right font-medium tabular-nums">
-                            {total.toFixed(2)}
-                          </td>
-                          <td colSpan={2}></td>
-                        </tr>
+                        <>
+                          <tr className="border-t border-border bg-muted/30">
+                            <td
+                              className="px-3 py-2 text-muted-foreground"
+                              colSpan={3}
+                            >
+                              Draft Total
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
+                              {draftTotal.toFixed(2)}
+                            </td>
+                            <td colSpan={2}></td>
+                          </tr>
+                          <tr className="border-t border-border bg-muted/30">
+                            <td
+                              className="px-3 py-2 text-muted-foreground"
+                              colSpan={3}
+                            >
+                              Submitted Total
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">
+                              {submittedTotal.toFixed(2)}
+                            </td>
+                            <td colSpan={2}></td>
+                          </tr>
+                          <tr className="border-t border-border bg-muted/40">
+                            <td
+                              className="px-3 py-2 font-medium"
+                              colSpan={3}
+                            >
+                              Total
+                            </td>
+                            <td className="px-3 py-2 text-right font-medium tabular-nums">
+                              {total.toFixed(2)}
+                            </td>
+                            <td colSpan={2}></td>
+                          </tr>
+                        </>
                       )}
                     </tbody>
                   </table>
