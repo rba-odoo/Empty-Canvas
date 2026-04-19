@@ -1129,7 +1129,7 @@ function App() {
       {screen === "finance" ? (
         <Finance />
       ) : screen === "mobileApp" ? (
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6" />
+        <MobileAppScreen />
       ) : screen === "pm" ? (
         <ProjectManagement />
       ) : screen === "masters" ? (
@@ -2205,6 +2205,253 @@ function DimInput({
         }`}
       />
     </label>
+  );
+}
+
+type MobileUser = {
+  id: string;
+  username: string;
+  password: string;
+  label: string;
+};
+
+function MobileAppScreen() {
+  const [tab, setTab] = useState<"credentials">("credentials");
+  return (
+    <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+      <div className="max-w-3xl mx-auto">
+        <div className="flex items-center gap-2 mb-5 border-b border-border pb-3">
+          {(
+            [["credentials", "Credentials"]] as [typeof tab, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setTab(key)}
+              className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
+                tab === key
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === "credentials" && <CredentialsTab />}
+      </div>
+    </div>
+  );
+}
+
+function CredentialsTab() {
+  const [users, setUsers] = useState<MobileUser[]>([]);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [label, setLabel] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [showPw, setShowPw] = useState<Record<string, boolean>>({});
+
+  function refresh() {
+    fetch(`${API_BASE}mobile-users`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setUsers(rows as MobileUser[]);
+      })
+      .catch(() => {});
+  }
+
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!username.trim() || !password) {
+      setError("Username and password are required");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}mobile-users`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+          label: label.trim(),
+        }),
+      });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        throw new Error(j.error || "Failed to add user");
+      }
+      setUsername("");
+      setPassword("");
+      setLabel("");
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}mobile-users/${id}`, { method: "DELETE" });
+    refresh();
+  }
+
+  async function update(id: string, patch: Partial<MobileUser>) {
+    await fetch(`${API_BASE}mobile-users/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    refresh();
+  }
+
+  return (
+    <div className="space-y-6">
+      <form
+        onSubmit={add}
+        className="rounded-md border border-border bg-card p-4 space-y-3"
+      >
+        <div className="text-sm font-medium">Add new credential</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Username
+            </span>
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="off"
+              className="h-9 px-2 rounded border border-border bg-background text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Password
+            </span>
+            <input
+              type="text"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="off"
+              className="h-9 px-2 rounded border border-border bg-background text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Label (optional)
+            </span>
+            <input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              placeholder="e.g. Site engineer"
+              className="h-9 px-2 rounded border border-border bg-background text-sm"
+            />
+          </label>
+        </div>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={loading}
+            className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-50"
+          >
+            {loading ? "Adding…" : "Add user"}
+          </button>
+        </div>
+      </form>
+
+      <div className="border border-border rounded-md overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-muted">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Username</th>
+              <th className="text-left px-3 py-2 font-medium">Password</th>
+              <th className="text-left px-3 py-2 font-medium">Label</th>
+              <th className="px-3 py-2 w-32"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={4}
+                  className="px-3 py-6 text-center text-muted-foreground text-xs"
+                >
+                  No credentials yet.
+                </td>
+              </tr>
+            ) : (
+              users.map((u) => (
+                <tr key={u.id} className="border-t border-border">
+                  <td className="px-3 py-2">
+                    <input
+                      defaultValue={u.username}
+                      onBlur={(e) => {
+                        const v = e.target.value.trim();
+                        if (v && v !== u.username) update(u.id, { username: v });
+                      }}
+                      className="w-full h-8 px-2 rounded border border-transparent hover:border-border focus:border-border bg-transparent text-sm"
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type={showPw[u.id] ? "text" : "password"}
+                        defaultValue={u.password}
+                        onBlur={(e) => {
+                          const v = e.target.value;
+                          if (v && v !== u.password)
+                            update(u.id, { password: v });
+                        }}
+                        className="flex-1 h-8 px-2 rounded border border-transparent hover:border-border focus:border-border bg-transparent text-sm font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowPw((s) => ({ ...s, [u.id]: !s[u.id] }))
+                        }
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        {showPw[u.id] ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      defaultValue={u.label}
+                      onBlur={(e) => {
+                        const v = e.target.value;
+                        if (v !== u.label) update(u.id, { label: v });
+                      }}
+                      className="w-full h-8 px-2 rounded border border-transparent hover:border-border focus:border-border bg-transparent text-sm"
+                    />
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void remove(u.id)}
+                      className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-destructive"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
