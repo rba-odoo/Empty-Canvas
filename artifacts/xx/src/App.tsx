@@ -2707,6 +2707,11 @@ function MobileAppScreen() {
   );
 }
 
+function defaultUsername(name: string): string {
+  const clean = name.replace(/\s+/g, "");
+  return clean ? `${clean}INT` : "";
+}
+
 type EmpCred = {
   username: string;
   password: string;
@@ -2733,10 +2738,11 @@ function CredentialsTab() {
     const next: Record<string, EmpCred> = {};
     for (const e of emps) {
       const u = users.find((x) => x.employeeId === e.id);
+      const hasExisting = !!u;
       next[e.id] = {
-        username: u?.username ?? "",
+        username: u?.username ?? defaultUsername(e.name),
         password: u?.password ?? "",
-        dirty: false,
+        dirty: !hasExisting && !!e.name.trim(),
         saving: false,
       };
     }
