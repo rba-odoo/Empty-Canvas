@@ -1056,7 +1056,7 @@ function App() {
                 ["design", "Design"],
                 ["masters", "Masters"],
                 ["pm", "Project Details"],
-                ["finance", "Finance"],
+                ["finance", "QS"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
               <button
