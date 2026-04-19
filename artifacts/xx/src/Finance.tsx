@@ -1534,6 +1534,7 @@ function ContractorBillEntries() {
               ) : newBillTab === "bill" ? (
                 <BillFormTab
                   billTypes={billTypes}
+                  contractors={contractors}
                   draft={draft}
                   setDraft={setDraft}
                   billData={billData}
@@ -1566,6 +1567,7 @@ function ContractorBillEntries() {
 
 function BillFormTab({
   billTypes,
+  contractors,
   draft,
   setDraft,
   billData,
@@ -1573,6 +1575,7 @@ function BillFormTab({
   measurements,
 }: {
   billTypes: { id: string; name: string }[];
+  contractors: ContractorLite[];
   draft: {
     date: string;
     amount: string;
@@ -1608,6 +1611,56 @@ function BillFormTab({
             {billTypes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Contractor
+          </span>
+          <select
+            value={draft.contractorId}
+            onChange={(e) => {
+              const id = e.target.value;
+              setDraft((d) => ({ ...d, contractorId: id }));
+              if (!id) return;
+              fetch(`${API_BASE}contractors`)
+                .then((r) => (r.ok ? r.json() : []))
+                .then((rows) => {
+                  if (!Array.isArray(rows)) return;
+                  const c = rows.find(
+                    (r: Record<string, unknown>) => r.id === id,
+                  );
+                  if (!c) return;
+                  setBillData((prev) => ({
+                    ...prev,
+                    header: { ...prev.header, state: String(c.state ?? "") },
+                    shipTo: {
+                      name: String(c.name ?? ""),
+                      address: String(c.address ?? ""),
+                      pincode: String(c.pincode ?? ""),
+                      gstin: String(c.gstNo ?? ""),
+                      state: String(c.state ?? ""),
+                      code: String(c.gstNo ?? "").slice(0, 2),
+                    },
+                    bank: {
+                      name: String(c.bankAccountName ?? ""),
+                      acNo: String(c.bankAccountNo ?? ""),
+                      ifsc: String(c.bankIfsc ?? ""),
+                      bank: String(c.bankName ?? ""),
+                      branch: String(c.bankBranch ?? ""),
+                    },
+                  }));
+                })
+                .catch(() => {});
+            }}
+            className={fieldCls}
+          >
+            <option value="">Select contractor…</option>
+            {contractors.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
               </option>
             ))}
           </select>
