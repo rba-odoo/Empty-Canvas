@@ -137,9 +137,7 @@ function BillPage({
       </div>
     );
   }
-  const bs = (bill.billTo.state || "").trim().toLowerCase();
-  const ss = (bill.shipTo.state || "").trim().toLowerCase();
-  const interState = !!bs && !!ss && bs !== ss;
+  const interState = false;
   let totalBeforeTax = 0;
   let totalCgst = 0;
   let totalSgst = 0;

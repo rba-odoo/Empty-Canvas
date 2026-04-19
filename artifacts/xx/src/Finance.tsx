@@ -2082,10 +2082,7 @@ function BillInvoiceForm({
     );
   }
 
-  const interState =
-    !!billTo.state &&
-    !!shipTo.state &&
-    billTo.state.trim().toLowerCase() !== shipTo.state.trim().toLowerCase();
+  const interState = false;
 
   const calc = items.map((it) => {
     const qty = num(it.qty);
