@@ -10,8 +10,9 @@ import {
   paymentCertTemplateTable,
   approvalFlowStepsTable,
   billApprovalsTable,
+  employeesTable,
 } from "@workspace/db";
-import { eq, asc } from "drizzle-orm";
+import { eq, asc, inArray } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -430,16 +431,34 @@ router.post("/contractor-bills/:billId/init-approvals", async (req, res) => {
     .from(approvalFlowStepsTable)
     .orderBy(asc(approvalFlowStepsTable.seq));
   if (steps.length === 0) return res.json({ ok: true, created: 0 });
-  const rows = steps.map((s) => ({
-    id: `${billId}_${s.seq}_${Math.random().toString(36).slice(2, 8)}`,
-    billId,
-    seq: s.seq,
-    employeeId: s.employeeId,
-    label: s.label,
-    status: "pending",
-    signedAt: "",
-    comments: "",
-  }));
+  const employeeIds = Array.from(
+    new Set(steps.map((s) => s.employeeId).filter((id) => id)),
+  );
+  const employees =
+    employeeIds.length > 0
+      ? await db
+          .select()
+          .from(employeesTable)
+          .where(inArray(employeesTable.id, employeeIds))
+      : [];
+  const desigById = new Map(
+    employees.map((e) => [e.id, (e.designation || "").trim().toLowerCase()]),
+  );
+  const now = new Date().toISOString();
+  const rows = steps.map((s) => {
+    const isQs =
+      (desigById.get(s.employeeId) || "").includes("quantity surveyor");
+    return {
+      id: `${billId}_${s.seq}_${Math.random().toString(36).slice(2, 8)}`,
+      billId,
+      seq: s.seq,
+      employeeId: s.employeeId,
+      label: s.label,
+      status: isQs ? "approved" : "pending",
+      signedAt: isQs ? now : "",
+      comments: isQs ? "Auto-approved on submission (QS)" : "",
+    };
+  });
   await db.insert(billApprovalsTable).values(rows);
   res.json({ ok: true, created: rows.length });
 });
