@@ -2730,36 +2730,34 @@ export function CompaniesMaster() {
         Entities
       </div>
 
-      <div className="grid grid-cols-12 gap-2 rounded-md border border-border bg-card p-3">
+      <div className="flex flex-wrap items-start gap-2 rounded-md border border-border bg-card p-3">
         <input
-          className={`${inputCls} col-span-3`}
+          className={`${inputCls} w-[180px]`}
           placeholder="Name *"
           value={draft.name}
           onChange={(e) => setDraft({ ...draft, name: e.target.value })}
         />
         <input
-          className={`${inputCls} col-span-4`}
+          className={`${inputCls} flex-1 min-w-[200px]`}
           placeholder="Address"
           value={draft.address}
           onChange={(e) => setDraft({ ...draft, address: e.target.value })}
         />
         <input
-          className={`${inputCls} col-span-2`}
+          className={`${inputCls} w-[140px]`}
           placeholder="PAN No."
           value={draft.panNo}
           onChange={(e) => setDraft({ ...draft, panNo: e.target.value })}
         />
-        <div className="col-span-2">
-          <GstNoField
-            value={draft.gstNo}
-            onChange={(v) => setDraft({ ...draft, gstNo: v })}
-          />
-        </div>
+        <GstNoField
+          value={draft.gstNo}
+          onChange={(v) => setDraft({ ...draft, gstNo: v })}
+        />
         <button
           type="button"
           onClick={() => void add()}
           disabled={!draft.name.trim()}
-          className="col-span-1 text-xs px-2 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+          className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40 self-start"
         >
           Add
         </button>
@@ -2777,7 +2775,7 @@ export function CompaniesMaster() {
                 <th className="text-left px-3 py-2 font-medium w-32">
                   PAN No.
                 </th>
-                <th className="text-left px-3 py-2 font-medium w-32">
+                <th className="text-left px-3 py-2 font-medium w-[360px]">
                   GST No.
                 </th>
                 <th className="px-3 py-2 w-32"></th>
