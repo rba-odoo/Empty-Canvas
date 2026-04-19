@@ -36,6 +36,72 @@ export function useGstStates(): GstState[] {
   return states;
 }
 
+export function IndianStateSelect({
+  value,
+  onChange,
+  className,
+  placeholder = "— Select state —",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+  placeholder?: string;
+}) {
+  const states = useGstStates();
+  return (
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={
+        className ??
+        "px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      }
+    >
+      <option value="">{placeholder}</option>
+      {states.map((s) => (
+        <option key={s.code} value={s.name}>
+          {s.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function PincodeInput({
+  value,
+  onChange,
+  className,
+  placeholder = "6 digits",
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+  placeholder?: string;
+}) {
+  const v = (value || "").replace(/[^0-9]/g, "").slice(0, 6);
+  return (
+    <span className="inline-flex items-center gap-2">
+      <input
+        type="text"
+        inputMode="numeric"
+        maxLength={6}
+        value={v}
+        onChange={(e) =>
+          onChange(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))
+        }
+        placeholder={placeholder}
+        className={
+          className ??
+          "px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring w-[110px] font-mono tracking-wider"
+        }
+      />
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {v.length}/6
+      </span>
+    </span>
+  );
+}
+
 export function lookupStateByGst(
   gst: string,
   states: GstState[],

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { GstNoField, PanField } from "./gst";
+import { GstNoField, PanField, IndianStateSelect, PincodeInput } from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -7,6 +7,8 @@ type Contractor = {
   id: string;
   name: string;
   address: string;
+  state: string;
+  pincode: string;
   panNo: string;
   panPhoto: string;
   gstNo: string;
@@ -24,11 +26,13 @@ type ContractorTextField = Exclude<keyof Contractor, "id" | "extraPhones">;
 const CONTRACTOR_FIELD_DEFS: {
   key: ContractorTextField;
   label: string;
-  kind: "text" | "activity";
+  kind: "text" | "activity" | "state" | "pincode";
   photoKey?: "panPhoto" | "gstPhoto" | "aadharPhoto";
 }[] = [
   { key: "name", label: "Name", kind: "text" },
   { key: "address", label: "Address", kind: "text" },
+  { key: "state", label: "State", kind: "state" },
+  { key: "pincode", label: "Pincode", kind: "pincode" },
   { key: "panNo", label: "PanNo", kind: "text", photoKey: "panPhoto" },
   { key: "gstNo", label: "GstNo", kind: "text", photoKey: "gstPhoto" },
   {
@@ -45,6 +49,8 @@ const CONTRACTOR_FIELD_DEFS: {
 const EMPTY_CONTRACTOR: Omit<Contractor, "id"> = {
   name: "",
   address: "",
+  state: "",
+  pincode: "",
   panNo: "",
   panPhoto: "",
   gstNo: "",
@@ -239,6 +245,20 @@ export default function Contractors({
                       </option>
                     ))}
                   </select>
+                ) : f.kind === "state" ? (
+                  <IndianStateSelect
+                    value={newContractor.state}
+                    onChange={(v) =>
+                      setNewContractor((c) => ({ ...c, state: v }))
+                    }
+                  />
+                ) : f.kind === "pincode" ? (
+                  <PincodeInput
+                    value={newContractor.pincode}
+                    onChange={(v) =>
+                      setNewContractor((c) => ({ ...c, pincode: v }))
+                    }
+                  />
                 ) : f.key === "gstNo" ? (
                   <GstNoField
                     value={newContractor.gstNo}
@@ -453,6 +473,20 @@ export default function Contractors({
                                   </option>
                                 ))}
                               </select>
+                            ) : f.kind === "state" ? (
+                              <IndianStateSelect
+                                value={c.state}
+                                onChange={(v) =>
+                                  updateContractor(c.id, "state", v)
+                                }
+                              />
+                            ) : f.kind === "pincode" ? (
+                              <PincodeInput
+                                value={c.pincode}
+                                onChange={(v) =>
+                                  updateContractor(c.id, "pincode", v)
+                                }
+                              />
                             ) : f.key === "gstNo" ? (
                               <GstNoField
                                 value={c.gstNo}

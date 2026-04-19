@@ -1640,6 +1640,7 @@ function BillInvoiceForm() {
   const [billTo, setBillTo] = useState({
     name: "",
     address: "",
+    pincode: "",
     gstin: "",
     state: "",
     code: "",
@@ -1647,6 +1648,7 @@ function BillInvoiceForm() {
   const [shipTo, setShipTo] = useState({
     name: "",
     address: "",
+    pincode: "",
     gstin: "",
     state: "",
     code: "",
@@ -1950,7 +1952,14 @@ function PartyBlock({
   onChange,
 }: {
   title: string;
-  value: { name: string; address: string; gstin: string; state: string; code: string };
+  value: {
+    name: string;
+    address: string;
+    pincode: string;
+    gstin: string;
+    state: string;
+    code: string;
+  };
   onChange: (v: typeof value) => void;
 }) {
   const inp =
@@ -1974,6 +1983,28 @@ function PartyBlock({
         onChange={(e) => onChange({ ...value, address: e.target.value })}
         className={inp + " resize-y"}
       />
+      <div className="flex items-center gap-2">
+        <span className="text-[11px] text-muted-foreground w-[50px]">
+          Pincode
+        </span>
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={6}
+          placeholder="6 digits"
+          value={value.pincode}
+          onChange={(e) =>
+            onChange({
+              ...value,
+              pincode: e.target.value.replace(/[^0-9]/g, "").slice(0, 6),
+            })
+          }
+          className={inp + " w-[110px] font-mono tracking-wider"}
+        />
+        <span className="text-[10px] text-muted-foreground tabular-nums">
+          {value.pincode.length}/6
+        </span>
+      </div>
       <GstNoField
         value={value.gstin}
         onChange={(v) => {

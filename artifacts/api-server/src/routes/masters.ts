@@ -69,6 +69,8 @@ router.delete("/types/:id", async (req, res) => {
 const CONTRACTOR_TEXT_FIELDS = [
   "name",
   "address",
+  "state",
+  "pincode",
   "panNo",
   "gstNo",
   "aadharNo",
@@ -90,6 +92,8 @@ router.get("/contractors", async (_req, res) => {
       id: r.id,
       name: r.name,
       address: r.address,
+      state: r.state,
+      pincode: r.pincode,
       panNo: r.panNo,
       gstNo: r.gstNo,
       aadharNo: r.aadharNo,
