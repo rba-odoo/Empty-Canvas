@@ -94,6 +94,7 @@ router.get("/contractors", async (_req, res) => {
       gstNo: r.gstNo,
       aadharNo: r.aadharNo,
       workNature: r.workNature,
+      activity: r.workNature,
       email: r.email,
       phoneNumber: r.phoneNumber,
       extraPhones: Array.isArray(r.extraPhones) ? r.extraPhones : [],
@@ -115,6 +116,9 @@ router.post("/contractors", async (req, res) => {
     const v = req.body?.[f];
     if (typeof v === "string") row[f] = v;
   }
+  if (typeof req.body?.activity === "string") {
+    row.workNature = req.body.activity;
+  }
   if (Array.isArray(req.body?.extraPhones)) {
     row.extraPhones = req.body.extraPhones.filter(
       (s: unknown): s is string => typeof s === "string",
@@ -129,6 +133,9 @@ router.patch("/contractors/:id", async (req, res) => {
   for (const f of CONTRACTOR_TEXT_FIELDS) {
     const v = req.body?.[f];
     if (typeof v === "string") update[f] = v;
+  }
+  if (typeof req.body?.activity === "string") {
+    update.workNature = req.body.activity;
   }
   if (Array.isArray(req.body?.extraPhones)) {
     update.extraPhones = req.body.extraPhones.filter(
