@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactElement } from "react";
+import Billings from "./Billings";
 
 type TabKey = "billings" | "projects";
 
-const TABS: { key: TabKey; label: string; icon: JSX.Element }[] = [
+const TABS: { key: TabKey; label: string; icon: ReactElement }[] = [
   {
     key: "billings",
     label: "Billings",
@@ -140,7 +141,7 @@ export default function App() {
 
         <main className="flex-1 flex flex-col pb-24">
           {active === "billings" ? (
-            <HomeScreen />
+            <Billings />
           ) : (
             <EmptyTab title={activeTab.label} />
           )}

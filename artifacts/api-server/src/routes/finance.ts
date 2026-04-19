@@ -10,9 +10,31 @@ import {
   paymentCertTemplateTable,
   approvalFlowStepsTable,
   billApprovalsTable,
+  billAuditLogTable,
   employeesTable,
+  projectsTable,
+  pmMastersTable,
+  contractorsTable,
 } from "@workspace/db";
-import { eq, asc, inArray } from "drizzle-orm";
+import { eq, asc, desc, inArray } from "drizzle-orm";
+
+async function logAudit(
+  billId: string,
+  action: string,
+  actorEmployeeId: string,
+  actorName: string,
+  message: string,
+) {
+  await db.insert(billAuditLogTable).values({
+    id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    billId,
+    action,
+    actorEmployeeId,
+    actorName,
+    message,
+    atTime: new Date().toISOString(),
+  });
+}
 
 const router: IRouter = Router();
 
@@ -474,7 +496,192 @@ router.patch("/bill-approvals/:id", async (req, res) => {
     .update(billApprovalsTable)
     .set(update)
     .where(eq(billApprovalsTable.id, id));
+  const [row] = await db
+    .select()
+    .from(billApprovalsTable)
+    .where(eq(billApprovalsTable.id, id));
+  if (row) {
+    const [emp] = row.employeeId
+      ? await db
+          .select()
+          .from(employeesTable)
+          .where(eq(employeesTable.id, row.employeeId))
+      : [];
+    const actorName = emp ? (emp.name ?? "") : "";
+    await logAudit(
+      row.billId,
+      typeof update.status === "string" ? `step_${update.status}` : "step_updated",
+      row.employeeId,
+      actorName || row.label || "",
+      `Step ${row.seq}${row.label ? " (" + row.label + ")" : ""}: ${update.status ?? ""}${
+        update.comments ? " - " + (update.comments as string) : ""
+      }`,
+    );
+  }
   res.json({ ok: true });
+});
+
+router.get("/contractor-bills/:billId/audit", async (req, res) => {
+  const { billId } = req.params;
+  const rows = await db
+    .select()
+    .from(billAuditLogTable)
+    .where(eq(billAuditLogTable.billId, billId))
+    .orderBy(desc(billAuditLogTable.createdAt));
+  res.json(rows);
+});
+
+router.post("/contractor-bills/:billId/resubmit", async (req, res) => {
+  const { billId } = req.params;
+  const actorEmployeeId =
+    typeof req.body?.actorEmployeeId === "string" ? req.body.actorEmployeeId : "";
+  const actorName =
+    typeof req.body?.actorName === "string" ? req.body.actorName : "";
+  const reason = typeof req.body?.reason === "string" ? req.body.reason : "";
+  const approvals = await db
+    .select()
+    .from(billApprovalsTable)
+    .where(eq(billApprovalsTable.billId, billId));
+  const employeeIds = Array.from(
+    new Set(approvals.map((a) => a.employeeId).filter((x) => x)),
+  );
+  const employees =
+    employeeIds.length > 0
+      ? await db
+          .select()
+          .from(employeesTable)
+          .where(inArray(employeesTable.id, employeeIds))
+      : [];
+  const desigById = new Map(
+    employees.map((e) => [e.id, (e.designation || "").trim().toLowerCase()]),
+  );
+  const now = new Date().toISOString();
+  for (const a of approvals) {
+    const isQs = (desigById.get(a.employeeId) || "").includes(
+      "quantity surveyor",
+    );
+    await db
+      .update(billApprovalsTable)
+      .set({
+        status: isQs ? "approved" : "pending",
+        signedAt: isQs ? now : "",
+        comments: isQs ? "Auto-approved on resubmission (QS)" : "",
+      })
+      .where(eq(billApprovalsTable.id, a.id));
+  }
+  await logAudit(
+    billId,
+    "resubmit",
+    actorEmployeeId,
+    actorName,
+    reason
+      ? `Resubmitted to Quantity Surveyor: ${reason}`
+      : "Resubmitted to Quantity Surveyor",
+  );
+  res.json({ ok: true, reset: approvals.length });
+});
+
+router.get("/contractor-bills-feed", async (req, res) => {
+  const filter = String(req.query?.status ?? "all");
+  const bills = await db
+    .select()
+    .from(contractorBillsTable)
+    .where(eq(contractorBillsTable.status, "submitted"))
+    .orderBy(desc(contractorBillsTable.createdAt));
+  if (bills.length === 0) return res.json([]);
+  const billIds = bills.map((b) => b.id);
+  const projectIds = Array.from(new Set(bills.map((b) => b.projectId).filter((x) => x)));
+  const contractorIds = Array.from(
+    new Set(bills.map((b) => b.contractorId).filter((x) => x)),
+  );
+  const allApprovals = await db
+    .select()
+    .from(billApprovalsTable)
+    .where(inArray(billApprovalsTable.billId, billIds))
+    .orderBy(asc(billApprovalsTable.seq));
+  const projectsRows = projectIds.length
+    ? await db.select().from(projectsTable).where(inArray(projectsTable.id, projectIds))
+    : [];
+  const contractorsRows = contractorIds.length
+    ? await db
+        .select()
+        .from(contractorsTable)
+        .where(inArray(contractorsTable.id, contractorIds))
+    : [];
+  const masters = await db.select().from(pmMastersTable);
+  const payments = projectIds.length
+    ? await db
+        .select()
+        .from(clientPaymentsTable)
+        .where(inArray(clientPaymentsTable.projectId, projectIds))
+    : [];
+  const codeFor = (kind: string, name: string) => {
+    const m = (masters as Array<{ kind: string; name: string; code: string }>)
+      .find((x) => x.kind === kind && x.name === name);
+    return (m?.code ?? "").trim();
+  };
+  const projById = new Map(
+    (projectsRows as Array<Record<string, string>>).map((p) => [p.id, p]),
+  );
+  const contById = new Map(
+    (contractorsRows as Array<{ id: string; name: string }>).map((c) => [
+      c.id,
+      c.name,
+    ]),
+  );
+  const paySumById = new Map<string, number>();
+  for (const p of payments as Array<{ projectId: string; amount: string }>) {
+    paySumById.set(
+      p.projectId,
+      (paySumById.get(p.projectId) ?? 0) + (Number(p.amount) || 0),
+    );
+  }
+  const apprByBill = new Map<string, typeof allApprovals>();
+  for (const a of allApprovals) {
+    if (!apprByBill.has(a.billId)) apprByBill.set(a.billId, []);
+    apprByBill.get(a.billId)!.push(a);
+  }
+  const items = bills.map((b) => {
+    const p = projById.get(b.projectId) as Record<string, string> | undefined;
+    const projectCode = p
+      ? [
+          codeFor("type", p.type ?? ""),
+          codeFor("location", p.location ?? ""),
+          codeFor("phase", p.phase ?? ""),
+          `${p.blockNo ?? ""}${p.flatNo ?? ""}`,
+        ]
+          .filter((s) => s && s.length > 0)
+          .join("-")
+      : "";
+    const clientName = p
+      ? `${p.clientFirstName ?? ""} ${p.clientLastName ?? ""}`.trim()
+      : "";
+    const contractorName = contById.get(b.contractorId) ?? "";
+    const apprs = apprByBill.get(b.id) ?? [];
+    const allApproved = apprs.length > 0 && apprs.every((a) => a.status === "approved");
+    const anyRejected = apprs.some((a) => a.status === "rejected");
+    const derived = allApproved ? "approved" : anyRejected ? "rejected" : "pending";
+    return {
+      id: b.id,
+      projectId: b.projectId,
+      projectCode,
+      clientName,
+      contractorName,
+      amount: Number(b.amount) || 0,
+      date: b.date,
+      status: derived,
+      payload: b.payload ?? {},
+      clientPaymentsTotal: paySumById.get(b.projectId) ?? 0,
+      approvals: apprs,
+    };
+  });
+  const filtered =
+    filter === "pending"
+      ? items.filter((i) => i.status === "pending")
+      : filter === "approved"
+        ? items.filter((i) => i.status === "approved")
+        : items;
+  res.json(filtered);
 });
 
 export default router;

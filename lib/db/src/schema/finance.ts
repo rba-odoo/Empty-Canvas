@@ -104,3 +104,16 @@ export const billApprovalsTable = pgTable("bill_approvals", {
 });
 
 export type BillApprovalRow = typeof billApprovalsTable.$inferSelect;
+
+export const billAuditLogTable = pgTable("bill_audit_log", {
+  id: text("id").primaryKey(),
+  billId: text("bill_id").notNull(),
+  action: text("action").notNull().default(""),
+  actorEmployeeId: text("actor_employee_id").notNull().default(""),
+  actorName: text("actor_name").notNull().default(""),
+  message: text("message").notNull().default(""),
+  atTime: text("at_time").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type BillAuditLogRow = typeof billAuditLogTable.$inferSelect;
