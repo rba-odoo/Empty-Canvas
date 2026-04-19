@@ -42,6 +42,8 @@ type LineItem = {
   jobCode?: string;
   code?: string;
   description?: string;
+  hsn?: string;
+  uom?: string;
   qty?: number | string;
   quantity?: number | string;
   rate?: number | string;
@@ -58,12 +60,14 @@ function inr(n: number) {
 
 function extractLines(payload: Record<string, unknown>): LineItem[] {
   if (!payload) return [];
+  const bill = payload.bill as Record<string, unknown> | undefined;
+  const billItems = bill && Array.isArray(bill.items) ? (bill.items as LineItem[]) : null;
+  if (billItems) return billItems;
   const candidates = ["items", "lines", "rows", "billItems", "lineItems"];
   for (const key of candidates) {
     const v = payload[key];
     if (Array.isArray(v)) return v as LineItem[];
   }
-  // Try nested
   for (const v of Object.values(payload)) {
     if (Array.isArray(v) && v.length && typeof v[0] === "object") {
       const sample = v[0] as Record<string, unknown>;
@@ -372,12 +376,12 @@ function BillDetail({
                   return (
                     <tr key={idx} className="border-t border-slate-100">
                       <td className="px-3 py-2 text-slate-700">
-                        <div className="font-medium">
-                          {l.jobCode || l.code || `#${idx + 1}`}
+                        <div className="font-medium truncate">
+                          {l.jobCode || l.code || l.description || `#${idx + 1}`}
                         </div>
-                        {l.description && (
-                          <div className="text-[10px] text-slate-400 truncate">
-                            {l.description}
+                        {l.uom && (
+                          <div className="text-[10px] text-slate-400">
+                            {l.uom}
                           </div>
                         )}
                       </td>
