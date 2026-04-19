@@ -1585,13 +1585,22 @@ function MeasurementsTab() {
         </table>
       </div>
       <div className="mt-2 flex justify-between items-center">
-        <button
-          type="button"
-          onClick={addRow}
-          className="text-xs px-3 py-1.5 rounded border border-border hover:bg-muted"
-        >
-          + Add row
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={addRow}
+            className="text-xs px-3 py-1.5 rounded border border-border hover:bg-muted"
+          >
+            + Add row
+          </button>
+          <button
+            type="button"
+            onClick={() => setRows([makeMeasurementRow()])}
+            className="text-xs px-3 py-1.5 rounded border border-border hover:bg-muted text-muted-foreground"
+          >
+            Clear all
+          </button>
+        </div>
         <div className="text-[11px] text-muted-foreground">
           Qty auto-calculated · 1 m = 3.281 ft · 1 sqm = 10.764 sft · 1 cum =
           35.315 cft
