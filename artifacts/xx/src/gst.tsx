@@ -111,17 +111,7 @@ export function parseGstSegments(gstNo: string): {
   const state = /^\d{1,2}$/.test(stateRaw) ? stateRaw : "";
   let suffix = "";
   if (g.length > 12) {
-    const raw = g.slice(12, 15);
-    let s = "";
-    for (const ch of raw) {
-      const i = s.length;
-      if (i === 0 || i === 2) {
-        if (/[0-9]/.test(ch)) s += ch;
-      } else {
-        if (/[A-Z]/.test(ch)) s += ch;
-      }
-    }
-    suffix = s;
+    suffix = g.slice(12, 15);
   }
   return { state, suffix };
 }
@@ -168,18 +158,7 @@ export function EntityGstField({
     onStateChange(v.replace(/[^0-9]/g, "").slice(0, 2));
   }
   function setSuffix(v: string) {
-    const cleaned = v.toUpperCase().replace(/[^0-9A-Z]/g, "");
-    let s = "";
-    for (const ch of cleaned) {
-      const i = s.length;
-      if (i >= 3) break;
-      if (i === 0 || i === 2) {
-        if (/[0-9]/.test(ch)) s += ch;
-      } else {
-        if (/[A-Z]/.test(ch)) s += ch;
-      }
-    }
-    onSuffixChange(s);
+    onSuffixChange(v.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3));
   }
 
   const segCls =
@@ -214,9 +193,6 @@ export function EntityGstField({
       <span className="text-xs text-muted-foreground tabular-nums">
         {total}/15
       </span>
-      <span className="text-xs text-muted-foreground italic">
-        2 Digits + PAN No + 1 Digit + 1 Letter + 1 Digit
-      </span>
       <span
         className={`text-xs ${
           matched ? "text-foreground" : "text-muted-foreground italic"
@@ -250,8 +226,8 @@ export function lookupStateByGst(
 }
 
 function isDigitPos(i: number): boolean {
-  // 0-based: positions 0,1 (state), 7-10 (PAN digits), 12 (entity), 14 (check)
-  return i === 0 || i === 1 || (i >= 7 && i <= 10) || i === 12 || i === 14;
+  // 0-based: positions 0,1 (state), 7-10 (PAN digits) — last 3 unrestricted
+  return i === 0 || i === 1 || (i >= 7 && i <= 10);
 }
 
 export function sanitizeGst(v: string): string {
@@ -260,7 +236,10 @@ export function sanitizeGst(v: string): string {
   for (const ch of cleaned) {
     const i = out.length;
     if (i >= 15) break;
-    if (isDigitPos(i)) {
+    if (i >= 12) {
+      // last 3 chars: any alphanumeric
+      out += ch;
+    } else if (isDigitPos(i)) {
       if (/[0-9]/.test(ch)) out += ch;
     } else {
       if (/[A-Z]/.test(ch)) out += ch;
