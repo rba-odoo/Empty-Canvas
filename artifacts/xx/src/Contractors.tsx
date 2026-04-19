@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { GstNoField, PanField, IndianStateSelect, PincodeInput } from "./gst";
+import {
+  PanField,
+  IndianStateSelect,
+  PincodeInput,
+  EntityGstField,
+  parseGstSegments,
+  composeGstFromSegments,
+} from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -260,18 +267,48 @@ export default function Contractors({
                     }
                   />
                 ) : f.key === "gstNo" ? (
-                  <GstNoField
-                    value={newContractor.gstNo}
-                    onChange={(v) =>
-                      setNewContractor((c) => ({ ...c, gstNo: v }))
-                    }
-                    onEnter={addContractor}
-                  />
+                  (() => {
+                    const seg = parseGstSegments(newContractor.gstNo);
+                    return (
+                      <EntityGstField
+                        state={seg.state}
+                        suffix={seg.suffix}
+                        pan={newContractor.panNo}
+                        onStateChange={(v) =>
+                          setNewContractor((c) => ({
+                            ...c,
+                            gstNo: composeGstFromSegments(
+                              v,
+                              c.panNo,
+                              parseGstSegments(c.gstNo).suffix,
+                            ),
+                          }))
+                        }
+                        onSuffixChange={(v) =>
+                          setNewContractor((c) => ({
+                            ...c,
+                            gstNo: composeGstFromSegments(
+                              parseGstSegments(c.gstNo).state,
+                              c.panNo,
+                              v,
+                            ),
+                          }))
+                        }
+                      />
+                    );
+                  })()
                 ) : f.key === "panNo" ? (
                   <PanField
                     value={newContractor.panNo}
                     onChange={(v) =>
-                      setNewContractor((c) => ({ ...c, panNo: v }))
+                      setNewContractor((c) => {
+                        const seg = parseGstSegments(c.gstNo);
+                        return {
+                          ...c,
+                          panNo: v,
+                          gstNo: composeGstFromSegments(seg.state, v, seg.suffix),
+                        };
+                      })
                     }
                     onEnter={addContractor}
                   />
@@ -488,18 +525,67 @@ export default function Contractors({
                                 }
                               />
                             ) : f.key === "gstNo" ? (
-                              <GstNoField
-                                value={c.gstNo}
-                                onChange={(v) =>
-                                  updateContractor(c.id, "gstNo", v)
-                                }
-                              />
+                              (() => {
+                                const seg = parseGstSegments(c.gstNo);
+                                return (
+                                  <EntityGstField
+                                    state={seg.state}
+                                    suffix={seg.suffix}
+                                    pan={c.panNo}
+                                    onStateChange={(v) =>
+                                      updateContractor(
+                                        c.id,
+                                        "gstNo",
+                                        composeGstFromSegments(
+                                          v,
+                                          c.panNo,
+                                          parseGstSegments(c.gstNo).suffix,
+                                        ),
+                                      )
+                                    }
+                                    onSuffixChange={(v) =>
+                                      updateContractor(
+                                        c.id,
+                                        "gstNo",
+                                        composeGstFromSegments(
+                                          parseGstSegments(c.gstNo).state,
+                                          c.panNo,
+                                          v,
+                                        ),
+                                      )
+                                    }
+                                  />
+                                );
+                              })()
                             ) : f.key === "panNo" ? (
                               <PanField
                                 value={c.panNo}
-                                onChange={(v) =>
-                                  updateContractor(c.id, "panNo", v)
-                                }
+                                onChange={(v) => {
+                                  const seg = parseGstSegments(c.gstNo);
+                                  setContractors((prev) =>
+                                    prev.map((x) =>
+                                      x.id === c.id
+                                        ? {
+                                            ...x,
+                                            panNo: v,
+                                            gstNo: composeGstFromSegments(
+                                              seg.state,
+                                              v,
+                                              seg.suffix,
+                                            ),
+                                          }
+                                        : x,
+                                    ),
+                                  );
+                                  debouncedPatch(`contractors/${c.id}`, {
+                                    panNo: v,
+                                    gstNo: composeGstFromSegments(
+                                      seg.state,
+                                      v,
+                                      seg.suffix,
+                                    ),
+                                  });
+                                }}
                               />
                             ) : (
                               <input

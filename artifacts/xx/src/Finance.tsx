@@ -1,6 +1,14 @@
 import { Fragment, useEffect, useState } from "react";
 import Contractors from "./Contractors";
-import { GstNoField, PanField, useGstStates, lookupStateByGst } from "./gst";
+import {
+  GstNoField,
+  PanField,
+  useGstStates,
+  lookupStateByGst,
+  EntityGstField,
+  parseGstSegments,
+  composeGstFromSegments,
+} from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
@@ -2692,129 +2700,6 @@ const EMPTY_COMPANY: Omit<Company, "id"> = {
   panNo: "",
   gstNo: "",
 };
-
-function composeGstWithPan(gst: string, pan: string): string {
-  const g = (gst || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-  const p = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
-  const state = g.slice(0, 2);
-  const suffix = g.length > 12 ? g.slice(12, 15) : "";
-  return (state + p + suffix).slice(0, 15);
-}
-
-export function parseGstSegments(gstNo: string): {
-  state: string;
-  suffix: string;
-} {
-  const g = (gstNo || "").toUpperCase().replace(/[^0-9A-Z]/g, "");
-  const stateRaw = g.slice(0, 2);
-  const state = /^\d{1,2}$/.test(stateRaw) ? stateRaw : "";
-  let suffix = "";
-  if (g.length >= 15) {
-    const s = g.slice(12, 15);
-    if (/^\d[A-Z]\d$/.test(s)) suffix = s;
-  }
-  return { state, suffix };
-}
-
-export function composeGstFromSegments(
-  state: string,
-  pan: string,
-  suffix: string,
-): string {
-  const st = (state || "").replace(/[^0-9]/g, "").slice(0, 2);
-  const p = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
-  const sf = (suffix || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3);
-  if (!st && !p && !sf) return "";
-  return st + p + sf;
-}
-
-function EntityGstField({
-  state,
-  suffix,
-  pan,
-  onStateChange,
-  onSuffixChange,
-}: {
-  state: string;
-  suffix: string;
-  pan: string;
-  onStateChange: (v: string) => void;
-  onSuffixChange: (v: string) => void;
-}) {
-  const states = useGstStates();
-  const stateSeg = (state || "").replace(/[^0-9]/g, "").slice(0, 2);
-  const suffixSeg = (suffix || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 3);
-  const cleanPan = (pan || "").toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10);
-  const matched = lookupStateByGst(stateSeg, states);
-  const total = stateSeg.length + cleanPan.length + suffixSeg.length;
-
-  function setState(v: string) {
-    onStateChange(v.replace(/[^0-9]/g, "").slice(0, 2));
-  }
-  function setSuffix(v: string) {
-    const cleaned = v.toUpperCase().replace(/[^0-9A-Z]/g, "");
-    let s = "";
-    for (const ch of cleaned) {
-      const i = s.length;
-      if (i >= 3) break;
-      if (i === 0 || i === 2) {
-        if (/[0-9]/.test(ch)) s += ch;
-      } else {
-        if (/[A-Z]/.test(ch)) s += ch;
-      }
-    }
-    onSuffixChange(s);
-  }
-
-  const segCls =
-    "px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring font-mono uppercase tracking-wider text-center";
-
-  return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <div className="flex items-center gap-1">
-        <input
-          value={stateSeg}
-          onChange={(e) => setState(e.target.value)}
-          maxLength={2}
-          placeholder="ST"
-          title="State code (positions 1-2)"
-          className={`${segCls} w-[52px]`}
-        />
-        <div
-          title="PAN (positions 3-12) — driven by PAN above"
-          className={`${segCls} w-[140px] bg-muted/40 text-muted-foreground cursor-not-allowed select-none`}
-        >
-          {cleanPan || <span className="italic text-[11px]">PAN above</span>}
-        </div>
-        <input
-          value={suffixSeg}
-          onChange={(e) => setSuffix(e.target.value)}
-          maxLength={3}
-          placeholder="EZC"
-          title="Entity / check code (positions 13-15)"
-          className={`${segCls} w-[64px]`}
-        />
-      </div>
-      <span className="text-xs text-muted-foreground tabular-nums">
-        {total}/15
-      </span>
-      <span className="text-xs text-muted-foreground italic">
-        2 Digits + PAN No + 1 Digit + 1 Letter + 1 Digit
-      </span>
-      <span
-        className={`text-xs ${
-          matched ? "text-foreground" : "text-muted-foreground italic"
-        }`}
-      >
-        {matched
-          ? matched.name
-          : stateSeg.length >= 2
-            ? `Unknown state code "${stateSeg}"`
-            : "State will appear here"}
-      </span>
-    </div>
-  );
-}
 
 export function CompaniesMaster() {
   const [rows, setRows] = useState<Company[]>([]);
