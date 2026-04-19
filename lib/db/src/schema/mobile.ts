@@ -8,4 +8,17 @@ export const mobileUsersTable = pgTable("mobile_users", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const employeesTable = pgTable("employees", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  designation: text("designation").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  email: text("email").notNull().default(""),
+  address: text("address").notNull().default(""),
+  joinDate: text("join_date").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type MobileUserRow = typeof mobileUsersTable.$inferSelect;
+export type EmployeeRow = typeof employeesTable.$inferSelect;

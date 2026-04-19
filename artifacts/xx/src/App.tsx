@@ -374,7 +374,9 @@ type MastersTab =
   | "contractorGst"
   | "companies"
   | "paymentCert"
-  | "clientPaymentTypes";
+  | "clientPaymentTypes"
+  | "mobileCredentials"
+  | "employees";
 
 type MastersGroup = {
   label: string;
@@ -386,7 +388,12 @@ const MASTERS_GROUPS: MastersGroup[] = [
     label: "General",
     tabs: [
       { key: "types", label: "Type" },
+      { key: "employees", label: "Employee Master" },
     ],
+  },
+  {
+    label: "Mobile Master",
+    tabs: [{ key: "mobileCredentials", label: "Credentials" }],
   },
   {
     label: "Contractors",
@@ -1181,6 +1188,8 @@ function App() {
             {mastersTab === "companies" && <CompaniesMaster />}
             {mastersTab === "paymentCert" && <PaymentCertTemplateMaster />}
             {mastersTab === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
+            {mastersTab === "mobileCredentials" && <CredentialsTab />}
+            {mastersTab === "employees" && <EmployeeMaster />}
             {mastersTab === "types" && (
               <>
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
@@ -2205,6 +2214,214 @@ function DimInput({
         }`}
       />
     </label>
+  );
+}
+
+type Employee = {
+  id: string;
+  name: string;
+  designation: string;
+  phone: string;
+  email: string;
+  address: string;
+  joinDate: string;
+  notes: string;
+};
+
+function EmployeeMaster() {
+  const [rows, setRows] = useState<Employee[]>([]);
+  const [form, setForm] = useState<Omit<Employee, "id">>({
+    name: "",
+    designation: "",
+    phone: "",
+    email: "",
+    address: "",
+    joinDate: "",
+    notes: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  function refresh() {
+    fetch(`${API_BASE}employees`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setRows(data as Employee[]);
+      })
+      .catch(() => {});
+  }
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!form.name.trim()) {
+      setError("Name is required");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}employees`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error("Failed to add");
+      setForm({
+        name: "",
+        designation: "",
+        phone: "",
+        email: "",
+        address: "",
+        joinDate: "",
+        notes: "",
+      });
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function update(id: string, patch: Partial<Employee>) {
+    await fetch(`${API_BASE}employees/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    refresh();
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}employees/${id}`, { method: "DELETE" });
+    refresh();
+  }
+
+  const fieldDefs: { key: keyof Omit<Employee, "id">; label: string; type?: string }[] = [
+    { key: "name", label: "Name" },
+    { key: "designation", label: "Designation" },
+    { key: "phone", label: "Phone" },
+    { key: "email", label: "Email" },
+    { key: "joinDate", label: "Join date", type: "date" },
+    { key: "address", label: "Address" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <form
+        onSubmit={add}
+        className="rounded-md border border-border bg-card p-4 space-y-3"
+      >
+        <div className="text-sm font-medium">Add new employee</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {fieldDefs.map((f) => (
+            <label key={f.key} className="flex flex-col gap-1">
+              <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                {f.label}
+              </span>
+              <input
+                type={f.type ?? "text"}
+                value={form[f.key]}
+                onChange={(e) =>
+                  setForm((s) => ({ ...s, [f.key]: e.target.value }))
+                }
+                className="h-9 px-2 rounded border border-border bg-background text-sm"
+              />
+            </label>
+          ))}
+          <label className="flex flex-col gap-1 sm:col-span-3">
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Notes
+            </span>
+            <textarea
+              value={form.notes}
+              onChange={(e) => setForm((s) => ({ ...s, notes: e.target.value }))}
+              rows={2}
+              className="px-2 py-1.5 rounded border border-border bg-background text-sm"
+            />
+          </label>
+        </div>
+        {error && <p className="text-xs text-red-600">{error}</p>}
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="text-sm px-4 py-2 rounded-md border border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-50"
+          >
+            {saving ? "Adding…" : "Add employee"}
+          </button>
+        </div>
+      </form>
+
+      <div className="border border-border rounded-md overflow-x-auto">
+        <table className="w-full text-sm min-w-[900px]">
+          <thead className="bg-muted">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Name</th>
+              <th className="text-left px-3 py-2 font-medium">Designation</th>
+              <th className="text-left px-3 py-2 font-medium">Phone</th>
+              <th className="text-left px-3 py-2 font-medium">Email</th>
+              <th className="text-left px-3 py-2 font-medium">Join date</th>
+              <th className="text-left px-3 py-2 font-medium">Address</th>
+              <th className="text-left px-3 py-2 font-medium">Notes</th>
+              <th className="px-3 py-2 w-20"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="px-3 py-6 text-center text-muted-foreground text-xs"
+                >
+                  No employees yet.
+                </td>
+              </tr>
+            ) : (
+              rows.map((emp) => (
+                <tr key={emp.id} className="border-t border-border align-top">
+                  {(
+                    [
+                      "name",
+                      "designation",
+                      "phone",
+                      "email",
+                      "joinDate",
+                      "address",
+                      "notes",
+                    ] as (keyof Omit<Employee, "id">)[]
+                  ).map((k) => (
+                    <td key={k} className="px-2 py-1">
+                      <input
+                        type={k === "joinDate" ? "date" : "text"}
+                        defaultValue={emp[k]}
+                        onBlur={(e) => {
+                          const v = e.target.value;
+                          if (v !== emp[k]) update(emp.id, { [k]: v });
+                        }}
+                        className="w-full h-8 px-2 rounded border border-transparent hover:border-border focus:border-border bg-transparent text-sm"
+                      />
+                    </td>
+                  ))}
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void remove(emp.id)}
+                      className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-destructive"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 
