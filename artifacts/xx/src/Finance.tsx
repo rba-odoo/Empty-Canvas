@@ -1443,36 +1443,6 @@ function BillFormTab({
       <div className="flex flex-wrap gap-4">
         <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Contractor
-          </span>
-          <select
-            value={draft.contractorId}
-            onChange={(e) => {
-              const cid = e.target.value;
-              const c = contractors.find((x) => x.id === cid);
-              const acts = (c?.activity ?? "")
-                .split(",")
-                .map((s) => s.trim())
-                .filter(Boolean);
-              setDraft((d) => ({
-                ...d,
-                contractorId: cid,
-                activityName: acts.length === 1 ? acts[0] : "",
-              }));
-            }}
-            className={fieldCls}
-          >
-            <option value="">Select contractor…</option>
-            {contractors.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Bill Type
           </span>
           <select
@@ -1489,45 +1459,6 @@ function BillFormTab({
               </option>
             ))}
           </select>
-        </label>
-
-        <label className="flex flex-col gap-1 flex-1 min-w-[160px]">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Activity
-          </span>
-          <select
-            value={draft.activityName}
-            onChange={(e) =>
-              setDraft((d) => ({ ...d, activityName: e.target.value }))
-            }
-            disabled={!selected || activityOptions.length === 0}
-            className={fieldCls}
-          >
-            <option value="">
-              {selected
-                ? activityOptions.length === 0
-                  ? "No activities for contractor"
-                  : "Select activity…"
-                : "Select contractor first"}
-            </option>
-            {activityOptions.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="flex flex-col gap-1 flex-1 min-w-[140px]">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Date
-          </span>
-          <input
-            type="date"
-            value={draft.date}
-            onChange={(e) => setDraft((d) => ({ ...d, date: e.target.value }))}
-            className={fieldCls}
-          />
         </label>
       </div>
 
