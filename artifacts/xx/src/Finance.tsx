@@ -2997,170 +2997,156 @@ export function CompaniesMaster() {
       {rows.length === 0 ? (
         <p className="text-xs text-muted-foreground">No entities yet.</p>
       ) : (
-        <div className="border border-border rounded overflow-hidden">
-          <table className="w-full text-xs">
-            <thead className="bg-muted">
-              <tr>
-                <th className="text-left px-3 py-2 font-medium">Name</th>
-                <th className="text-left px-3 py-2 font-medium">Address</th>
-                <th className="text-left px-3 py-2 font-medium w-[300px]">
+        <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground w-[60px]">
+              Edit
+            </span>
+            <select
+              className={`${inputCls} w-[280px]`}
+              value={editingId ?? ""}
+              onChange={(e) => {
+                const id = e.target.value;
+                if (!id) {
+                  setEditingId(null);
+                  setEdit(EMPTY_COMPANY);
+                  setEditGstState("");
+                  setEditGstSuffix("");
+                  return;
+                }
+                const r = rows.find((x) => x.id === id);
+                if (!r) return;
+                setEditingId(r.id);
+                setEdit({
+                  name: r.name,
+                  address: r.address,
+                  state: r.state,
+                  pincode: r.pincode,
+                  panNo: r.panNo,
+                  gstNo: r.gstNo,
+                });
+                const seg = parseGstSegments(r.gstNo);
+                setEditGstState(seg.state);
+                setEditGstSuffix(seg.suffix);
+              }}
+            >
+              <option value="">— Select entity to edit —</option>
+              {rows.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {editingId && (
+            <>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  className={`${inputCls} w-[220px]`}
+                  placeholder="Name *"
+                  value={edit.name}
+                  onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+                />
+                <input
+                  className={`${inputCls} flex-1 min-w-[260px]`}
+                  placeholder="Address"
+                  value={edit.address}
+                  onChange={(e) =>
+                    setEdit({ ...edit, address: e.target.value })
+                  }
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground w-[60px]">
+                  State
+                </span>
+                <select
+                  className={`${inputCls} w-[220px]`}
+                  value={edit.state}
+                  onChange={(e) => setEdit({ ...edit, state: e.target.value })}
+                >
+                  <option value="">— Select state —</option>
+                  {indianStates.map((s) => (
+                    <option key={s.code} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-xs font-medium text-muted-foreground ml-3">
+                  Pincode
+                </span>
+                <input
+                  className={`${inputCls} w-[110px] font-mono tracking-wider`}
+                  placeholder="6 digits"
+                  value={edit.pincode}
+                  onChange={(e) =>
+                    setEdit({
+                      ...edit,
+                      pincode: e.target.value
+                        .replace(/[^0-9]/g, "")
+                        .slice(0, 6),
+                    })
+                  }
+                  inputMode="numeric"
+                  maxLength={6}
+                />
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {edit.pincode.length}/6
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground w-[60px]">
                   PAN No.
-                </th>
-                <th className="text-left px-3 py-2 font-medium w-[360px]">
+                </span>
+                <PanField
+                  value={edit.panNo}
+                  onChange={(v) => setEdit({ ...edit, panNo: v })}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground w-[60px]">
                   GST No.
-                </th>
-                <th className="px-3 py-2 w-32"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => {
-                const isEditing = editingId === r.id;
-                return (
-                  <tr key={r.id} className="border-t border-border">
-                    {isEditing ? (
-                      <>
-                        <td className="px-2 py-1">
-                          <input
-                            className={inputCls}
-                            value={edit.name}
-                            onChange={(e) =>
-                              setEdit({ ...edit, name: e.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="px-2 py-1">
-                          <div className="flex flex-col gap-1">
-                            <input
-                              className={inputCls}
-                              value={edit.address}
-                              onChange={(e) =>
-                                setEdit({ ...edit, address: e.target.value })
-                              }
-                              placeholder="Address"
-                            />
-                            <div className="flex gap-1">
-                              <select
-                                className={`${inputCls} flex-1`}
-                                value={edit.state}
-                                onChange={(e) =>
-                                  setEdit({ ...edit, state: e.target.value })
-                                }
-                              >
-                                <option value="">— State —</option>
-                                {indianStates.map((s) => (
-                                  <option key={s.code} value={s.name}>
-                                    {s.name}
-                                  </option>
-                                ))}
-                              </select>
-                              <input
-                                className={`${inputCls} w-[90px] font-mono`}
-                                placeholder="Pincode"
-                                value={edit.pincode}
-                                inputMode="numeric"
-                                maxLength={6}
-                                onChange={(e) =>
-                                  setEdit({
-                                    ...edit,
-                                    pincode: e.target.value
-                                      .replace(/[^0-9]/g, "")
-                                      .slice(0, 6),
-                                  })
-                                }
-                              />
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-2 py-1">
-                          <PanField
-                            value={edit.panNo}
-                            onChange={(v) => setEdit({ ...edit, panNo: v })}
-                          />
-                        </td>
-                        <td className="px-2 py-1">
-                          <EntityGstField
-                            state={editGstState}
-                            suffix={editGstSuffix}
-                            pan={edit.panNo}
-                            onStateChange={setEditGstState}
-                            onSuffixChange={setEditGstSuffix}
-                          />
-                        </td>
-                        <td className="px-2 py-1 text-right">
-                          <div className="flex gap-1 justify-end">
-                            <button
-                              type="button"
-                              onClick={() => void saveEdit()}
-                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingId(null);
-                                setEdit(EMPTY_COMPANY);
-                                setEditGstState("");
-                                setEditGstSuffix("");
-                              }}
-                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td className="px-3 py-2 font-medium">{r.name}</td>
-                        <td className="px-3 py-2">
-                          <div>{r.address}</div>
-                          {(r.state || r.pincode) && (
-                            <div className="text-[11px] text-muted-foreground">
-                              {[r.state, r.pincode].filter(Boolean).join(" — ")}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-2">{r.panNo}</td>
-                        <td className="px-3 py-2">{r.gstNo}</td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex gap-1 justify-end">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingId(r.id);
-                                setEdit({
-                                  name: r.name,
-                                  address: r.address,
-                                  state: r.state,
-                                  pincode: r.pincode,
-                                  panNo: r.panNo,
-                                  gstNo: r.gstNo,
-                                });
-                                const seg = parseGstSegments(r.gstNo);
-                                setEditGstState(seg.state);
-                                setEditGstSuffix(seg.suffix);
-                              }}
-                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void remove(r.id)}
-                              className="text-[11px] px-2 py-1 rounded border border-border text-destructive hover:bg-muted"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </span>
+                <EntityGstField
+                  state={editGstState}
+                  suffix={editGstSuffix}
+                  pan={edit.panNo}
+                  onStateChange={setEditGstState}
+                  onSuffixChange={setEditGstSuffix}
+                />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => void saveEdit()}
+                  disabled={!edit.name.trim()}
+                  className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(null);
+                    setEdit(EMPTY_COMPANY);
+                    setEditGstState("");
+                    setEditGstSuffix("");
+                  }}
+                  className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => editingId && void remove(editingId)}
+                  className="text-xs px-3 py-1 rounded-md border border-border text-destructive hover:bg-muted ml-auto"
+                >
+                  Delete
+                </button>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
