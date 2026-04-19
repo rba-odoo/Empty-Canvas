@@ -1638,6 +1638,19 @@ function numberToWordsIN(n: number): string {
   return out.trim();
 }
 
+type PartyOption = {
+  id: string;
+  label: string;
+  fill: {
+    name: string;
+    address: string;
+    pincode: string;
+    gstin: string;
+    state: string;
+    code: string;
+  };
+};
+
 function BillInvoiceForm() {
   const [header, setHeader] = useState({
     invoiceNo: "",
@@ -1645,6 +1658,59 @@ function BillInvoiceForm() {
     reverseCharge: "N",
     state: "",
   });
+  const [companyOptions, setCompanyOptions] = useState<PartyOption[]>([]);
+  const [contractorOptions, setContractorOptions] = useState<PartyOption[]>([]);
+  const gstStates = useGstStates();
+  useEffect(() => {
+    fetch(`${API_BASE}companies`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        setCompanyOptions(
+          rows.map((d: Record<string, unknown>) => {
+            const gstin = String(d.gstNo ?? "");
+            const m = lookupStateByGst(gstin, gstStates);
+            return {
+              id: String(d.id ?? ""),
+              label: String(d.name ?? ""),
+              fill: {
+                name: String(d.name ?? ""),
+                address: String(d.address ?? ""),
+                pincode: String(d.pincode ?? ""),
+                gstin,
+                state: m?.name ?? String(d.state ?? ""),
+                code: m?.code ?? "",
+              },
+            };
+          }),
+        );
+      })
+      .catch(() => {});
+    fetch(`${API_BASE}contractors`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!Array.isArray(rows)) return;
+        setContractorOptions(
+          rows.map((d: Record<string, unknown>) => {
+            const gstin = String(d.gstNo ?? "");
+            const m = lookupStateByGst(gstin, gstStates);
+            return {
+              id: String(d.id ?? ""),
+              label: String(d.name ?? ""),
+              fill: {
+                name: String(d.name ?? ""),
+                address: String(d.address ?? ""),
+                pincode: String(d.pincode ?? ""),
+                gstin,
+                state: m?.name ?? String(d.state ?? ""),
+                code: m?.code ?? "",
+              },
+            };
+          }),
+        );
+      })
+      .catch(() => {});
+  }, [gstStates]);
   const [billTo, setBillTo] = useState({
     name: "",
     address: "",
@@ -1755,9 +1821,21 @@ function BillInvoiceForm() {
       </div>
 
       <div className="grid grid-cols-2 border-b border-border">
-        <PartyBlock title="Bill to Party" value={billTo} onChange={setBillTo} />
+        <PartyBlock
+          title="Bill to Party"
+          value={billTo}
+          onChange={setBillTo}
+          options={companyOptions}
+          optionLabel="Select Entity"
+        />
         <div className="border-l border-border">
-          <PartyBlock title="Ship to Party" value={shipTo} onChange={setShipTo} />
+          <PartyBlock
+            title="Ship to Party"
+            value={shipTo}
+            onChange={setShipTo}
+            options={contractorOptions}
+            optionLabel="Select Contractor"
+          />
         </div>
       </div>
 
@@ -1958,6 +2036,8 @@ function PartyBlock({
   title,
   value,
   onChange,
+  options,
+  optionLabel = "Select",
 }: {
   title: string;
   value: {
@@ -1969,15 +2049,37 @@ function PartyBlock({
     code: string;
   };
   onChange: (v: typeof value) => void;
+  options?: PartyOption[];
+  optionLabel?: string;
 }) {
   const inp =
     "w-full px-2 py-1 text-[12px] rounded border border-border bg-background outline-none focus:ring-1 focus:ring-ring";
   const gstStates = useGstStates();
+  const [selectedId, setSelectedId] = useState("");
   return (
     <div className="p-3 flex flex-col gap-2">
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
         {title}
       </div>
+      {options && (
+        <select
+          value={selectedId}
+          onChange={(e) => {
+            const id = e.target.value;
+            setSelectedId(id);
+            const opt = options.find((o) => o.id === id);
+            if (opt) onChange(opt.fill);
+          }}
+          className={inp}
+        >
+          <option value="">— {optionLabel} —</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+      )}
       <input
         placeholder="Name"
         value={value.name}
