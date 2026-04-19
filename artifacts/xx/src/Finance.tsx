@@ -1326,6 +1326,18 @@ function ContractorBillEntries() {
               </span>
               <span className="flex items-center gap-3 shrink-0">
                 <span className="text-xs text-muted-foreground">
+                  Submitted:{" "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {submittedTotal.toFixed(2)}
+                  </span>
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Draft:{" "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {draftTotal.toFixed(2)}
+                  </span>
+                </span>
+                <span className="text-xs text-muted-foreground">
                   Bills:{" "}
                   <span className="font-medium tabular-nums text-foreground">
                     {total.toFixed(2)}
