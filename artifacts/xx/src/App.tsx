@@ -2987,9 +2987,14 @@ function MaterialListPanel() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [uploadInfo, setUploadInfo] = useState<string | null>(null);
-  const [uploadErrors, setUploadErrors] = useState<
-    { row: number; error: string }[]
-  >([]);
+  const [uploadOk, setUploadOk] = useState(true);
+  const [errorReport, setErrorReport] = useState<{
+    fileName: string;
+    headers: string[];
+    rows: { values: string[]; badCols: number[]; reasons: string[] }[];
+    totalRows: number;
+    badRowCount: number;
+  } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function load() {
@@ -3054,11 +3059,60 @@ function MaterialListPanel() {
     window.location.href = `${API_BASE}materials/template`;
   }
 
+  async function downloadErrorReport() {
+    if (!errorReport) return;
+    const XLSX = await import("xlsx-js-style");
+    const headerRow = errorReport.headers;
+    const errCol = headerRow.length;
+    const aoa: (string | number)[][] = [
+      [...headerRow, "Error"],
+      ...errorReport.rows.map((r) => [...r.values, r.reasons.join("; ")]),
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet(aoa);
+    const red = {
+      fill: { patternType: "solid", fgColor: { rgb: "FFC7CE" } },
+      font: { color: { rgb: "9C0006" }, bold: true },
+    };
+    const headerStyle = {
+      font: { bold: true },
+      fill: { patternType: "solid", fgColor: { rgb: "D9E1F2" } },
+    };
+    for (let c = 0; c <= errCol; c++) {
+      const ref = XLSX.utils.encode_cell({ r: 0, c });
+      if (sheet[ref]) sheet[ref].s = headerStyle;
+    }
+    errorReport.rows.forEach((r, i) => {
+      r.badCols.forEach((c) => {
+        const ref = XLSX.utils.encode_cell({ r: i + 1, c });
+        if (!sheet[ref]) sheet[ref] = { t: "s", v: "" };
+        sheet[ref].s = red;
+      });
+      if (r.reasons.length > 0) {
+        const ref = XLSX.utils.encode_cell({ r: i + 1, c: errCol });
+        if (sheet[ref]) sheet[ref].s = red;
+      }
+    });
+    sheet["!cols"] = [
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 28 },
+      { wch: 10 },
+      { wch: 18 },
+      { wch: 10 },
+      { wch: 40 },
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, sheet, "Materials");
+    const base = errorReport.fileName.replace(/\.[^.]+$/, "");
+    XLSX.writeFile(wb, `${base}-errors.xlsx`);
+  }
+
   async function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     if (!f) return;
     setUploadInfo(null);
-    setUploadErrors([]);
+    setUploadOk(true);
+    setErrorReport(null);
     try {
       const XLSX = await import("xlsx");
       const buf = await f.arrayBuffer();
@@ -3070,29 +3124,98 @@ function MaterialListPanel() {
       const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
         defval: "",
       });
-      const payload = json.map((r) => {
-        const get = (keys: string[]) => {
-          for (const k of keys) {
-            const found = Object.keys(r).find(
-              (rk) => rk.trim().toLowerCase() === k.toLowerCase(),
-            );
-            if (found) return String(r[found] ?? "").trim();
-          }
-          return "";
-        };
-        return {
-          category: get(["Category"]),
-          subCategory: get(["SubCategory", "Sub Category"]),
-          material: get(["Material"]),
-          uom: get(["UOM", "Unit"]),
-          brand: get(["Brand"]),
-          rate: get(["Rate", "Price"]),
-        };
-      });
-      if (payload.length === 0) {
-        setUploadInfo("Sheet is empty.");
+      const headers = ["Category", "SubCategory", "Material", "UOM", "Brand", "Rate"];
+      const keyAliases: Record<string, string[]> = {
+        Category: ["Category"],
+        SubCategory: ["SubCategory", "Sub Category"],
+        Material: ["Material"],
+        UOM: ["UOM", "Unit"],
+        Brand: ["Brand"],
+        Rate: ["Rate", "Price"],
+      };
+      const getCell = (r: Record<string, unknown>, col: string) => {
+        for (const k of keyAliases[col]) {
+          const found = Object.keys(r).find(
+            (rk) => rk.trim().toLowerCase() === k.toLowerCase(),
+          );
+          if (found) return String(r[found] ?? "").trim();
+        }
+        return "";
+      };
+      if (json.length === 0) {
+        setUploadOk(false);
+        setUploadInfo("The Materials sheet is empty.");
         return;
       }
+
+      const catList = cats.map((c) => ({
+        name: c.name.toUpperCase(),
+        subs: c.subCategories.map((s) => s.toUpperCase()),
+      }));
+
+      type Checked = {
+        values: string[];
+        badCols: number[];
+        reasons: string[];
+      };
+      const checked: Checked[] = json.map((r) => {
+        const values = headers.map((h) => getCell(r, h));
+        const badCols: number[] = [];
+        const reasons: string[] = [];
+        headers.forEach((h, i) => {
+          if (!values[i]) {
+            badCols.push(i);
+            reasons.push(`${h} is empty`);
+          }
+        });
+        const rateNum = Number(values[5]);
+        if (values[5] && (!Number.isFinite(rateNum) || rateNum < 0)) {
+          if (!badCols.includes(5)) badCols.push(5);
+          reasons.push("Rate must be a non-negative number");
+        }
+        const catU = values[0].toUpperCase();
+        const subU = values[1].toUpperCase();
+        if (values[0]) {
+          const cat = catList.find((c) => c.name === catU);
+          if (!cat) {
+            if (!badCols.includes(0)) badCols.push(0);
+            reasons.push(`Category "${values[0]}" not in system`);
+          } else if (values[1] && !cat.subs.includes(subU)) {
+            if (!badCols.includes(1)) badCols.push(1);
+            reasons.push(
+              `Sub Category "${values[1]}" not under "${values[0]}"`,
+            );
+          }
+        }
+        return { values, badCols, reasons };
+      });
+
+      const badRows = checked.filter((c) => c.badCols.length > 0);
+      const goodRows = checked.filter((c) => c.badCols.length === 0);
+
+      if (badRows.length > 0) {
+        setUploadOk(false);
+        setUploadInfo(
+          `Upload rejected. ${goodRows.length} correct, ${badRows.length} with errors. No materials were added.`,
+        );
+        setErrorReport({
+          fileName: f.name,
+          headers,
+          rows: checked,
+          totalRows: checked.length,
+          badRowCount: badRows.length,
+        });
+        return;
+      }
+
+      const payload = checked.map((c) => ({
+        category: c.values[0],
+        subCategory: c.values[1],
+        material: c.values[2],
+        uom: c.values[3],
+        brand: c.values[4],
+        rate: c.values[5],
+      }));
       const r = await fetch(`${API_BASE}materials/bulk`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -3100,17 +3223,20 @@ function MaterialListPanel() {
       });
       const j = (await r.json().catch(() => ({}))) as {
         error?: string;
-        errors?: { row: number; error: string }[];
         inserted?: number;
       };
       if (!r.ok) {
+        setUploadOk(false);
         setUploadInfo(j.error ?? "Upload failed");
-        if (j.errors) setUploadErrors(j.errors);
       } else {
-        setUploadInfo(`Imported ${j.inserted ?? 0} material(s).`);
+        setUploadOk(true);
+        setUploadInfo(
+          `${j.inserted ?? 0} material${(j.inserted ?? 0) === 1 ? "" : "s"} successfully added.`,
+        );
         await load();
       }
     } catch (err) {
+      setUploadOk(false);
       setUploadInfo(
         `Could not read file: ${err instanceof Error ? err.message : String(err)}`,
       );
@@ -3167,19 +3293,22 @@ function MaterialListPanel() {
       </div>
 
       {uploadInfo && (
-        <div className="text-[11px] rounded border border-border bg-muted/40 p-2">
+        <div
+          className={`text-xs rounded border p-3 flex items-center justify-between gap-3 flex-wrap ${
+            uploadOk
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+              : "border-destructive/40 bg-destructive/10 text-destructive"
+          }`}
+        >
           <div>{uploadInfo}</div>
-          {uploadErrors.length > 0 && (
-            <ul className="mt-1 list-disc pl-4 text-destructive">
-              {uploadErrors.slice(0, 20).map((e, i) => (
-                <li key={i}>
-                  Row {e.row}: {e.error}
-                </li>
-              ))}
-              {uploadErrors.length > 20 && (
-                <li>…and {uploadErrors.length - 20} more</li>
-              )}
-            </ul>
+          {errorReport && (
+            <button
+              type="button"
+              onClick={() => void downloadErrorReport()}
+              className="text-xs px-3 py-1.5 rounded-md border border-destructive bg-background text-destructive hover:bg-destructive hover:text-background"
+            >
+              Download Error Report
+            </button>
           )}
         </div>
       )}
