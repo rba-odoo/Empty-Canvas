@@ -422,7 +422,14 @@ const MODULES: ModuleDef[] = [
     tabs: [
       { key: "pm.newProject", label: "New Project" },
       { key: "pm.projects", label: "Projects" },
-      { key: "pm.masters", label: "Masters" },
+      {
+        key: "pm.masters",
+        label: "Masters",
+        subtabs: [
+          { key: "pmProjectMasters", label: "Project Masters" },
+          { key: "employees", label: "Employee Master" },
+        ],
+      },
     ],
   },
 ];
@@ -454,7 +461,6 @@ const MASTERS_GROUPS: MastersGroup[] = [
     tabs: [
       { key: "types", label: "Type" },
       { key: "designations", label: "Designation" },
-      { key: "employees", label: "Employee Master" },
     ],
   },
   {
@@ -1462,15 +1468,19 @@ function App() {
               )}
             </div>
           </div>
+        ) : activeModule === "pm" && activeTab1 === "pm.masters" ? (
+          activeTab2 === "employees" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <EmployeeMaster />
+              </div>
+            </div>
+          ) : (
+            <ProjectManagement tab="masters" />
+          )
         ) : activeModule === "pm" ? (
           <ProjectManagement
-            tab={
-              activeTab1 === "pm.projects"
-                ? "projects"
-                : activeTab1 === "pm.masters"
-                ? "masters"
-                : "newProject"
-            }
+            tab={activeTab1 === "pm.projects" ? "projects" : "newProject"}
             onTabChange={(t) =>
               setActiveTab1(
                 t === "projects"
