@@ -984,6 +984,14 @@ function App() {
 
   function startCreateDrag(e: React.PointerEvent, kind: ShapeKind) {
     e.preventDefault();
+    if (kind === "square" && selectedPlyMaterialId == null) {
+      alert("Please select a PLY material before dragging a Square.");
+      return;
+    }
+    if (kind === "line" && selectedLinePlyMaterialId == null) {
+      alert("Please select a PLY material before dragging a Line.");
+      return;
+    }
     createRef.current = {
       kind,
       plyMaterialId:
