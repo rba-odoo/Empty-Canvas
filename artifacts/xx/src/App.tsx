@@ -428,6 +428,7 @@ const MODULES: ModuleDef[] = [
         subtabs: [
           { key: "pmProjectMasters", label: "Project Masters" },
           { key: "employees", label: "Employee Master" },
+          { key: "designations", label: "Designation" },
         ],
       },
     ],
@@ -460,7 +461,6 @@ const MASTERS_GROUPS: MastersGroup[] = [
     label: "General",
     tabs: [
       { key: "types", label: "Type" },
-      { key: "designations", label: "Designation" },
     ],
   },
   {
@@ -1473,6 +1473,12 @@ function App() {
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
               <div className="max-w-5xl mx-auto">
                 <EmployeeMaster />
+              </div>
+            </div>
+          ) : activeTab2 === "designations" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <DesignationsMaster />
               </div>
             </div>
           ) : (
