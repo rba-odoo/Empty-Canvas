@@ -379,6 +379,7 @@ const MODULES: ModuleDef[] = [
     key: "qs",
     label: "QS Module",
     tabs: [
+      { key: "qs.estimation", label: "Estimation" },
       { key: "qs.client", label: "Client Payment" },
       { key: "qs.contractor", label: "Contractor Bills" },
       { key: "qs.petty", label: "Petty Cash" },
@@ -1408,7 +1409,11 @@ function App() {
       {/* Content area */}
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
       {activeModule !== null ? (
-        activeModule === "qs" && activeTab1 === "qs.client" ? (
+        activeModule === "qs" && activeTab1 === "qs.estimation" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            Estimation — coming soon.
+          </div>
+        ) : activeModule === "qs" && activeTab1 === "qs.client" ? (
           <ClientPayment />
         ) : activeModule === "qs" && activeTab1 === "qs.contractor" ? (
           <ContractorBills />
