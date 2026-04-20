@@ -368,7 +368,7 @@ function AxesOverlay() {
 
 type Screen = "design" | "masters";
 
-type ModuleKey = "qs" | "designer" | "mobileApp" | "finance" | "pm";
+type ModuleKey = "qs" | "designer" | "mobileApp" | "finance" | "pm" | "store";
 
 type ModuleTab = { key: string; label: string; subtabs?: { key: string; label: string }[] };
 
@@ -404,6 +404,11 @@ const MODULES: ModuleDef[] = [
     ],
   },
   { key: "designer", label: "Designer Module", tabs: [] },
+  {
+    key: "store",
+    label: "Store Module",
+    tabs: [{ key: "materialMaster", label: "Material Master" }],
+  },
   {
     key: "mobileApp",
     label: "Mobile App",
@@ -1856,6 +1861,10 @@ function App() {
                 </div>
               )}
             </div>
+          </div>
+        ) : activeModule === "store" && activeTab1 === "materialMaster" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            Material Master — coming soon.
           </div>
         ) : activeModule === "mobileApp" && activeTab1 === "mobileCredentials" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
