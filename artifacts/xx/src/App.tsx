@@ -1873,8 +1873,10 @@ function App() {
             </div>
           </div>
         ) : activeModule === "store" && activeTab1 === "store.materialList" ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            Material List — coming soon.
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-6xl mx-auto">
+              <MaterialListPanel />
+            </div>
           </div>
         ) : activeModule === "store" && activeTab1 === "store.indent" ? (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
@@ -2956,6 +2958,394 @@ function StoreCategoryMaster() {
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+type MaterialRow = {
+  id: number;
+  category: string;
+  subCategory: string;
+  material: string;
+  uom: string;
+  brand: string;
+  rate: string;
+};
+
+function MaterialListPanel() {
+  const [rows, setRows] = useState<MaterialRow[]>([]);
+  const [cats, setCats] = useState<StoreCategory[]>([]);
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({
+    category: "",
+    subCategory: "",
+    material: "",
+    uom: "",
+    brand: "",
+    rate: "",
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploadInfo, setUploadInfo] = useState<string | null>(null);
+  const [uploadErrors, setUploadErrors] = useState<
+    { row: number; error: string }[]
+  >([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function load() {
+    const [m, c] = await Promise.all([
+      fetch(`${API_BASE}materials`).then((r) => (r.ok ? r.json() : [])),
+      fetch(`${API_BASE}store-categories`).then((r) => (r.ok ? r.json() : [])),
+    ]);
+    setRows(m);
+    setCats(c);
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const subOptions =
+    cats.find((c) => c.name === form.category)?.subCategories ?? [];
+
+  async function addOne() {
+    setError(null);
+    setSaving(true);
+    try {
+      const r = await fetch(`${API_BASE}materials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: form.category,
+          subCategory: form.subCategory,
+          material: form.material,
+          uom: form.uom,
+          brand: form.brand,
+          rate: form.rate || "0",
+        }),
+      });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? "Failed to save");
+      }
+      setForm({
+        category: "",
+        subCategory: "",
+        material: "",
+        uom: "",
+        brand: "",
+        rate: "",
+      });
+      setShowAdd(false);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(id: number) {
+    if (!confirm(`Delete material #${id}?`)) return;
+    await fetch(`${API_BASE}materials/${id}`, { method: "DELETE" });
+    await load();
+  }
+
+  function downloadTemplate() {
+    window.location.href = `${API_BASE}materials/template`;
+  }
+
+  async function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setUploadInfo(null);
+    setUploadErrors([]);
+    try {
+      const XLSX = await import("xlsx");
+      const buf = await f.arrayBuffer();
+      const wb = XLSX.read(buf, { type: "array" });
+      const sheetName =
+        wb.SheetNames.find((n) => n.toLowerCase() === "materials") ??
+        wb.SheetNames[0];
+      const sheet = wb.Sheets[sheetName];
+      const json = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
+        defval: "",
+      });
+      const payload = json.map((r) => {
+        const get = (keys: string[]) => {
+          for (const k of keys) {
+            const found = Object.keys(r).find(
+              (rk) => rk.trim().toLowerCase() === k.toLowerCase(),
+            );
+            if (found) return String(r[found] ?? "").trim();
+          }
+          return "";
+        };
+        return {
+          category: get(["Category"]),
+          subCategory: get(["SubCategory", "Sub Category"]),
+          material: get(["Material"]),
+          uom: get(["UOM", "Unit"]),
+          brand: get(["Brand"]),
+          rate: get(["Rate", "Price"]),
+        };
+      });
+      if (payload.length === 0) {
+        setUploadInfo("Sheet is empty.");
+        return;
+      }
+      const r = await fetch(`${API_BASE}materials/bulk`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows: payload }),
+      });
+      const j = (await r.json().catch(() => ({}))) as {
+        error?: string;
+        errors?: { row: number; error: string }[];
+        inserted?: number;
+      };
+      if (!r.ok) {
+        setUploadInfo(j.error ?? "Upload failed");
+        if (j.errors) setUploadErrors(j.errors);
+      } else {
+        setUploadInfo(`Imported ${j.inserted ?? 0} material(s).`);
+        await load();
+      }
+    } catch (err) {
+      setUploadInfo(
+        `Could not read file: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  const canAdd =
+    form.category && form.subCategory && form.material && form.uom;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <div className="text-sm font-medium">Material List</div>
+          <div className="text-[11px] text-muted-foreground">
+            Material IDs are fixed and never reused.
+          </div>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={downloadTemplate}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+          >
+            Download Template
+          </button>
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+          >
+            Bulk Upload (Excel)
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={(e) => void onFileChosen(e)}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setShowAdd((s) => !s);
+              setError(null);
+            }}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background"
+          >
+            {showAdd ? "Close" : "Add Material"}
+          </button>
+        </div>
+      </div>
+
+      {uploadInfo && (
+        <div className="text-[11px] rounded border border-border bg-muted/40 p-2">
+          <div>{uploadInfo}</div>
+          {uploadErrors.length > 0 && (
+            <ul className="mt-1 list-disc pl-4 text-destructive">
+              {uploadErrors.slice(0, 20).map((e, i) => (
+                <li key={i}>
+                  Row {e.row}: {e.error}
+                </li>
+              ))}
+              {uploadErrors.length > 20 && (
+                <li>…and {uploadErrors.length - 20} more</li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {showAdd && (
+        <div className="rounded-md border border-border bg-card p-4 flex flex-col gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <Field label="Category">
+              <select
+                value={form.category}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    category: e.target.value,
+                    subCategory: "",
+                  })
+                }
+                className="px-2 py-1.5 text-sm rounded border border-border bg-background"
+              >
+                <option value="">— select —</option>
+                {cats.map((c) => (
+                  <option key={c.id} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Sub Category">
+              <select
+                value={form.subCategory}
+                onChange={(e) =>
+                  setForm({ ...form, subCategory: e.target.value })
+                }
+                disabled={!form.category}
+                className="px-2 py-1.5 text-sm rounded border border-border bg-background disabled:opacity-50"
+              >
+                <option value="">— select —</option>
+                {subOptions.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Material">
+              <input
+                type="text"
+                value={form.material}
+                onChange={(e) =>
+                  setForm({ ...form, material: e.target.value.toUpperCase() })
+                }
+                className="px-2 py-1.5 text-sm rounded border border-border bg-background"
+              />
+            </Field>
+            <Field label="UOM">
+              <input
+                type="text"
+                value={form.uom}
+                onChange={(e) =>
+                  setForm({ ...form, uom: e.target.value.toUpperCase() })
+                }
+                placeholder="e.g. NOS, KG, BAG"
+                className="px-2 py-1.5 text-sm rounded border border-border bg-background"
+              />
+            </Field>
+            <Field label="Brand">
+              <input
+                type="text"
+                value={form.brand}
+                onChange={(e) =>
+                  setForm({ ...form, brand: e.target.value.toUpperCase() })
+                }
+                className="px-2 py-1.5 text-sm rounded border border-border bg-background"
+              />
+            </Field>
+            <Field label="Rate">
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={form.rate}
+                onChange={(e) => setForm({ ...form, rate: e.target.value })}
+                className="px-2 py-1.5 text-sm rounded border border-border bg-background"
+              />
+            </Field>
+          </div>
+          {error && <p className="text-[11px] text-destructive">{error}</p>}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={addOne}
+              disabled={!canAdd || saving}
+              className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
+            >
+              {saving ? "Saving…" : "Save"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-md border border-border overflow-hidden">
+        <table className="w-full text-xs">
+          <thead className="bg-muted/50">
+            <tr>
+              <th className="text-left px-2 py-1.5 w-16">ID</th>
+              <th className="text-left px-2 py-1.5">Category</th>
+              <th className="text-left px-2 py-1.5">Sub Category</th>
+              <th className="text-left px-2 py-1.5">Material</th>
+              <th className="text-left px-2 py-1.5">UOM</th>
+              <th className="text-left px-2 py-1.5">Brand</th>
+              <th className="text-right px-2 py-1.5">Rate</th>
+              <th className="px-2 py-1.5 w-16"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
+                  No materials yet.
+                </td>
+              </tr>
+            ) : (
+              rows.map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="px-2 py-1.5 font-mono">{r.id}</td>
+                  <td className="px-2 py-1.5">{r.category}</td>
+                  <td className="px-2 py-1.5">{r.subCategory}</td>
+                  <td className="px-2 py-1.5">{r.material}</td>
+                  <td className="px-2 py-1.5">{r.uom}</td>
+                  <td className="px-2 py-1.5">{r.brand}</td>
+                  <td className="px-2 py-1.5 text-right">{r.rate}</td>
+                  <td className="px-2 py-1.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => void remove(r.id)}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </label>
+      {children}
     </div>
   );
 }

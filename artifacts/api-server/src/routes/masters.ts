@@ -5,6 +5,7 @@ import {
   contractorsTable,
   activitiesTable,
   storeCategoriesTable,
+  materialsTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -328,6 +329,162 @@ router.delete("/store-categories/:id", async (req, res) => {
     .delete(storeCategoriesTable)
     .where(eq(storeCategoriesTable.id, req.params.id));
   res.json({ ok: true });
+});
+
+// ---------- Materials ----------
+
+type MaterialInput = {
+  category: string;
+  subCategory: string;
+  material: string;
+  uom: string;
+  brand?: string;
+  rate?: number | string;
+};
+
+function validateMaterial(
+  m: unknown,
+  cats: { name: string; subCategories: string[] }[],
+): { ok: true; row: MaterialInput } | { ok: false; error: string } {
+  if (!m || typeof m !== "object")
+    return { ok: false, error: "invalid row" };
+  const r = m as Record<string, unknown>;
+  const get = (k: string) =>
+    typeof r[k] === "string" ? (r[k] as string).trim() : "";
+  const category = get("category").toUpperCase();
+  const subCategory = get("subCategory").toUpperCase();
+  const material = get("material").toUpperCase();
+  const uom = get("uom").toUpperCase();
+  const brand = get("brand").toUpperCase();
+  const rateRaw = r["rate"];
+  const rateNum =
+    typeof rateRaw === "number"
+      ? rateRaw
+      : typeof rateRaw === "string" && rateRaw.trim() !== ""
+        ? Number(rateRaw)
+        : 0;
+  if (!category) return { ok: false, error: "Category required" };
+  if (!subCategory) return { ok: false, error: "Sub Category required" };
+  if (!material) return { ok: false, error: "Material required" };
+  if (!uom) return { ok: false, error: "UOM required" };
+  if (!Number.isFinite(rateNum) || rateNum < 0)
+    return { ok: false, error: "Rate must be a non-negative number" };
+  const cat = cats.find((c) => c.name.toUpperCase() === category);
+  if (!cat)
+    return { ok: false, error: `Category "${category}" does not exist` };
+  if (!cat.subCategories.map((s) => s.toUpperCase()).includes(subCategory))
+    return {
+      ok: false,
+      error: `Sub Category "${subCategory}" not under "${category}"`,
+    };
+  return {
+    ok: true,
+    row: {
+      category,
+      subCategory,
+      material,
+      uom,
+      brand,
+      rate: rateNum.toFixed(2),
+    },
+  };
+}
+
+router.get("/materials", async (_req, res) => {
+  const rows = await db.select().from(materialsTable).orderBy(materialsTable.id);
+  res.json(rows);
+});
+
+router.post("/materials", async (req, res) => {
+  const cats = await db.select().from(storeCategoriesTable);
+  const v = validateMaterial(req.body, cats);
+  if (!v.ok) return res.status(400).json({ error: v.error });
+  const [inserted] = await db
+    .insert(materialsTable)
+    .values({
+      category: v.row.category,
+      subCategory: v.row.subCategory,
+      material: v.row.material,
+      uom: v.row.uom,
+      brand: v.row.brand ?? "",
+      rate: String(v.row.rate),
+    })
+    .returning();
+  res.json(inserted);
+});
+
+router.post("/materials/bulk", async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+  if (rows.length === 0)
+    return res.status(400).json({ error: "No rows provided" });
+  const cats = await db.select().from(storeCategoriesTable);
+  const valid: MaterialInput[] = [];
+  const errors: { row: number; error: string }[] = [];
+  rows.forEach((r: unknown, i: number) => {
+    const v = validateMaterial(r, cats);
+    if (v.ok) valid.push(v.row);
+    else errors.push({ row: i + 2, error: v.error });
+  });
+  if (errors.length > 0)
+    return res.status(400).json({ error: "Validation failed", errors });
+  const inserted = await db
+    .insert(materialsTable)
+    .values(
+      valid.map((v) => ({
+        category: v.category,
+        subCategory: v.subCategory,
+        material: v.material,
+        uom: v.uom,
+        brand: v.brand ?? "",
+        rate: String(v.rate),
+      })),
+    )
+    .returning();
+  res.json({ inserted: inserted.length, rows: inserted });
+});
+
+router.delete("/materials/:id", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id))
+    return res.status(400).json({ error: "invalid id" });
+  await db.delete(materialsTable).where(eq(materialsTable.id, id));
+  res.json({ ok: true });
+});
+
+router.get("/materials/template", async (_req, res) => {
+  const XLSX = await import("xlsx");
+  const cats = await db.select().from(storeCategoriesTable);
+  const wb = XLSX.utils.book_new();
+  const matSheet = XLSX.utils.aoa_to_sheet([
+    ["Category", "SubCategory", "Material", "UOM", "Brand", "Rate"],
+  ]);
+  matSheet["!cols"] = [
+    { wch: 18 },
+    { wch: 18 },
+    { wch: 28 },
+    { wch: 10 },
+    { wch: 18 },
+    { wch: 10 },
+  ];
+  XLSX.utils.book_append_sheet(wb, matSheet, "Materials");
+  const catRows: string[][] = [["Category", "SubCategory"]];
+  cats.forEach((c) => {
+    if (c.subCategories.length === 0) catRows.push([c.name, ""]);
+    else c.subCategories.forEach((s) => catRows.push([c.name, s]));
+  });
+  const catSheet = XLSX.utils.aoa_to_sheet(catRows);
+  catSheet["!cols"] = [{ wch: 22 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, catSheet, "Categories");
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  res.setHeader(
+    "Content-Type",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="material-template.xlsx"`,
+  );
+  res.send(buf);
 });
 
 export default router;
