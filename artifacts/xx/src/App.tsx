@@ -366,7 +366,7 @@ function AxesOverlay() {
   );
 }
 
-type Screen = "design" | "masters" | "pm" | "finance" | "mobileApp";
+type Screen = "design" | "masters" | "pm" | "mobileApp";
 
 type ModuleKey = "qs" | "designer" | "finance" | "pm";
 
@@ -1278,7 +1278,6 @@ function App() {
                 ["design", "Design"],
                 ["masters", "Masters"],
                 ["pm", "Project Details"],
-                ["finance", "QS"],
                 ["mobileApp", "MobileAPP"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
@@ -1308,9 +1307,7 @@ function App() {
         )}
       </header>
 
-      {screen === "finance" ? (
-        <Finance />
-      ) : screen === "mobileApp" ? (
+      {screen === "mobileApp" ? (
         <MobileAppScreen />
       ) : screen === "pm" ? (
         <ProjectManagement />
