@@ -1440,600 +1440,7 @@ function App() {
     </>
   );
 
-  return (
-    <div className="h-screen w-full bg-background text-foreground flex overflow-hidden">
-      {/* Modules column */}
-      <aside className="w-44 shrink-0 border-r border-border flex flex-col">
-        <div className="px-3 py-3 border-b border-border">
-          <h1 className="text-sm font-medium tracking-wide">XX</h1>
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
-            Modules
-          </div>
-        </div>
-        <nav className="flex-1 overflow-y-auto p-2 space-y-1">
-          {MODULES.map((m) => (
-            <button
-              key={m.key}
-              type="button"
-              onClick={() => {
-                setActiveModule(m.key);
-                setActiveTab1(null);
-                setActiveTab2(null);
-              }}
-              className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
-                activeModule === m.key
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border hover:bg-muted"
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveModule(null);
-              setActiveTab1(null);
-              setActiveTab2(null);
-            }}
-            className={`w-full text-left text-[11px] px-2 py-1.5 mt-3 rounded-md border transition-colors ${
-              activeModule === null
-                ? "border-foreground bg-foreground text-background"
-                : "border-dashed border-border text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            Legacy view
-          </button>
-        </nav>
-      </aside>
-
-      {/* Tabs column 1 */}
-      {activeModuleDef && (
-        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
-          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-            Tabs
-          </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {activeModuleDef.tabs.length === 0 ? (
-              <div className="text-[11px] text-muted-foreground px-2 py-3">
-                No tabs yet. Tell the assistant what to move into <span className="font-medium">{activeModuleDef.label}</span>.
-              </div>
-            ) : (
-              activeModuleDef.tabs.map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab1(t.key);
-                    setActiveTab2(null);
-                  }}
-                  className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
-                    activeTab1 === t.key
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border hover:bg-muted"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))
-            )}
-          </div>
-        </aside>
-      )}
-
-      {/* Tabs column 2 */}
-      {activeModuleDef && activeTab1Def && (activeTab1Def.subtabs ?? []).length > 0 && (
-        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
-          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-            Tabs
-          </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {activeTab1Def.subtabs!.map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setActiveTab2(s.key)}
-                className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
-                  activeTab2 === s.key
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border hover:bg-muted"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-        </aside>
-      )}
-
-      {/* Content area */}
-      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-      {activeModule !== null ? (
-        activeModule === "qs" && activeTab1 === "qs.estimation" ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            Estimation — coming soon.
-          </div>
-        ) : activeModule === "qs" && activeTab1 === "qs.client" ? (
-          <ClientPayment />
-        ) : activeModule === "qs" && activeTab1 === "qs.contractor" ? (
-          <ContractorBills />
-        ) : activeModule === "qs" && activeTab1 === "qs.misc" ? (
-          <MiscPayments />
-        ) : activeModule === "qs" && activeTab1 === "qs.petty" ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            Petty Cash — coming soon.
-          </div>
-        ) : activeModule === "qs" && activeTab1 === "qs.masters" ? (
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-            <div className="max-w-5xl mx-auto">
-              {activeTab2 === "types" && typesPanel}
-              {activeTab2 === "contractorNew" && <Contractors mode="form" />}
-              {activeTab2 === "contractorList" && <Contractors mode="list" />}
-              {activeTab2 === "activities" && activitiesPanel}
-              {activeTab2 === "contractorBillTypes" && <ContractorBillTypesMaster />}
-              {activeTab2 === "contractorBill" && (
-                <div className="text-xs text-muted-foreground">
-                  Bill master — coming soon.
-                </div>
-              )}
-              {activeTab2 === "contractorWorkOrder" && (
-                <div className="text-xs text-muted-foreground">
-                  Work Order master — coming soon.
-                </div>
-              )}
-              {activeTab2 === "contractorGst" && <GstStatesMaster />}
-              {activeTab2 === "companies" && <CompaniesMaster />}
-              {activeTab2 === "paymentCert" && <PaymentCertTemplateMaster />}
-              {activeTab2 === "approvalFlow" && <ApprovalFlowMaster />}
-              {activeTab2 === null && (
-                <div className="text-xs text-muted-foreground">
-                  Select a master from the left.
-                </div>
-              )}
-            </div>
-          </div>
-        ) : activeModule === "finance" && activeTab1 === "finance.masters" ? (
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-            <div className="max-w-5xl mx-auto">
-              {activeTab2 === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
-              {activeTab2 === null && (
-                <div className="text-xs text-muted-foreground">
-                  Select a master from the left.
-                </div>
-              )}
-            </div>
-          </div>
-        ) : activeModule === "mobileApp" && activeTab1 === "mobileCredentials" ? (
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-            <div className="max-w-5xl mx-auto">
-              <CredentialsTab />
-            </div>
-          </div>
-        ) : activeModule === "pm" && activeTab1 === "pm.masters" ? (
-          activeTab2 === "employees" ? (
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-              <div className="max-w-5xl mx-auto">
-                <EmployeeMaster />
-              </div>
-            </div>
-          ) : activeTab2 === "designations" ? (
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-              <div className="max-w-5xl mx-auto">
-                <DesignationsMaster />
-              </div>
-            </div>
-          ) : (
-            <ProjectManagement tab="masters" />
-          )
-        ) : activeModule === "pm" ? (
-          <ProjectManagement
-            tab={activeTab1 === "pm.projects" ? "projects" : "newProject"}
-            onTabChange={(t) =>
-              setActiveTab1(
-                t === "projects"
-                  ? "pm.projects"
-                  : t === "masters"
-                  ? "pm.masters"
-                  : "pm.newProject",
-              )
-            }
-          />
-        ) : (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            <div className="max-w-md text-center">
-              <div className="text-base font-medium text-foreground mb-1">
-                {activeModuleDef?.label}
-              </div>
-              <p>
-                {activeModuleDef && activeModuleDef.tabs.length > 0
-                  ? "Select a tab on the left."
-                  : "This module is empty. Tell the assistant which existing tabs to shift into it."}
-              </p>
-            </div>
-          </div>
-        )
-      ) : (
-      <>
-      <header className="border-b border-border px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-6">
-          <nav className="flex items-center gap-1">
-            {(
-              [
-                ["design", "Design"],
-              ] as [Screen, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setScreen(key)}
-                className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
-                  screen === key
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border hover:bg-muted"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        </div>
-        {screen === "design" && (
-          <button
-            type="button"
-            onClick={clearCanvas}
-            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted transition-colors"
-          >
-            Clear
-          </button>
-        )}
-      </header>
-
-      {screen === "masters" ? (
-        <>
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-          <div className="max-w-5xl mx-auto">
-            <div className="flex flex-col gap-2 mb-5 border-b border-border pb-3">
-              {MASTERS_GROUPS.filter((g) => g.tabs.length > 0).map((group) => (
-                <div
-                  key={group.label}
-                  className="flex items-center gap-2 flex-wrap"
-                >
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground w-28 shrink-0">
-                    {group.label}
-                  </span>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {group.tabs.map(({ key, label }) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setMastersTab(key)}
-                        className={`text-xs px-3 py-1.5 rounded-md border transition-colors ${
-                          mastersTab === key
-                            ? "border-foreground bg-foreground text-background"
-                            : "border-border text-muted-foreground hover:text-foreground hover:bg-muted"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {false && (
-              <>
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-              Type
-            </div>
-            <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={newTypeName}
-                  onChange={(e) => setNewTypeName(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") addType();
-                  }}
-                  placeholder="Type name (e.g. Carcas)"
-                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-                <input
-                  type="text"
-                  value={newTypeShort}
-                  onChange={(e) =>
-                    setNewTypeShort(e.target.value.slice(0, 2).toUpperCase())
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") addType();
-                  }}
-                  maxLength={2}
-                  placeholder="SD"
-                  className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
-                />
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-3 text-xs">
-                  {(["x", "y", "z"] as DimAxis[]).map((ax) => (
-                    <label
-                      key={ax}
-                      className="flex items-center gap-1 cursor-pointer select-none"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={newTypeDims[ax]}
-                        onChange={(e) =>
-                          setNewTypeDims((d) => ({
-                            ...d,
-                            [ax]: e.target.checked,
-                          }))
-                        }
-                        className="h-3.5 w-3.5"
-                      />
-                      <span className="uppercase">{ax}</span>
-                    </label>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={addType}
-                  disabled={
-                    !newTypeName.trim() ||
-                    !/^[A-Za-z]{2}$/.test(newTypeShort.trim())
-                  }
-                  className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                >
-                  Add
-                </button>
-              </div>
-              {newTypeName.trim() &&
-                !/^[A-Za-z]{2}$/.test(newTypeShort.trim()) && (
-                  <p className="text-[11px] text-destructive">
-                    Short code must be exactly 2 letters.
-                  </p>
-                )}
-            </div>
-            {types.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No types yet. Add some — they'll show up in every B# dropdown
-                on the Design screen.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {types.map((t) => (
-                  <li
-                    key={t.id}
-                    className="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
-                  >
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={t.name}
-                        onChange={(e) => renameType(t.id, e.target.value)}
-                        className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                      />
-                      <input
-                        type="text"
-                        value={t.short}
-                        onChange={(e) => setTypeShort(t.id, e.target.value)}
-                        maxLength={2}
-                        placeholder="SD"
-                        className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-3 text-xs">
-                        {(["x", "y", "z"] as DimAxis[]).map((ax) => (
-                          <label
-                            key={ax}
-                            className="flex items-center gap-1 cursor-pointer select-none"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={t.dims[ax]}
-                              onChange={() => toggleTypeDim(t.id, ax)}
-                              className="h-3.5 w-3.5"
-                            />
-                            <span className="uppercase">{ax}</span>
-                          </label>
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeType(t.id)}
-                        className="text-xs text-muted-foreground hover:text-foreground"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-              </>
-            )}
-          </div>
-        </div>
-      {showNewActivityModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-stretch justify-stretch">
-          <div className="bg-background flex flex-col w-full h-full">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-              <h2 className="text-base font-medium">New Activity</h2>
-              <button
-                type="button"
-                onClick={() => setShowNewActivityModal(false)}
-                className="text-sm text-muted-foreground hover:text-foreground"
-              >
-                Cancel
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto p-6 max-w-2xl mx-auto w-full flex flex-col gap-6">
-              <div>
-                <label className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                  Activity Name
-                </label>
-                <input
-                  type="text"
-                  autoFocus
-                  value={draftActivityName}
-                  onChange={(e) => setDraftActivityName(e.target.value)}
-                  placeholder="e.g. Plumbing"
-                  className="mt-1 w-full px-3 py-2 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-              </div>
-
-              <div>
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
-                  Subactivities
-                </div>
-                <div className="flex flex-col gap-2">
-                  {draftSubs.map((s, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={s}
-                        onChange={(e) =>
-                          setDraftSubs((prev) =>
-                            prev.map((v, i) =>
-                              i === idx ? e.target.value : v,
-                            ),
-                          )
-                        }
-                        className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftSubs((prev) =>
-                            prev.filter((_, i) => i !== idx),
-                          )
-                        }
-                        className="text-xs text-muted-foreground hover:text-destructive"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={draftSubInput}
-                      onChange={(e) => setDraftSubInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          const v = draftSubInput.trim();
-                          if (!v) return;
-                          setDraftSubs((p) => [...p, v]);
-                          setDraftSubInput("");
-                        }
-                      }}
-                      placeholder="Add subactivity"
-                      className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const v = draftSubInput.trim();
-                        if (!v) return;
-                        setDraftSubs((p) => [...p, v]);
-                        setDraftSubInput("");
-                      }}
-                      disabled={!draftSubInput.trim()}
-                      className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted disabled:opacity-40"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
-                  Checklist
-                </div>
-                <div className="flex flex-col gap-2">
-                  {draftChecklist.map((s, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={s}
-                        onChange={(e) =>
-                          setDraftChecklist((prev) =>
-                            prev.map((v, i) =>
-                              i === idx ? e.target.value : v,
-                            ),
-                          )
-                        }
-                        className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDraftChecklist((prev) =>
-                            prev.filter((_, i) => i !== idx),
-                          )
-                        }
-                        className="text-xs text-muted-foreground hover:text-destructive"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={draftChkInput}
-                      onChange={(e) => setDraftChkInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          const v = draftChkInput.trim();
-                          if (!v) return;
-                          setDraftChecklist((p) => [...p, v]);
-                          setDraftChkInput("");
-                        }
-                      }}
-                      placeholder="Add checklist item"
-                      className="flex-1 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const v = draftChkInput.trim();
-                        if (!v) return;
-                        setDraftChecklist((p) => [...p, v]);
-                        setDraftChkInput("");
-                      }}
-                      disabled={!draftChkInput.trim()}
-                      className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted disabled:opacity-40"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="border-t border-border px-6 py-3 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowNewActivityModal(false)}
-                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={saveDraftActivity}
-                disabled={!draftActivityName.trim()}
-                className="text-xs px-4 py-1.5 rounded-md border border-border bg-foreground text-background hover:opacity-90 disabled:opacity-40"
-              >
-                Save Activity
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-        </>
-      ) : (
+  const designPanel = (
 
       <div className="flex flex-1 min-h-0">
         <div className="flex-1 p-6 min-h-0">
@@ -2287,9 +1694,219 @@ function App() {
           </div>
         </aside>
       </div>
+  );
+
+  return (
+    <div className="h-screen w-full bg-background text-foreground flex overflow-hidden">
+      {/* Modules column */}
+      <aside className="w-44 shrink-0 border-r border-border flex flex-col">
+        <div className="px-3 py-3 border-b border-border">
+          <h1 className="text-sm font-medium tracking-wide">XX</h1>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
+            Modules
+          </div>
+        </div>
+        <nav className="flex-1 overflow-y-auto p-2 space-y-1">
+          {MODULES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => {
+                setActiveModule(m.key);
+                setActiveTab1(null);
+                setActiveTab2(null);
+              }}
+              className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                activeModule === m.key
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border hover:bg-muted"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveModule(null);
+              setActiveTab1(null);
+              setActiveTab2(null);
+            }}
+            className={`w-full text-left text-[11px] px-2 py-1.5 mt-3 rounded-md border transition-colors ${
+              activeModule === null
+                ? "border-foreground bg-foreground text-background"
+                : "border-dashed border-border text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            Legacy view
+          </button>
+        </nav>
+      </aside>
+
+      {/* Tabs column 1 */}
+      {activeModuleDef && (
+        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
+          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+            Tabs
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {activeModuleDef.tabs.length === 0 ? (
+              <div className="text-[11px] text-muted-foreground px-2 py-3">
+                No tabs yet. Tell the assistant what to move into <span className="font-medium">{activeModuleDef.label}</span>.
+              </div>
+            ) : (
+              activeModuleDef.tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab1(t.key);
+                    setActiveTab2(null);
+                  }}
+                  className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                    activeTab1 === t.key
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
       )}
-      </>
+
+      {/* Tabs column 2 */}
+      {activeModuleDef && activeTab1Def && (activeTab1Def.subtabs ?? []).length > 0 && (
+        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
+          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+            Tabs
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {activeTab1Def.subtabs!.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setActiveTab2(s.key)}
+                className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                  activeTab2 === s.key
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border hover:bg-muted"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </aside>
       )}
+
+      {/* Content area */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+      {
+        activeModule === "qs" && activeTab1 === "qs.estimation" ? (
+          designPanel
+        ) : activeModule === "qs" && activeTab1 === "qs.client" ? (
+          <ClientPayment />
+        ) : activeModule === "qs" && activeTab1 === "qs.contractor" ? (
+          <ContractorBills />
+        ) : activeModule === "qs" && activeTab1 === "qs.misc" ? (
+          <MiscPayments />
+        ) : activeModule === "qs" && activeTab1 === "qs.petty" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            Petty Cash — coming soon.
+          </div>
+        ) : activeModule === "qs" && activeTab1 === "qs.masters" ? (
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              {activeTab2 === "types" && typesPanel}
+              {activeTab2 === "contractorNew" && <Contractors mode="form" />}
+              {activeTab2 === "contractorList" && <Contractors mode="list" />}
+              {activeTab2 === "activities" && activitiesPanel}
+              {activeTab2 === "contractorBillTypes" && <ContractorBillTypesMaster />}
+              {activeTab2 === "contractorBill" && (
+                <div className="text-xs text-muted-foreground">
+                  Bill master — coming soon.
+                </div>
+              )}
+              {activeTab2 === "contractorWorkOrder" && (
+                <div className="text-xs text-muted-foreground">
+                  Work Order master — coming soon.
+                </div>
+              )}
+              {activeTab2 === "contractorGst" && <GstStatesMaster />}
+              {activeTab2 === "companies" && <CompaniesMaster />}
+              {activeTab2 === "paymentCert" && <PaymentCertTemplateMaster />}
+              {activeTab2 === "approvalFlow" && <ApprovalFlowMaster />}
+              {activeTab2 === null && (
+                <div className="text-xs text-muted-foreground">
+                  Select a master from the left.
+                </div>
+              )}
+            </div>
+          </div>
+        ) : activeModule === "finance" && activeTab1 === "finance.masters" ? (
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              {activeTab2 === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
+              {activeTab2 === null && (
+                <div className="text-xs text-muted-foreground">
+                  Select a master from the left.
+                </div>
+              )}
+            </div>
+          </div>
+        ) : activeModule === "mobileApp" && activeTab1 === "mobileCredentials" ? (
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              <CredentialsTab />
+            </div>
+          </div>
+        ) : activeModule === "pm" && activeTab1 === "pm.masters" ? (
+          activeTab2 === "employees" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <EmployeeMaster />
+              </div>
+            </div>
+          ) : activeTab2 === "designations" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <DesignationsMaster />
+              </div>
+            </div>
+          ) : (
+            <ProjectManagement tab="masters" />
+          )
+        ) : activeModule === "pm" ? (
+          <ProjectManagement
+            tab={activeTab1 === "pm.projects" ? "projects" : "newProject"}
+            onTabChange={(t) =>
+              setActiveTab1(
+                t === "projects"
+                  ? "pm.projects"
+                  : t === "masters"
+                  ? "pm.masters"
+                  : "pm.newProject",
+              )
+            }
+          />
+        ) : (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            <div className="max-w-md text-center">
+              <div className="text-base font-medium text-foreground mb-1">
+                {activeModuleDef?.label}
+              </div>
+              <p>
+                {activeModuleDef && activeModuleDef.tabs.length > 0
+                  ? "Select a tab on the left."
+                  : "This module is empty. Tell the assistant which existing tabs to shift into it."}
+              </p>
+            </div>
+          </div>
+        )
+      }
       </div>
 
       {ghost && (
