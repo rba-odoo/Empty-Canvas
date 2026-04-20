@@ -1219,32 +1219,26 @@ function App() {
       )}
 
       {/* Tabs column 2 */}
-      {activeModuleDef && activeTab1Def && (
+      {activeModuleDef && activeTab1Def && (activeTab1Def.subtabs ?? []).length > 0 && (
         <aside className="w-44 shrink-0 border-r border-border flex flex-col">
           <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
             Tabs
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {(activeTab1Def.subtabs ?? []).length === 0 ? (
-              <div className="text-[11px] text-muted-foreground px-2 py-3">
-                No sub-tabs.
-              </div>
-            ) : (
-              activeTab1Def.subtabs!.map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => setActiveTab2(s.key)}
-                  className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
-                    activeTab2 === s.key
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border hover:bg-muted"
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))
-            )}
+            {activeTab1Def.subtabs!.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setActiveTab2(s.key)}
+                className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                  activeTab2 === s.key
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border hover:bg-muted"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
           </div>
         </aside>
       )}
