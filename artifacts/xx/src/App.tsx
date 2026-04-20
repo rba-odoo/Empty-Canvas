@@ -366,7 +366,7 @@ function AxesOverlay() {
   );
 }
 
-type Screen = "design" | "masters" | "pm" | "mobileApp";
+type Screen = "design" | "masters" | "mobileApp";
 
 type ModuleKey = "qs" | "designer" | "finance" | "pm";
 
@@ -1254,6 +1254,8 @@ function App() {
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
             Petty Cash — coming soon.
           </div>
+        ) : activeModule === "pm" ? (
+          <ProjectManagement />
         ) : (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
             <div className="max-w-md text-center">
@@ -1277,7 +1279,6 @@ function App() {
               [
                 ["design", "Design"],
                 ["masters", "Masters"],
-                ["pm", "Project Details"],
                 ["mobileApp", "MobileAPP"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
@@ -1309,8 +1310,6 @@ function App() {
 
       {screen === "mobileApp" ? (
         <MobileAppScreen />
-      ) : screen === "pm" ? (
-        <ProjectManagement />
       ) : screen === "masters" ? (
         <>
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
