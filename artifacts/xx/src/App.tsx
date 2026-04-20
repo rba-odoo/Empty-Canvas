@@ -27,6 +27,7 @@ type PlacedShape = {
   locked: boolean; // pinned in place, ignored by neighbor shifts
   moveZ: number; // Z offset (depth) — informational, used in 3D later
   orientation?: "h" | "v"; // line only — horizontal or vertical
+  rotation?: number; // line only — rotation in degrees (0-359, clockwise)
   plyMaterialId?: number | null; // square only — links to materials.id (PLY)
 };
 
@@ -960,7 +961,9 @@ function App() {
                 typeId: "",
                 locked: false,
                 moveZ: 0,
-                ...(kind === "line" ? { orientation: "h" as const } : {}),
+                ...(kind === "line"
+                  ? { orientation: "h" as const, rotation: 0 }
+                  : {}),
                 ...(kind === "square" || kind === "line"
                   ? { plyMaterialId: plyId }
                   : {}),
@@ -1087,7 +1090,10 @@ function App() {
           locked: false,
           moveZ: 0,
           ...(src.kind === "line"
-            ? { orientation: src.orientation ?? "h" }
+            ? {
+                orientation: src.orientation ?? "h",
+                rotation: src.rotation ?? 0,
+              }
             : {}),
           ...(src.kind === "square" || src.kind === "line"
             ? { plyMaterialId: src.plyMaterialId ?? null }
@@ -1581,6 +1587,11 @@ function App() {
                       top: padY,
                       width: w,
                       height: h,
+                      transform:
+                        isLine && s.rotation
+                          ? `rotate(${s.rotation}deg)`
+                          : undefined,
+                      transformOrigin: "center center",
                     }}
                   >
                     <ShapeGlyph kind={s.kind} width={w} height={h} />
@@ -1812,6 +1823,13 @@ function App() {
                               sh.id === s.id
                                 ? { ...sh, plyMaterialId: mid }
                                 : sh,
+                            ),
+                          )
+                        }
+                        onRotationChange={(deg) =>
+                          setShapes((prev) =>
+                            prev.map((sh) =>
+                              sh.id === s.id ? { ...sh, rotation: deg } : sh,
                             ),
                           )
                         }
@@ -2120,6 +2138,7 @@ function DimensionRow({
   onRemove,
   plyMaterials,
   onPlyMaterialChange,
+  onRotationChange,
 }: {
   label: string;
   shape: PlacedShape;
@@ -2132,6 +2151,7 @@ function DimensionRow({
   onRemove: () => void;
   plyMaterials: MaterialRow[];
   onPlyMaterialChange: (id: number | null) => void;
+  onRotationChange: (deg: number) => void;
 }) {
   const moveX = +(shape.x / SCALE).toFixed(2);
   const moveY = +(
@@ -2228,6 +2248,46 @@ function DimensionRow({
               value={shape.dimZ}
               onChange={(v) => onChange("dimZ", v)}
             />
+          </div>
+          <div className="mt-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-[10px] text-muted-foreground">
+                Rotation (° clockwise)
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={360}
+                  step={1}
+                  value={shape.rotation ?? 0}
+                  onChange={(e) => {
+                    const raw = Number(e.target.value);
+                    const norm = ((raw % 360) + 360) % 360;
+                    onRotationChange(norm);
+                  }}
+                  className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <button
+                  type="button"
+                  title="Rotate 90° clockwise"
+                  onClick={() =>
+                    onRotationChange(((shape.rotation ?? 0) + 90) % 360)
+                  }
+                  className="px-2 py-1 text-xs rounded border border-border bg-background hover:bg-accent"
+                >
+                  +90°
+                </button>
+                <button
+                  type="button"
+                  title="Reset rotation"
+                  onClick={() => onRotationChange(0)}
+                  className="px-2 py-1 text-xs rounded border border-border bg-background hover:bg-accent"
+                >
+                  0°
+                </button>
+              </div>
+            </label>
           </div>
           <div className="mt-3 pt-3 border-t border-border">
             <div className="text-[10px] uppercase tracking-wider text-red-500 mb-1">
