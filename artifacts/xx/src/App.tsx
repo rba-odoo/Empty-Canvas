@@ -366,7 +366,7 @@ function AxesOverlay() {
   );
 }
 
-type Screen = "design" | "masters" | "mobileApp";
+type Screen = "design" | "masters";
 
 type ModuleKey = "qs" | "designer" | "mobileApp" | "finance" | "pm";
 
@@ -1660,7 +1660,6 @@ function App() {
             {(
               [
                 ["design", "Design"],
-                ["mobileApp", "MobileAPP"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
               <button
@@ -1689,9 +1688,7 @@ function App() {
         )}
       </header>
 
-      {screen === "mobileApp" ? (
-        <MobileAppScreen />
-      ) : screen === "masters" ? (
+      {screen === "masters" ? (
         <>
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-5xl mx-auto">
