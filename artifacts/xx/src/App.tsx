@@ -626,6 +626,9 @@ function App() {
 
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
+  const [estimationMasterTab, setEstimationMasterTab] = useState<
+    "type" | "laminate"
+  >("type");
 
   type LaminateType = { id: string; name: string; code: string };
   const [laminateTypes, setLaminateTypes] = useState<LaminateType[]>([]);
@@ -1322,6 +1325,41 @@ function App() {
 
   const typesPanel = (
     <>
+      <div className="flex items-center gap-2 mb-4 border-b border-border pb-2">
+        <button
+          type="button"
+          onClick={() => setEstimationMasterTab("type")}
+          className={`text-xs px-3 py-1.5 rounded-md border ${
+            estimationMasterTab === "type"
+              ? "border-foreground bg-foreground text-background"
+              : "border-border hover:bg-muted"
+          }`}
+        >
+          Type
+        </button>
+        <button
+          type="button"
+          onClick={() => setEstimationMasterTab("laminate")}
+          className={`text-xs px-3 py-1.5 rounded-md border ${
+            estimationMasterTab === "laminate"
+              ? "border-foreground bg-foreground text-background"
+              : "border-border hover:bg-muted"
+          }`}
+        >
+          Laminate Types
+        </button>
+      </div>
+      {estimationMasterTab === "laminate" ? (
+        <LaminateTypesPanelInner />
+      ) : (
+        <TypePanelInner />
+      )}
+    </>
+  );
+
+  function TypePanelInner() {
+    return (
+    <>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
         Type
       </div>
@@ -1450,9 +1488,11 @@ function App() {
         </ul>
       )}
     </>
-  );
+    );
+  }
 
-  const laminateTypesPanel = (
+  function LaminateTypesPanelInner() {
+    return (
     <>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
         Laminate Types
@@ -1540,7 +1580,8 @@ function App() {
         </ul>
       )}
     </>
-  );
+    );
+  }
 
   const activitiesPanel = (
     <>
@@ -2165,7 +2206,6 @@ function App() {
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
               {activeTab2 === "types" && typesPanel}
-              {activeTab2 === "laminateTypes" && laminateTypesPanel}
               {activeTab2 === "contractorNew" && <Contractors mode="form" />}
               {activeTab2 === "contractorList" && <Contractors mode="list" />}
               {activeTab2 === "activities" && activitiesPanel}
