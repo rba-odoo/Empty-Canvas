@@ -1623,7 +1623,8 @@ function App() {
                           e.stopPropagation();
                           addAdjacent(s.id, lineDir);
                         }}
-                        className={`absolute ${centerBtnPos} h-2.5 w-2.5 rounded-full border border-green-700 bg-green-500 hover:bg-green-600 text-white text-[8px] leading-none flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity cursor-pointer`}
+                        style={{ zIndex: 50 }}
+                        className={`absolute ${centerBtnPos} h-6 w-6 rounded-full border-2 border-green-700 bg-green-500 hover:bg-green-600 text-white text-sm font-bold leading-none flex items-center justify-center shadow-md opacity-90 hover:opacity-100 transition-opacity cursor-pointer`}
                       >
                         +
                       </button>
