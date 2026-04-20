@@ -388,6 +388,7 @@ const MODULES: ModuleDef[] = [
         key: "qs.masters",
         label: "Masters",
         subtabs: [
+          { key: "types", label: "Type" },
           { key: "contractorNew", label: "New Contractor" },
           { key: "contractorList", label: "Contractor List" },
           { key: "activities", label: "Activity" },
@@ -1162,6 +1163,138 @@ function App() {
   const activeTab1Def =
     activeModuleDef?.tabs.find((t) => t.key === activeTab1) ?? null;
 
+  const typesPanel = (
+    <>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+        Type
+      </div>
+      <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newTypeName}
+            onChange={(e) => setNewTypeName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") addType();
+            }}
+            placeholder="Type name (e.g. Carcas)"
+            className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <input
+            type="text"
+            value={newTypeShort}
+            onChange={(e) =>
+              setNewTypeShort(e.target.value.slice(0, 2).toUpperCase())
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") addType();
+            }}
+            maxLength={2}
+            placeholder="SD"
+            className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+          />
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 text-xs">
+            {(["x", "y", "z"] as DimAxis[]).map((ax) => (
+              <label
+                key={ax}
+                className="flex items-center gap-1 cursor-pointer select-none"
+              >
+                <input
+                  type="checkbox"
+                  checked={newTypeDims[ax]}
+                  onChange={(e) =>
+                    setNewTypeDims((d) => ({
+                      ...d,
+                      [ax]: e.target.checked,
+                    }))
+                  }
+                  className="h-3.5 w-3.5"
+                />
+                <span className="uppercase">{ax}</span>
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={addType}
+            disabled={
+              !newTypeName.trim() ||
+              !/^[A-Za-z]{2}$/.test(newTypeShort.trim())
+            }
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+          >
+            Add
+          </button>
+        </div>
+        {newTypeName.trim() &&
+          !/^[A-Za-z]{2}$/.test(newTypeShort.trim()) && (
+            <p className="text-[11px] text-destructive">
+              Short code must be exactly 2 letters.
+            </p>
+          )}
+      </div>
+      {types.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No types yet. Add some — they'll show up in every B# dropdown
+          on the Design screen.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {types.map((t) => (
+            <li
+              key={t.id}
+              className="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
+            >
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={t.name}
+                  onChange={(e) => renameType(t.id, e.target.value)}
+                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  value={t.short}
+                  onChange={(e) => setTypeShort(t.id, e.target.value)}
+                  maxLength={2}
+                  placeholder="SD"
+                  className="w-14 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 text-xs">
+                  {(["x", "y", "z"] as DimAxis[]).map((ax) => (
+                    <label
+                      key={ax}
+                      className="flex items-center gap-1 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={t.dims[ax]}
+                        onChange={() => toggleTypeDim(t.id, ax)}
+                        className="h-3.5 w-3.5"
+                      />
+                      <span className="uppercase">{ax}</span>
+                    </label>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeType(t.id)}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Remove
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
   const activitiesPanel = (
     <>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
@@ -1433,6 +1566,7 @@ function App() {
         ) : activeModule === "qs" && activeTab1 === "qs.masters" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
+              {activeTab2 === "types" && typesPanel}
               {activeTab2 === "contractorNew" && <Contractors mode="form" />}
               {activeTab2 === "contractorList" && <Contractors mode="list" />}
               {activeTab2 === "activities" && activitiesPanel}
@@ -1592,7 +1726,7 @@ function App() {
             </div>
             {mastersTab === "mobileCredentials" && <CredentialsTab />}
             {mastersTab === "designations" && <DesignationsMaster />}
-            {mastersTab === "types" && (
+            {false && (
               <>
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
               Type
