@@ -405,7 +405,15 @@ const MODULES: ModuleDef[] = [
   {
     key: "finance",
     label: "Finance Module",
-    tabs: [{ key: "finance.masters", label: "Masters" }],
+    tabs: [
+      {
+        key: "finance.masters",
+        label: "Masters",
+        subtabs: [
+          { key: "clientPaymentTypes", label: "Client Payment Type" },
+        ],
+      },
+    ],
   },
   {
     key: "pm",
@@ -458,7 +466,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
   },
   {
     label: "Finance",
-    tabs: [{ key: "clientPaymentTypes", label: "Client Payment Type" }],
+    tabs: [],
   },
 ];
 
@@ -1439,12 +1447,14 @@ function App() {
             </div>
           </div>
         ) : activeModule === "finance" && activeTab1 === "finance.masters" ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            <div className="max-w-md text-center">
-              <div className="text-base font-medium text-foreground mb-1">
-                Finance Masters
-              </div>
-              <p>Tell me which existing masters to put here.</p>
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              {activeTab2 === "clientPaymentTypes" && <ClientPaymentTypesMaster />}
+              {activeTab2 === null && (
+                <div className="text-xs text-muted-foreground">
+                  Select a master from the left.
+                </div>
+              )}
             </div>
           </div>
         ) : activeModule === "pm" ? (
