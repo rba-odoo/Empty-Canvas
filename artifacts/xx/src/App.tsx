@@ -402,7 +402,11 @@ const MODULES: ModuleDef[] = [
     ],
   },
   { key: "designer", label: "Designer Module", tabs: [] },
-  { key: "finance", label: "Finance Module", tabs: [] },
+  {
+    key: "finance",
+    label: "Finance Module",
+    tabs: [{ key: "finance.masters", label: "Masters" }],
+  },
   {
     key: "pm",
     label: "Project Management Module",
@@ -1432,6 +1436,15 @@ function App() {
                   Select a master from the left.
                 </div>
               )}
+            </div>
+          </div>
+        ) : activeModule === "finance" && activeTab1 === "finance.masters" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            <div className="max-w-md text-center">
+              <div className="text-base font-medium text-foreground mb-1">
+                Finance Masters
+              </div>
+              <p>Tell me which existing masters to put here.</p>
             </div>
           </div>
         ) : activeModule === "pm" ? (
