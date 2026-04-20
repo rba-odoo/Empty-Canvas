@@ -18,6 +18,15 @@ export const typesTable = pgTable("types", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const laminateTypesTable = pgTable("laminate_types", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().default(""),
+  code: text("code").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type LaminateTypeRow = typeof laminateTypesTable.$inferSelect;
+
 export const contractorsTable = pgTable("contractors", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),

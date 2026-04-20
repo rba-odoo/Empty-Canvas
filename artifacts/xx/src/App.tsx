@@ -459,6 +459,7 @@ const MODULES: ModuleDef[] = [
 ];
 type MastersTab =
   | "types"
+  | "laminateTypes"
   | "activities"
   | "contractorNew"
   | "contractorList"
@@ -484,6 +485,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
     label: "General",
     tabs: [
       { key: "types", label: "Type" },
+      { key: "laminateTypes", label: "Laminate Types" },
     ],
   },
   {
@@ -624,6 +626,79 @@ function App() {
 
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
+
+  type LaminateType = { id: string; name: string; code: string };
+  const [laminateTypes, setLaminateTypes] = useState<LaminateType[]>([]);
+  const [newLamName, setNewLamName] = useState("");
+  const [newLamCode, setNewLamCode] = useState("");
+  useEffect(() => {
+    fetch(`${API_BASE}laminate-types`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: unknown) => {
+        if (Array.isArray(rows)) {
+          setLaminateTypes(
+            rows
+              .filter((r): r is LaminateType => {
+                if (!r || typeof r !== "object") return false;
+                const o = r as Record<string, unknown>;
+                return (
+                  typeof o.id === "string" &&
+                  typeof o.code === "string"
+                );
+              })
+              .map((r) => ({
+                id: r.id,
+                name: r.name ?? "",
+                code: r.code,
+              })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+  async function addLaminateType() {
+    const name = newLamName.trim();
+    const code = newLamCode.trim().toUpperCase();
+    if (!/^[A-Za-z]{2}$/.test(code)) return;
+    if (laminateTypes.some((l) => l.code === code)) {
+      alert(`Code ${code} already exists.`);
+      return;
+    }
+    const id = `lam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const row = { id, name, code };
+    const res = await fetch(`${API_BASE}laminate-types`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(row),
+    });
+    if (!res.ok) {
+      alert("Failed to save laminate type.");
+      return;
+    }
+    setLaminateTypes((p) => [...p, row]);
+    setNewLamName("");
+    setNewLamCode("");
+  }
+  async function removeLaminateType(id: string) {
+    await fetch(`${API_BASE}laminate-types/${id}`, { method: "DELETE" });
+    setLaminateTypes((p) => p.filter((l) => l.id !== id));
+  }
+  async function updateLaminateType(
+    id: string,
+    patch: Partial<{ name: string; code: string }>,
+  ) {
+    const body: Record<string, string> = {};
+    if (patch.name !== undefined) body.name = patch.name;
+    if (patch.code !== undefined) body.code = patch.code.toUpperCase();
+    setLaminateTypes((p) =>
+      p.map((l) => (l.id === id ? { ...l, ...body } : l)),
+    );
+    await fetch(`${API_BASE}laminate-types/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
 
   const [newTypeDims, setNewTypeDims] = useState<{
     x: boolean;
@@ -1377,6 +1452,96 @@ function App() {
     </>
   );
 
+  const laminateTypesPanel = (
+    <>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+        Laminate Types
+      </div>
+      <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newLamName}
+            onChange={(e) => setNewLamName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void addLaminateType();
+            }}
+            placeholder="Laminate name (optional)"
+            className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          />
+          <input
+            type="text"
+            value={newLamCode}
+            onChange={(e) =>
+              setNewLamCode(e.target.value.slice(0, 2).toUpperCase())
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void addLaminateType();
+            }}
+            maxLength={2}
+            placeholder="LM*"
+            className="w-16 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+          />
+          <button
+            type="button"
+            onClick={() => void addLaminateType()}
+            disabled={!/^[A-Za-z]{2}$/.test(newLamCode.trim())}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+          >
+            Add
+          </button>
+        </div>
+        {!/^[A-Za-z]{2}$/.test(newLamCode.trim()) && (
+          <p className="text-[11px] text-destructive">
+            Code is mandatory and must be exactly 2 letters.
+          </p>
+        )}
+      </div>
+      {laminateTypes.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No laminate types yet. Add one above.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {laminateTypes.map((l) => (
+            <li
+              key={l.id}
+              className="flex items-center gap-2 rounded-md border border-border bg-card p-3"
+            >
+              <input
+                type="text"
+                value={l.name}
+                onChange={(e) =>
+                  updateLaminateType(l.id, { name: e.target.value })
+                }
+                placeholder="Laminate name (optional)"
+                className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <input
+                type="text"
+                value={l.code}
+                onChange={(e) =>
+                  updateLaminateType(l.id, {
+                    code: e.target.value.slice(0, 2).toUpperCase(),
+                  })
+                }
+                maxLength={2}
+                className="w-16 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+              />
+              <button
+                type="button"
+                onClick={() => void removeLaminateType(l.id)}
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
   const activitiesPanel = (
     <>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
@@ -2000,6 +2165,7 @@ function App() {
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
               {activeTab2 === "types" && typesPanel}
+              {activeTab2 === "laminateTypes" && laminateTypesPanel}
               {activeTab2 === "contractorNew" && <Contractors mode="form" />}
               {activeTab2 === "contractorList" && <Contractors mode="list" />}
               {activeTab2 === "activities" && activitiesPanel}

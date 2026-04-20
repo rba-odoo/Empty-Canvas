@@ -6,6 +6,7 @@ import {
   activitiesTable,
   storeCategoriesTable,
   materialsTable,
+  laminateTypesTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -65,6 +66,50 @@ router.patch("/types/:id", async (req, res) => {
 
 router.delete("/types/:id", async (req, res) => {
   await db.delete(typesTable).where(eq(typesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/laminate-types", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(laminateTypesTable)
+    .orderBy(laminateTypesTable.createdAt);
+  res.json(rows);
+});
+
+router.post("/laminate-types", async (req, res) => {
+  const { id, name, code } = req.body ?? {};
+  if (!isNonEmpty(id) || !isShort(code)) {
+    return res.status(400).json({ error: "code must be exactly 2 letters" });
+  }
+  await db
+    .insert(laminateTypesTable)
+    .values({
+      id: String(id).trim(),
+      name: typeof name === "string" ? name.trim() : "",
+      code: String(code).trim().toUpperCase(),
+    })
+    .onConflictDoNothing();
+  res.json({ ok: true });
+});
+
+router.patch("/laminate-types/:id", async (req, res) => {
+  const { name, code } = req.body ?? {};
+  const update: Record<string, unknown> = {};
+  if (typeof name === "string") update.name = name;
+  if (isShort(code)) update.code = code.trim().toUpperCase();
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(laminateTypesTable)
+    .set(update)
+    .where(eq(laminateTypesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/laminate-types/:id", async (req, res) => {
+  await db
+    .delete(laminateTypesTable)
+    .where(eq(laminateTypesTable.id, req.params.id));
   res.json({ ok: true });
 });
 
