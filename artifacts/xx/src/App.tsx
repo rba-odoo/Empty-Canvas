@@ -408,7 +408,13 @@ const MODULES: ModuleDef[] = [
     key: "store",
     label: "Store Module",
     tabs: [
-      { key: "store.categoryMaster", label: "Category & Sub Category Master" },
+      {
+        key: "store.master",
+        label: "Master",
+        subtabs: [
+          { key: "storeCategoryMaster", label: "Category and Sub Category Master" },
+        ],
+      },
     ],
   },
   {
@@ -1864,9 +1870,20 @@ function App() {
               )}
             </div>
           </div>
-        ) : activeModule === "store" && activeTab1 === "store.categoryMaster" ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            Category &amp; Sub Category Master — coming soon.
+        ) : activeModule === "store" && activeTab1 === "store.master" ? (
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              {activeTab2 === "storeCategoryMaster" && (
+                <div className="text-xs text-muted-foreground">
+                  Category and Sub Category Master — coming soon.
+                </div>
+              )}
+              {activeTab2 === null && (
+                <div className="text-xs text-muted-foreground">
+                  Select a master from the left.
+                </div>
+              )}
+            </div>
           </div>
         ) : activeModule === "mobileApp" && activeTab1 === "mobileCredentials" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
