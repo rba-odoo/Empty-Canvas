@@ -605,6 +605,9 @@ function App() {
   const [selectedPlyMaterialId, setSelectedPlyMaterialId] = useState<
     number | null
   >(null);
+  const [selectedLinePlyMaterialId, setSelectedLinePlyMaterialId] = useState<
+    number | null
+  >(null);
   useEffect(() => {
     fetch(`${API_BASE}materials`)
       .then((r) => (r.ok ? r.json() : []))
@@ -958,7 +961,9 @@ function App() {
                 locked: false,
                 moveZ: 0,
                 ...(kind === "line" ? { orientation: "h" as const } : {}),
-                ...(kind === "square" ? { plyMaterialId: plyId } : {}),
+                ...(kind === "square" || kind === "line"
+                  ? { plyMaterialId: plyId }
+                  : {}),
               },
             ];
           });
@@ -981,7 +986,12 @@ function App() {
     e.preventDefault();
     createRef.current = {
       kind,
-      plyMaterialId: kind === "square" ? selectedPlyMaterialId : null,
+      plyMaterialId:
+        kind === "square"
+          ? selectedPlyMaterialId
+          : kind === "line"
+            ? selectedLinePlyMaterialId
+            : null,
     };
     setGhost({ kind, x: e.clientX, y: e.clientY });
   }
@@ -1071,7 +1081,7 @@ function App() {
           ...(src.kind === "line"
             ? { orientation: src.orientation ?? "h" }
             : {}),
-          ...(src.kind === "square"
+          ...(src.kind === "square" || src.kind === "line"
             ? { plyMaterialId: src.plyMaterialId ?? null }
             : {}),
         },
@@ -1706,11 +1716,39 @@ function App() {
                   </select>
                 </div>
               </div>
-              <PaletteItem
-                label="Line"
-                kind="line"
-                onPointerDown={startCreateDrag}
-              />
+              <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-2">
+                <PaletteItem
+                  label="Line"
+                  kind="line"
+                  onPointerDown={startCreateDrag}
+                />
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    PLY Material
+                  </span>
+                  <select
+                    value={selectedLinePlyMaterialId ?? ""}
+                    onChange={(e) =>
+                      setSelectedLinePlyMaterialId(
+                        e.target.value === "" ? null : Number(e.target.value),
+                      )
+                    }
+                    className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    <option value="">
+                      {plyMaterials.length === 0
+                        ? "— No PLY materials —"
+                        : "— Select PLY material —"}
+                    </option>
+                    {plyMaterials.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.subCategory} — {m.material}
+                        {m.brand ? ` (${m.brand})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <PaletteItem
                 label="Drawer"
                 kind="drawer"
@@ -2141,7 +2179,7 @@ function DimensionRow({
           </select>
         </label>
       )}
-      {shape.kind === "square" && (
+      {(shape.kind === "square" || shape.kind === "line") && (
         <label className="flex flex-col gap-1 mb-2">
           <span className="text-[10px] text-muted-foreground">
             PLY Material
