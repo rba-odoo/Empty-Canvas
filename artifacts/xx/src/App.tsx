@@ -27,6 +27,7 @@ type PlacedShape = {
   locked: boolean; // pinned in place, ignored by neighbor shifts
   moveZ: number; // Z offset (depth) — informational, used in 3D later
   orientation?: "h" | "v"; // line only — horizontal or vertical
+  plyMaterialId?: number | null; // square only — links to materials.id (PLY)
 };
 
 type TypeItem = {
@@ -867,7 +868,10 @@ function App() {
   const moveRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(
     null,
   );
-  const createRef = useRef<{ kind: ShapeKind } | null>(null);
+  const createRef = useRef<{
+    kind: ShapeKind;
+    plyMaterialId: number | null;
+  } | null>(null);
   const [ghost, setGhost] = useState<{
     kind: ShapeKind;
     x: number;
@@ -918,6 +922,7 @@ function App() {
       if (createRef.current && canvasRef.current) {
         const rect = canvasRef.current.getBoundingClientRect();
         const kind = createRef.current.kind;
+        const plyId = createRef.current.plyMaterialId;
         if (
           e.clientX >= rect.left &&
           e.clientX <= rect.right &&
@@ -953,6 +958,7 @@ function App() {
                 locked: false,
                 moveZ: 0,
                 ...(kind === "line" ? { orientation: "h" as const } : {}),
+                ...(kind === "square" ? { plyMaterialId: plyId } : {}),
               },
             ];
           });
@@ -973,7 +979,10 @@ function App() {
 
   function startCreateDrag(e: React.PointerEvent, kind: ShapeKind) {
     e.preventDefault();
-    createRef.current = { kind };
+    createRef.current = {
+      kind,
+      plyMaterialId: kind === "square" ? selectedPlyMaterialId : null,
+    };
     setGhost({ kind, x: e.clientX, y: e.clientY });
   }
 
@@ -1061,6 +1070,9 @@ function App() {
           moveZ: 0,
           ...(src.kind === "line"
             ? { orientation: src.orientation ?? "h" }
+            : {}),
+          ...(src.kind === "square"
+            ? { plyMaterialId: src.plyMaterialId ?? null }
             : {}),
         },
       ];
@@ -1747,6 +1759,16 @@ function App() {
                         onToggleLock={() => toggleLock(s.id)}
                         onMove={(ax, v) => moveShape(s.id, ax, v)}
                         onRemove={() => removeShape(s.id)}
+                        plyMaterials={plyMaterials}
+                        onPlyMaterialChange={(mid) =>
+                          setShapes((prev) =>
+                            prev.map((sh) =>
+                              sh.id === s.id
+                                ? { ...sh, plyMaterialId: mid }
+                                : sh,
+                            ),
+                          )
+                        }
                       />
                     );
                   });
@@ -2050,6 +2072,8 @@ function DimensionRow({
   onToggleLock,
   onMove,
   onRemove,
+  plyMaterials,
+  onPlyMaterialChange,
 }: {
   label: string;
   shape: PlacedShape;
@@ -2060,6 +2084,8 @@ function DimensionRow({
   onToggleLock: () => void;
   onMove: (axis: DimAxis, value: number) => void;
   onRemove: () => void;
+  plyMaterials: MaterialRow[];
+  onPlyMaterialChange: (id: number | null) => void;
 }) {
   const moveX = +(shape.x / SCALE).toFixed(2);
   const moveY = +(
@@ -2110,6 +2136,34 @@ function DimensionRow({
             {types.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.short ? `${t.short} — ${t.name || "(unnamed)"}` : t.name || "(unnamed)"}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {shape.kind === "square" && (
+        <label className="flex flex-col gap-1 mb-2">
+          <span className="text-[10px] text-muted-foreground">
+            PLY Material
+          </span>
+          <select
+            value={shape.plyMaterialId ?? ""}
+            onChange={(e) =>
+              onPlyMaterialChange(
+                e.target.value === "" ? null : Number(e.target.value),
+              )
+            }
+            className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            <option value="">
+              {plyMaterials.length === 0
+                ? "— No PLY materials —"
+                : "— None —"}
+            </option>
+            {plyMaterials.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.subCategory} — {m.material}
+                {m.brand ? ` (${m.brand})` : ""}
               </option>
             ))}
           </select>
