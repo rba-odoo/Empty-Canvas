@@ -2745,12 +2745,21 @@ function StoreCategoryMaster() {
   }, []);
 
   function addSub() {
-    const v = subInput.trim();
+    const v = subInput.trim().toUpperCase();
     if (!v) return;
+    if (/[A-Z]/i.test(v) === false && /[a-z]/.test(subInput)) {
+      // never reached — guard below covers it
+    }
+    if (/[a-z]/.test(v)) {
+      setError("Letters must be in CAPITAL only.");
+      return;
+    }
     if (subs.includes(v)) {
+      setError(`Sub-category "${v}" already added.`);
       setSubInput("");
       return;
     }
+    setError(null);
     setSubs((s) => [...s, v]);
     setSubInput("");
   }
@@ -2761,12 +2770,23 @@ function StoreCategoryMaster() {
 
   async function save() {
     setError(null);
-    if (!name.trim()) {
+    const cleanName = name.trim().toUpperCase();
+    if (!cleanName) {
       setError("Category name is required.");
+      return;
+    }
+    if (/[a-z]/.test(name)) {
+      setError("Letters must be in CAPITAL only.");
       return;
     }
     if (subs.length === 0) {
       setError("Add at least one sub-category.");
+      return;
+    }
+    if (
+      rows.some((r) => r.name.toUpperCase() === cleanName)
+    ) {
+      setError(`Category "${cleanName}" already exists.`);
       return;
     }
     setSaving(true);
@@ -2774,7 +2794,7 @@ function StoreCategoryMaster() {
       const r = await fetch(`${API_BASE}store-categories`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), subCategories: subs }),
+        body: JSON.stringify({ name: cleanName, subCategories: subs }),
       });
       if (!r.ok) {
         const j = (await r.json().catch(() => ({}))) as { error?: string };
@@ -2812,8 +2832,8 @@ function StoreCategoryMaster() {
             <input
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Cement"
+              onChange={(e) => setName(e.target.value.toUpperCase())}
+              placeholder="e.g. CEMENT"
               className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
             />
           </div>
@@ -2825,7 +2845,7 @@ function StoreCategoryMaster() {
               <input
                 type="text"
                 value={subInput}
-                onChange={(e) => setSubInput(e.target.value)}
+                onChange={(e) => setSubInput(e.target.value.toUpperCase())}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -2866,6 +2886,7 @@ function StoreCategoryMaster() {
             )}
             <p className="text-[11px] text-muted-foreground">
               Both a category name and at least one sub-category are required.
+              Letters must be CAPITAL and entries must be unique.
             </p>
           </div>
           {error && (

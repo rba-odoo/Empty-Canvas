@@ -251,6 +251,12 @@ router.post("/store-categories", async (req, res) => {
   if (!isNonEmpty(name)) {
     return res.status(400).json({ error: "Category name is required" });
   }
+  if (/[a-z]/.test(name)) {
+    return res
+      .status(400)
+      .json({ error: "Letters must be in CAPITAL only" });
+  }
+  const cleanName = name.trim().toUpperCase();
   const subs = Array.isArray(subCategories)
     ? subCategories
         .filter((s: unknown): s is string => typeof s === "string")
@@ -262,12 +268,30 @@ router.post("/store-categories", async (req, res) => {
       .status(400)
       .json({ error: "At least one sub-category is required" });
   }
+  if (subs.some((s) => /[a-z]/.test(s))) {
+    return res
+      .status(400)
+      .json({ error: "Letters must be in CAPITAL only" });
+  }
+  const upSubs = subs.map((s) => s.toUpperCase());
+  const dupSub = upSubs.find((s, i) => upSubs.indexOf(s) !== i);
+  if (dupSub) {
+    return res
+      .status(400)
+      .json({ error: `Duplicate sub-category "${dupSub}"` });
+  }
+  const existing = await db.select().from(storeCategoriesTable);
+  if (existing.some((r) => r.name.toUpperCase() === cleanName)) {
+    return res
+      .status(409)
+      .json({ error: `Category "${cleanName}" already exists` });
+  }
   const row = {
     id:
       (globalThis.crypto?.randomUUID?.() as string | undefined) ??
       `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    name: name.trim(),
-    subCategories: subs,
+    name: cleanName,
+    subCategories: upSubs,
   };
   await db.insert(storeCategoriesTable).values(row);
   res.json(row);
