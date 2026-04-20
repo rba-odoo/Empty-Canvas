@@ -403,6 +403,7 @@ const MODULES: ModuleDef[] = [
     ],
   },
   { key: "designer", label: "Designer Module", tabs: [] },
+  { key: "mobileApp", label: "Mobile App", tabs: [] },
   {
     key: "finance",
     label: "Finance Module",
