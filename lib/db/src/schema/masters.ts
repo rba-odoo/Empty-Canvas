@@ -42,6 +42,14 @@ export const activitiesTable = pgTable("activities", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const storeCategoriesTable = pgTable("store_categories", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  subCategories: jsonb("sub_categories").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type TypeRow = typeof typesTable.$inferSelect;
 export type ContractorRow = typeof contractorsTable.$inferSelect;
 export type ActivityRow = typeof activitiesTable.$inferSelect;
+export type StoreCategoryRow = typeof storeCategoriesTable.$inferSelect;

@@ -1883,11 +1883,7 @@ function App() {
         ) : activeModule === "store" && activeTab1 === "store.master" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
-              {activeTab2 === "storeCategoryMaster" && (
-                <div className="text-xs text-muted-foreground">
-                  Category and Sub Category Master — coming soon.
-                </div>
-              )}
+              {activeTab2 === "storeCategoryMaster" && <StoreCategoryMaster />}
               {activeTab2 === null && (
                 <div className="text-xs text-muted-foreground">
                   Select a master from the left.
@@ -2724,6 +2720,211 @@ type EmpCred = {
   editing: boolean;
   error?: string;
 };
+
+type StoreCategory = {
+  id: string;
+  name: string;
+  subCategories: string[];
+};
+
+function StoreCategoryMaster() {
+  const [rows, setRows] = useState<StoreCategory[]>([]);
+  const [name, setName] = useState("");
+  const [subInput, setSubInput] = useState("");
+  const [subs, setSubs] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function load() {
+    const r = await fetch(`${API_BASE}store-categories`);
+    if (r.ok) setRows(await r.json());
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  function addSub() {
+    const v = subInput.trim();
+    if (!v) return;
+    if (subs.includes(v)) {
+      setSubInput("");
+      return;
+    }
+    setSubs((s) => [...s, v]);
+    setSubInput("");
+  }
+
+  function removeSub(idx: number) {
+    setSubs((s) => s.filter((_, i) => i !== idx));
+  }
+
+  async function save() {
+    setError(null);
+    if (!name.trim()) {
+      setError("Category name is required.");
+      return;
+    }
+    if (subs.length === 0) {
+      setError("Add at least one sub-category.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const r = await fetch(`${API_BASE}store-categories`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), subCategories: subs }),
+      });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? "Failed to save");
+      }
+      setName("");
+      setSubs([]);
+      setSubInput("");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}store-categories/${id}`, { method: "DELETE" });
+    await load();
+  }
+
+  const canSave = name.trim().length > 0 && subs.length > 0 && !saving;
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+          Add Category &amp; Sub Categories
+        </div>
+        <div className="flex flex-col gap-3 rounded-md border border-border bg-card p-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Category Name
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Cement"
+              className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Sub Categories <span className="text-destructive">*</span>
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={subInput}
+                onChange={(e) => setSubInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addSub();
+                  }
+                }}
+                placeholder="e.g. OPC 53"
+                className="flex-1 min-w-0 px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+              />
+              <button
+                type="button"
+                onClick={addSub}
+                disabled={!subInput.trim()}
+                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              >
+                Add Sub
+              </button>
+            </div>
+            {subs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-1">
+                {subs.map((s, i) => (
+                  <span
+                    key={`${s}-${i}`}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border border-border bg-muted"
+                  >
+                    {s}
+                    <button
+                      type="button"
+                      onClick={() => removeSub(i)}
+                      className="text-muted-foreground hover:text-foreground"
+                      aria-label="Remove"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              Both a category name and at least one sub-category are required.
+            </p>
+          </div>
+          {error && (
+            <p className="text-[11px] text-destructive">{error}</p>
+          )}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={save}
+              disabled={!canSave}
+              className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {saving ? "Saving…" : "Add Category"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+          Categories
+        </div>
+        {rows.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No categories yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {rows.map((r) => (
+              <li
+                key={r.id}
+                className="flex flex-col gap-2 rounded-md border border-border bg-card p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-sm font-medium">{r.name}</div>
+                  <button
+                    type="button"
+                    onClick={() => remove(r.id)}
+                    className="text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {r.subCategories.map((s, i) => (
+                    <span
+                      key={`${s}-${i}`}
+                      className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-muted"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function CredentialsTab() {
   const [employees, setEmployees] = useState<Employee[]>([]);

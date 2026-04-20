@@ -4,6 +4,7 @@ import {
   typesTable,
   contractorsTable,
   activitiesTable,
+  storeCategoriesTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -234,6 +235,74 @@ router.delete("/activities/:id", async (req, res) => {
   await db
     .delete(activitiesTable)
     .where(eq(activitiesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/store-categories", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(storeCategoriesTable)
+    .orderBy(storeCategoriesTable.createdAt);
+  res.json(rows);
+});
+
+router.post("/store-categories", async (req, res) => {
+  const { name, subCategories } = req.body ?? {};
+  if (!isNonEmpty(name)) {
+    return res.status(400).json({ error: "Category name is required" });
+  }
+  const subs = Array.isArray(subCategories)
+    ? subCategories
+        .filter((s: unknown): s is string => typeof s === "string")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0)
+    : [];
+  if (subs.length === 0) {
+    return res
+      .status(400)
+      .json({ error: "At least one sub-category is required" });
+  }
+  const row = {
+    id:
+      (globalThis.crypto?.randomUUID?.() as string | undefined) ??
+      `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name: name.trim(),
+    subCategories: subs,
+  };
+  await db.insert(storeCategoriesTable).values(row);
+  res.json(row);
+});
+
+router.patch("/store-categories/:id", async (req, res) => {
+  const { name, subCategories } = req.body ?? {};
+  const update: Record<string, unknown> = {};
+  if (typeof name === "string" && name.trim().length > 0) {
+    update.name = name.trim();
+  }
+  if (Array.isArray(subCategories)) {
+    const subs = subCategories
+      .filter((s: unknown): s is string => typeof s === "string")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    if (subs.length === 0) {
+      return res
+        .status(400)
+        .json({ error: "At least one sub-category is required" });
+    }
+    update.subCategories = subs;
+  }
+  if (Object.keys(update).length === 0) return res.json({ ok: true });
+  await db
+    .update(storeCategoriesTable)
+    .set(update)
+    .where(eq(storeCategoriesTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/store-categories/:id", async (req, res) => {
+  await db
+    .delete(storeCategoriesTable)
+    .where(eq(storeCategoriesTable.id, req.params.id));
   res.json({ ok: true });
 });
 
