@@ -415,6 +415,8 @@ const MODULES: ModuleDef[] = [
           { key: "storeCategoryMaster", label: "Category and Sub Category Master" },
         ],
       },
+      { key: "store.materialList", label: "Material List" },
+      { key: "store.indent", label: "Indent" },
     ],
   },
   {
@@ -1869,6 +1871,14 @@ function App() {
                 </div>
               )}
             </div>
+          </div>
+        ) : activeModule === "store" && activeTab1 === "store.materialList" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            Material List — coming soon.
+          </div>
+        ) : activeModule === "store" && activeTab1 === "store.indent" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            Indent — coming soon.
           </div>
         ) : activeModule === "store" && activeTab1 === "store.master" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
