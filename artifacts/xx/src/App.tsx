@@ -364,6 +364,19 @@ function AxesOverlay() {
 }
 
 type Screen = "design" | "masters" | "pm" | "finance" | "mobileApp";
+
+type ModuleKey = "qs" | "designer" | "finance" | "pm";
+
+type ModuleTab = { key: string; label: string; subtabs?: { key: string; label: string }[] };
+
+type ModuleDef = { key: ModuleKey; label: string; tabs: ModuleTab[] };
+
+const MODULES: ModuleDef[] = [
+  { key: "qs", label: "QS Module", tabs: [] },
+  { key: "designer", label: "Designer Module", tabs: [] },
+  { key: "finance", label: "Finance Module", tabs: [] },
+  { key: "pm", label: "Project Management Module", tabs: [] },
+];
 type MastersTab =
   | "types"
   | "activities"
@@ -424,6 +437,9 @@ function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Screen>("design");
   const [mastersTab, setMastersTab] = useState<MastersTab>("types");
+  const [activeModule, setActiveModule] = useState<ModuleKey | null>(null);
+  const [activeTab1, setActiveTab1] = useState<string | null>(null);
+  const [activeTab2, setActiveTab2] = useState<string | null>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
@@ -1097,11 +1113,137 @@ function App() {
     setShapes((prev) => prev.filter((s) => s.id !== id));
   }
 
+  const activeModuleDef = MODULES.find((m) => m.key === activeModule) ?? null;
+  const activeTab1Def =
+    activeModuleDef?.tabs.find((t) => t.key === activeTab1) ?? null;
+
   return (
-    <div className="h-screen w-full bg-background text-foreground flex flex-col overflow-hidden">
+    <div className="h-screen w-full bg-background text-foreground flex overflow-hidden">
+      {/* Modules column */}
+      <aside className="w-44 shrink-0 border-r border-border flex flex-col">
+        <div className="px-3 py-3 border-b border-border">
+          <h1 className="text-sm font-medium tracking-wide">XX</h1>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
+            Modules
+          </div>
+        </div>
+        <nav className="flex-1 overflow-y-auto p-2 space-y-1">
+          {MODULES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => {
+                setActiveModule(m.key);
+                setActiveTab1(null);
+                setActiveTab2(null);
+              }}
+              className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                activeModule === m.key
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border hover:bg-muted"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveModule(null);
+              setActiveTab1(null);
+              setActiveTab2(null);
+            }}
+            className={`w-full text-left text-[11px] px-2 py-1.5 mt-3 rounded-md border transition-colors ${
+              activeModule === null
+                ? "border-foreground bg-foreground text-background"
+                : "border-dashed border-border text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            Legacy view
+          </button>
+        </nav>
+      </aside>
+
+      {/* Tabs column 1 */}
+      {activeModuleDef && (
+        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
+          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+            Tabs
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {activeModuleDef.tabs.length === 0 ? (
+              <div className="text-[11px] text-muted-foreground px-2 py-3">
+                No tabs yet. Tell the assistant what to move into <span className="font-medium">{activeModuleDef.label}</span>.
+              </div>
+            ) : (
+              activeModuleDef.tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab1(t.key);
+                    setActiveTab2(null);
+                  }}
+                  className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                    activeTab1 === t.key
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Tabs column 2 */}
+      {activeModuleDef && activeTab1Def && (
+        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
+          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+            Tabs
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {(activeTab1Def.subtabs ?? []).length === 0 ? (
+              <div className="text-[11px] text-muted-foreground px-2 py-3">
+                No sub-tabs.
+              </div>
+            ) : (
+              activeTab1Def.subtabs!.map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => setActiveTab2(s.key)}
+                  className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                    activeTab2 === s.key
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border hover:bg-muted"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* Content area */}
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+      {activeModule !== null ? (
+        <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+          <div className="max-w-md text-center">
+            <div className="text-base font-medium text-foreground mb-1">
+              {activeModuleDef?.label}
+            </div>
+            <p>This module is empty. Tell the assistant which existing tabs (Design, Masters items, Project Details, QS, MobileAPP) to shift into this module.</p>
+          </div>
+        </div>
+      ) : (
+      <>
       <header className="border-b border-border px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-6">
-          <h1 className="text-sm font-medium tracking-wide">XX</h1>
           <nav className="flex items-center gap-1">
             {(
               [
@@ -1946,6 +2088,9 @@ function App() {
         </aside>
       </div>
       )}
+      </>
+      )}
+      </div>
 
       {ghost && (
         <div
