@@ -1660,7 +1660,6 @@ function App() {
             {(
               [
                 ["design", "Design"],
-                ["masters", "Masters"],
                 ["mobileApp", "MobileAPP"],
               ] as [Screen, string][]
             ).map(([key, label]) => (
