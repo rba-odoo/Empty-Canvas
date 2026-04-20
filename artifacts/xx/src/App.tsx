@@ -1020,6 +1020,32 @@ function App() {
     };
   }
 
+  const [baking, setBaking] = useState(false);
+  const [bakeStatus, setBakeStatus] = useState("");
+  async function bakeShapes() {
+    if (shapes.length === 0) return;
+    setBaking(true);
+    setBakeStatus("");
+    try {
+      const res = await fetch(`${API_BASE}baked-layouts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `Bake @ ${new Date().toLocaleString()}`,
+          shapes,
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const row = await res.json();
+      setBakeStatus(`Saved #${row.id}`);
+      setTimeout(() => setBakeStatus(""), 4000);
+    } catch (e) {
+      setBakeStatus(`Failed: ${(e as Error).message}`);
+    } finally {
+      setBaking(false);
+    }
+  }
+
   function clearCanvas() {
     setShapes([]);
   }
@@ -1499,10 +1525,28 @@ function App() {
   const designPanel = (
 
       <div className="flex flex-1 min-h-0">
-        <div className="flex-1 p-6 min-h-0">
+        <div className="flex-1 p-6 min-h-0 flex flex-col">
+          <div className="flex items-center justify-between mb-2">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Canvas
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-muted-foreground">
+                {bakeStatus}
+              </span>
+              <button
+                type="button"
+                onClick={() => void bakeShapes()}
+                disabled={baking || shapes.length === 0}
+                className="text-xs px-3 py-1 rounded border border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {baking ? "Baking…" : "Bake"}
+              </button>
+            </div>
+          </div>
           <div
             ref={canvasRef}
-            className="relative w-full h-full rounded-lg border border-dashed border-border overflow-hidden select-none"
+            className="relative w-full flex-1 rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
             <AxesOverlay />
             {shapes.length === 0 && (
