@@ -1720,8 +1720,6 @@ function App() {
                 </div>
               ))}
             </div>
-            {mastersTab === "mobileCredentials" && <CredentialsTab />}
-            {mastersTab === "designations" && <DesignationsMaster />}
             {false && (
               <>
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
