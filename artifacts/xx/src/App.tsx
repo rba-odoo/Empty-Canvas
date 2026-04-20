@@ -1079,25 +1079,11 @@ function App() {
       return [
         ...shifted,
         {
+          ...src,
           id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          kind: src.kind,
           x: newX,
           y: newY,
-          dimX: 0,
-          dimY: 0,
-          dimZ: 0,
-          typeId: "",
           locked: false,
-          moveZ: 0,
-          ...(src.kind === "line"
-            ? {
-                orientation: src.orientation ?? "h",
-                rotation: src.rotation ?? 0,
-              }
-            : {}),
-          ...(src.kind === "square" || src.kind === "line"
-            ? { plyMaterialId: src.plyMaterialId ?? null }
-            : {}),
         },
       ];
     });
