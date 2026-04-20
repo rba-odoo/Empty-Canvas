@@ -2,10 +2,13 @@ import { Fragment, useRef, useState, useEffect } from "react";
 import ProjectManagement from "./ProjectManagement";
 import Finance, {
   ApprovalFlowMaster,
+  ClientPayment,
   ClientPaymentTypesMaster,
+  ContractorBills,
   ContractorBillTypesMaster,
   CompaniesMaster,
   GstStatesMaster,
+  MiscPayments,
   PaymentCertTemplateMaster,
 } from "./Finance";
 import Contractors from "./Contractors";
@@ -372,7 +375,16 @@ type ModuleTab = { key: string; label: string; subtabs?: { key: string; label: s
 type ModuleDef = { key: ModuleKey; label: string; tabs: ModuleTab[] };
 
 const MODULES: ModuleDef[] = [
-  { key: "qs", label: "QS Module", tabs: [] },
+  {
+    key: "qs",
+    label: "QS Module",
+    tabs: [
+      { key: "qs.client", label: "Client Payment" },
+      { key: "qs.contractor", label: "Contractor Bills" },
+      { key: "qs.petty", label: "Petty Cash" },
+      { key: "qs.misc", label: "Miscellaneous Payments" },
+    ],
+  },
   { key: "designer", label: "Designer Module", tabs: [] },
   { key: "finance", label: "Finance Module", tabs: [] },
   { key: "pm", label: "Project Management Module", tabs: [] },
@@ -1232,14 +1244,30 @@ function App() {
       {/* Content area */}
       <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
       {activeModule !== null ? (
-        <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-          <div className="max-w-md text-center">
-            <div className="text-base font-medium text-foreground mb-1">
-              {activeModuleDef?.label}
-            </div>
-            <p>This module is empty. Tell the assistant which existing tabs (Design, Masters items, Project Details, QS, MobileAPP) to shift into this module.</p>
+        activeModule === "qs" && activeTab1 === "qs.client" ? (
+          <ClientPayment />
+        ) : activeModule === "qs" && activeTab1 === "qs.contractor" ? (
+          <ContractorBills />
+        ) : activeModule === "qs" && activeTab1 === "qs.misc" ? (
+          <MiscPayments />
+        ) : activeModule === "qs" && activeTab1 === "qs.petty" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            Petty Cash — coming soon.
           </div>
-        </div>
+        ) : (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            <div className="max-w-md text-center">
+              <div className="text-base font-medium text-foreground mb-1">
+                {activeModuleDef?.label}
+              </div>
+              <p>
+                {activeModuleDef && activeModuleDef.tabs.length > 0
+                  ? "Select a tab on the left."
+                  : "This module is empty. Tell the assistant which existing tabs to shift into it."}
+              </p>
+            </div>
+          </div>
+        )
       ) : (
       <>
       <header className="border-b border-border px-6 py-3 flex items-center justify-between">

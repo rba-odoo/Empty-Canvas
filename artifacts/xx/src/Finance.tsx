@@ -474,7 +474,7 @@ function ClientPaymentEntries() {
   );
 }
 
-function ClientPayment() {
+export function ClientPayment() {
   return <ClientPaymentEntries />;
 }
 
@@ -495,7 +495,7 @@ function newId() {
   return `mp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function MiscPayments() {
+export function MiscPayments() {
   const [rows, setRows] = useState<MiscPayment[]>([]);
   const [draft, setDraft] = useState<Omit<MiscPayment, "id">>({ ...EMPTY_MISC });
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -3676,7 +3676,7 @@ export function CompaniesMaster() {
   );
 }
 
-function ContractorBills() {
+export function ContractorBills() {
   return <ContractorBillEntries />;
 }
 
