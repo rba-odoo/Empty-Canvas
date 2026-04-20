@@ -69,8 +69,17 @@ const EMPTY_PROJECT: Omit<Project, "id"> = {
 
 type Tab = "newProject" | "projects" | "masters";
 
-export default function ProjectManagement() {
-  const [tab, setTab] = useState<Tab>("newProject");
+export default function ProjectManagement({
+  tab: tabProp,
+  onTabChange,
+}: { tab?: Tab; onTabChange?: (t: Tab) => void } = {}) {
+  const [tabInternal, setTabInternal] = useState<Tab>("newProject");
+  const tab = tabProp ?? tabInternal;
+  const setTab = (t: Tab) => {
+    if (tabProp === undefined) setTabInternal(t);
+    onTabChange?.(t);
+  };
+  const externallyControlled = tabProp !== undefined;
   const [pmMasters, setPmMasters] = useState<PmMaster[]>([]);
   const [newByKind, setNewByKind] = useState<Record<string, string>>({});
   const [newCodeByKind, setNewCodeByKind] = useState<Record<string, string>>(
@@ -275,28 +284,30 @@ export default function ProjectManagement() {
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
       <div className="max-w-5xl mx-auto">
-        <div className="flex items-center gap-1 mb-5 border-b border-border">
-          {(
-            [
-              ["newProject", "New Project"],
-              ["projects", "Projects"],
-              ["masters", "Masters"],
-            ] as [Tab, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTab(key)}
-              className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
-                tab === key
-                  ? "border-foreground text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        {!externallyControlled && (
+          <div className="flex items-center gap-1 mb-5 border-b border-border">
+            {(
+              [
+                ["newProject", "New Project"],
+                ["projects", "Projects"],
+                ["masters", "Masters"],
+              ] as [Tab, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`text-xs px-3 py-2 -mb-px border-b-2 transition-colors ${
+                  tab === key
+                    ? "border-foreground text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {tab === "masters" && (
           <div className="flex flex-col gap-5">

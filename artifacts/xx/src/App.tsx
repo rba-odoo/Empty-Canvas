@@ -387,7 +387,15 @@ const MODULES: ModuleDef[] = [
   },
   { key: "designer", label: "Designer Module", tabs: [] },
   { key: "finance", label: "Finance Module", tabs: [] },
-  { key: "pm", label: "Project Management Module", tabs: [] },
+  {
+    key: "pm",
+    label: "Project Management Module",
+    tabs: [
+      { key: "pm.newProject", label: "New Project" },
+      { key: "pm.projects", label: "Projects" },
+      { key: "pm.masters", label: "Masters" },
+    ],
+  },
 ];
 type MastersTab =
   | "types"
@@ -1255,7 +1263,24 @@ function App() {
             Petty Cash — coming soon.
           </div>
         ) : activeModule === "pm" ? (
-          <ProjectManagement />
+          <ProjectManagement
+            tab={
+              activeTab1 === "pm.projects"
+                ? "projects"
+                : activeTab1 === "pm.masters"
+                ? "masters"
+                : "newProject"
+            }
+            onTabChange={(t) =>
+              setActiveTab1(
+                t === "projects"
+                  ? "pm.projects"
+                  : t === "masters"
+                  ? "pm.masters"
+                  : "pm.newProject",
+              )
+            }
+          />
         ) : (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
             <div className="max-w-md text-center">
