@@ -388,7 +388,7 @@ const MODULES: ModuleDef[] = [
         key: "qs.masters",
         label: "Masters",
         subtabs: [
-          { key: "types", label: "Type" },
+          { key: "types", label: "Estimation Master" },
           { key: "contractorNew", label: "New Contractor" },
           { key: "contractorList", label: "Contractor List" },
           { key: "activities", label: "Activity" },
