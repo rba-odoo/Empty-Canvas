@@ -3943,19 +3943,6 @@ export function BillApprovalsPanel({ billId }: { billId: string }) {
     void load();
   }, [billId]);
 
-  async function setStatus(id: string, status: "approved" | "rejected" | "pending") {
-    await fetch(`${API_BASE}bill-approvals/${id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        status,
-        signedAt:
-          status === "pending" ? "" : new Date().toISOString(),
-      }),
-    });
-    await load();
-  }
-
   if (loading) return <p className="text-xs text-muted-foreground">Loading approvals…</p>;
   if (rows.length === 0) {
     return (
@@ -3977,7 +3964,6 @@ export function BillApprovalsPanel({ billId }: { billId: string }) {
             <th className="text-left px-2 py-1">Signer</th>
             <th className="text-left px-2 py-1">Status</th>
             <th className="text-left px-2 py-1">Signed At</th>
-            <th className="px-2 py-1 w-40"></th>
           </tr>
         </thead>
         <tbody>
@@ -4006,31 +3992,6 @@ export function BillApprovalsPanel({ billId }: { billId: string }) {
               </td>
               <td className="px-2 py-1 text-muted-foreground">
                 {r.signedAt ? new Date(r.signedAt).toLocaleString() : "—"}
-              </td>
-              <td className="px-2 py-1 text-right">
-                <div className="flex gap-1 justify-end">
-                  <button
-                    type="button"
-                    onClick={() => void setStatus(r.id, "approved")}
-                    className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void setStatus(r.id, "rejected")}
-                    className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted text-destructive"
-                  >
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void setStatus(r.id, "pending")}
-                    className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted"
-                  >
-                    Reset
-                  </button>
-                </div>
               </td>
             </tr>
           ))}

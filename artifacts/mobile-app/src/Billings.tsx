@@ -257,18 +257,38 @@ function BillDetail({
 
   async function approveNext() {
     if (!nextPending) return;
+    if (nextPending.employeeId !== user.employeeId) {
+      alert("This step is assigned to another user.");
+      return;
+    }
     setBusy(true);
     try {
       const actor = user.employee?.name || user.label || user.username;
-      await fetch(`${API_BASE}bill-approvals/${nextPending.id}`, {
+      const r = await fetch(`${API_BASE}bill-approvals/${nextPending.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           status: "approved",
           signedAt: new Date().toISOString(),
           comments: `Approved by ${actor}`,
+          actorEmployeeId: user.employeeId,
         }),
       });
+      if (!r.ok) {
+        const j = (await r.json().catch(() => ({}))) as {
+          error?: string;
+          pendingLabel?: string;
+          pendingSeq?: number;
+        };
+        const map: Record<string, string> = {
+          previous_step_pending: `Cannot approve yet — step ${j.pendingSeq ?? ""} (${j.pendingLabel || ""}) is still pending.`,
+          not_assigned_to_step: "You are not assigned to this step.",
+          step_already_finalized: "This step has already been signed.",
+          actor_required: "Please sign in again.",
+        };
+        alert(map[j.error ?? ""] || "Could not approve this step.");
+        return;
+      }
       await refresh();
       onChanged();
     } finally {

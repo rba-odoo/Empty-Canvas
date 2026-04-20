@@ -491,7 +491,56 @@ router.patch("/bill-approvals/:id", async (req, res) => {
   if (typeof req.body?.status === "string") update.status = req.body.status;
   if (typeof req.body?.comments === "string") update.comments = req.body.comments;
   if (typeof req.body?.signedAt === "string") update.signedAt = req.body.signedAt;
+  const actorEmployeeId =
+    typeof req.body?.actorEmployeeId === "string" ? req.body.actorEmployeeId : "";
   if (Object.keys(update).length === 0) return res.json({ ok: true });
+
+  const [target] = await db
+    .select()
+    .from(billApprovalsTable)
+    .where(eq(billApprovalsTable.id, id));
+  if (!target) return res.status(404).json({ ok: false, error: "not_found" });
+
+  if (
+    typeof update.status === "string" &&
+    (update.status === "approved" || update.status === "rejected")
+  ) {
+    if (!actorEmployeeId) {
+      return res
+        .status(401)
+        .json({ ok: false, error: "actor_required" });
+    }
+    if (actorEmployeeId !== target.employeeId) {
+      return res
+        .status(403)
+        .json({ ok: false, error: "not_assigned_to_step" });
+    }
+    const allForBill = await db
+      .select()
+      .from(billApprovalsTable)
+      .where(eq(billApprovalsTable.billId, target.billId))
+      .orderBy(asc(billApprovalsTable.seq));
+    const earlierUnfinished = allForBill.find(
+      (a) =>
+        a.seq < target.seq &&
+        a.status !== "approved" &&
+        a.status !== "rejected",
+    );
+    if (earlierUnfinished) {
+      return res.status(409).json({
+        ok: false,
+        error: "previous_step_pending",
+        pendingSeq: earlierUnfinished.seq,
+        pendingLabel: earlierUnfinished.label,
+      });
+    }
+    if (target.status === "approved" || target.status === "rejected") {
+      return res
+        .status(409)
+        .json({ ok: false, error: "step_already_finalized" });
+    }
+  }
+
   await db
     .update(billApprovalsTable)
     .set(update)
