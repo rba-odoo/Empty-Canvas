@@ -383,7 +383,22 @@ const MODULES: ModuleDef[] = [
       { key: "qs.contractor", label: "Contractor Bills" },
       { key: "qs.petty", label: "Petty Cash" },
       { key: "qs.misc", label: "Miscellaneous Payments" },
-      { key: "qs.masters", label: "Masters" },
+      {
+        key: "qs.masters",
+        label: "Masters",
+        subtabs: [
+          { key: "contractorNew", label: "New Contractor" },
+          { key: "contractorList", label: "Contractor List" },
+          { key: "activities", label: "Activity" },
+          { key: "contractorBillTypes", label: "Bill Types" },
+          { key: "contractorBill", label: "Bill" },
+          { key: "contractorWorkOrder", label: "Work Order" },
+          { key: "contractorGst", label: "GST" },
+          { key: "companies", label: "Entities" },
+          { key: "paymentCert", label: "Payment Certificate" },
+          { key: "approvalFlow", label: "Approval Flow" },
+        ],
+      },
     ],
   },
   { key: "designer", label: "Designer Module", tabs: [] },
@@ -435,18 +450,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
   },
   {
     label: "Contractors",
-    tabs: [
-      { key: "contractorNew", label: "New Contractor" },
-      { key: "contractorList", label: "Contractor List" },
-      { key: "activities", label: "Activity" },
-      { key: "contractorBillTypes", label: "Bill Types" },
-      { key: "contractorBill", label: "Bill" },
-      { key: "contractorWorkOrder", label: "Work Order" },
-      { key: "contractorGst", label: "GST" },
-      { key: "companies", label: "Entities" },
-      { key: "paymentCert", label: "Payment Certificate" },
-      { key: "approvalFlow", label: "Approval Flow" },
-    ],
+    tabs: [],
   },
   {
     label: "Finance",
@@ -1138,6 +1142,151 @@ function App() {
   const activeTab1Def =
     activeModuleDef?.tabs.find((t) => t.key === activeTab1) ?? null;
 
+  const activitiesPanel = (
+    <>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+        Activity
+      </div>
+      <div className="mb-4">
+        <button
+          type="button"
+          onClick={openNewActivityModal}
+          className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+        >
+          + Add new
+        </button>
+      </div>
+      {activities.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No activities yet. Add one — it'll show up in the Contractor activity dropdown.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {activities.map((a) => {
+            const expanded = expandedActivityId === a.id;
+            return (
+              <li key={a.id} className="rounded-md border border-border bg-card">
+                <div className="flex items-center gap-2 px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedActivityId(expanded ? null : a.id)}
+                    className="text-xs text-muted-foreground w-4 text-left"
+                  >
+                    {expanded ? "▾" : "▸"}
+                  </button>
+                  <input
+                    type="text"
+                    value={a.name}
+                    onChange={(e) => renameActivity(a.id, e.target.value)}
+                    className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  />
+                  <span className="text-[11px] text-muted-foreground shrink-0">
+                    {a.subactivities.length} sub
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeActivity(a.id)}
+                    className="text-xs text-muted-foreground hover:text-destructive shrink-0"
+                  >
+                    Remove
+                  </button>
+                </div>
+                {expanded && (
+                  <div className="border-t border-border p-3 flex flex-col gap-2">
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                      Subactivities
+                    </div>
+                    {a.subactivities.length === 0 && (
+                      <p className="text-[11px] text-muted-foreground">None yet.</p>
+                    )}
+                    {a.subactivities.map((sub, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-sm flex-1 px-2 py-1 rounded border border-border bg-background">
+                          {sub}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeSubactivity(a.id, idx)}
+                          className="text-xs text-muted-foreground hover:text-destructive"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <div className="flex gap-2 mt-1">
+                      <input
+                        type="text"
+                        value={newSubByActivity[a.id] ?? ""}
+                        onChange={(e) =>
+                          setNewSubByActivity((m) => ({ ...m, [a.id]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") addSubactivity(a.id);
+                        }}
+                        placeholder="Add subactivity"
+                        className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addSubactivity(a.id)}
+                        disabled={!(newSubByActivity[a.id] ?? "").trim()}
+                        className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                      >
+                        Add
+                      </button>
+                    </div>
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground mt-3">
+                      Checklist
+                    </div>
+                    {a.checklist.length === 0 && (
+                      <p className="text-[11px] text-muted-foreground">None yet.</p>
+                    )}
+                    {a.checklist.map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="text-sm flex-1 px-2 py-1 rounded border border-border bg-background">
+                          {item}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeChecklistItem(a.id, idx)}
+                          className="text-xs text-muted-foreground hover:text-destructive"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <div className="flex gap-2 mt-1">
+                      <input
+                        type="text"
+                        value={newChkByActivity[a.id] ?? ""}
+                        onChange={(e) =>
+                          setNewChkByActivity((m) => ({ ...m, [a.id]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") addChecklistItem(a.id);
+                        }}
+                        placeholder="Add checklist item"
+                        className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addChecklistItem(a.id)}
+                        disabled={!(newChkByActivity[a.id] ?? "").trim()}
+                        className="text-xs px-3 py-1 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
+  );
+
   return (
     <div className="h-screen w-full bg-background text-foreground flex overflow-hidden">
       {/* Modules column */}
@@ -1258,12 +1407,31 @@ function App() {
             Petty Cash — coming soon.
           </div>
         ) : activeModule === "qs" && activeTab1 === "qs.masters" ? (
-          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
-            <div className="max-w-md text-center">
-              <div className="text-base font-medium text-foreground mb-1">
-                QS Masters
-              </div>
-              <p>Tell me which existing masters to put here (e.g. Client Payment Types, Contractor Bill Types, GST States, Approval Flow, Companies, Payment Cert Templates).</p>
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              {activeTab2 === "contractorNew" && <Contractors mode="form" />}
+              {activeTab2 === "contractorList" && <Contractors mode="list" />}
+              {activeTab2 === "activities" && activitiesPanel}
+              {activeTab2 === "contractorBillTypes" && <ContractorBillTypesMaster />}
+              {activeTab2 === "contractorBill" && (
+                <div className="text-xs text-muted-foreground">
+                  Bill master — coming soon.
+                </div>
+              )}
+              {activeTab2 === "contractorWorkOrder" && (
+                <div className="text-xs text-muted-foreground">
+                  Work Order master — coming soon.
+                </div>
+              )}
+              {activeTab2 === "contractorGst" && <GstStatesMaster />}
+              {activeTab2 === "companies" && <CompaniesMaster />}
+              {activeTab2 === "paymentCert" && <PaymentCertTemplateMaster />}
+              {activeTab2 === "approvalFlow" && <ApprovalFlowMaster />}
+              {activeTab2 === null && (
+                <div className="text-xs text-muted-foreground">
+                  Select a master from the left.
+                </div>
+              )}
             </div>
           </div>
         ) : activeModule === "pm" ? (
@@ -1344,7 +1512,7 @@ function App() {
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
           <div className="max-w-5xl mx-auto">
             <div className="flex flex-col gap-2 mb-5 border-b border-border pb-3">
-              {MASTERS_GROUPS.map((group) => (
+              {MASTERS_GROUPS.filter((g) => g.tabs.length > 0).map((group) => (
                 <div
                   key={group.label}
                   className="flex items-center gap-2 flex-wrap"
@@ -1524,7 +1692,7 @@ function App() {
 
               </>
             )}
-            {mastersTab === "activities" && (
+            {false && mastersTab === "activities" && (
               <>
                 <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
                   Activity
