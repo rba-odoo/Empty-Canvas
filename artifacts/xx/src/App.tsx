@@ -2779,7 +2779,20 @@ function StoreCategoryMaster() {
       setError("Letters must be in CAPITAL only.");
       return;
     }
-    if (subs.length === 0) {
+    let allSubs = subs;
+    const pending = subInput.trim().toUpperCase();
+    if (pending) {
+      if (/[a-z]/.test(subInput)) {
+        setError("Letters must be in CAPITAL only.");
+        return;
+      }
+      if (!allSubs.includes(pending)) {
+        allSubs = [...allSubs, pending];
+        setSubs(allSubs);
+        setSubInput("");
+      }
+    }
+    if (allSubs.length === 0) {
       setError("Add at least one sub-category.");
       return;
     }
@@ -2794,7 +2807,7 @@ function StoreCategoryMaster() {
       const r = await fetch(`${API_BASE}store-categories`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: cleanName, subCategories: subs }),
+        body: JSON.stringify({ name: cleanName, subCategories: allSubs }),
       });
       if (!r.ok) {
         const j = (await r.json().catch(() => ({}))) as { error?: string };
