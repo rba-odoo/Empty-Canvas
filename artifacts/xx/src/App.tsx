@@ -1661,36 +1661,38 @@ function App() {
               Shapes
             </div>
             <div className="flex flex-col gap-2">
-              <PaletteItem
-                label="Square"
-                kind="square"
-                onPointerDown={startCreateDrag}
-              />
-              <div className="flex flex-col gap-1 -mt-1 pl-1">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  PLY Material
-                </span>
-                <select
-                  value={selectedPlyMaterialId ?? ""}
-                  onChange={(e) =>
-                    setSelectedPlyMaterialId(
-                      e.target.value === "" ? null : Number(e.target.value),
-                    )
-                  }
-                  className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-                >
-                  <option value="">
-                    {plyMaterials.length === 0
-                      ? "— No PLY materials —"
-                      : "— Select PLY material —"}
-                  </option>
-                  {plyMaterials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.subCategory} — {m.material}
-                      {m.brand ? ` (${m.brand})` : ""}
+              <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-2">
+                <PaletteItem
+                  label="Square"
+                  kind="square"
+                  onPointerDown={startCreateDrag}
+                />
+                <div className="flex flex-col gap-1">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    PLY Material
+                  </span>
+                  <select
+                    value={selectedPlyMaterialId ?? ""}
+                    onChange={(e) =>
+                      setSelectedPlyMaterialId(
+                        e.target.value === "" ? null : Number(e.target.value),
+                      )
+                    }
+                    className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                  >
+                    <option value="">
+                      {plyMaterials.length === 0
+                        ? "— No PLY materials —"
+                        : "— Select PLY material —"}
                     </option>
-                  ))}
-                </select>
+                    {plyMaterials.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.subCategory} — {m.material}
+                        {m.brand ? ` (${m.brand})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <PaletteItem
                 label="Line"
