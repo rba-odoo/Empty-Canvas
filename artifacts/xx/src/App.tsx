@@ -383,6 +383,7 @@ const MODULES: ModuleDef[] = [
       { key: "qs.contractor", label: "Contractor Bills" },
       { key: "qs.petty", label: "Petty Cash" },
       { key: "qs.misc", label: "Miscellaneous Payments" },
+      { key: "qs.masters", label: "Masters" },
     ],
   },
   { key: "designer", label: "Designer Module", tabs: [] },
@@ -1255,6 +1256,15 @@ function App() {
         ) : activeModule === "qs" && activeTab1 === "qs.petty" ? (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
             Petty Cash — coming soon.
+          </div>
+        ) : activeModule === "qs" && activeTab1 === "qs.masters" ? (
+          <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
+            <div className="max-w-md text-center">
+              <div className="text-base font-medium text-foreground mb-1">
+                QS Masters
+              </div>
+              <p>Tell me which existing masters to put here (e.g. Client Payment Types, Contractor Bill Types, GST States, Approval Flow, Companies, Payment Cert Templates).</p>
+            </div>
           </div>
         ) : activeModule === "pm" ? (
           <ProjectManagement
