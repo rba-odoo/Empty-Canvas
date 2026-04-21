@@ -5,11 +5,11 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 type Shape3D = {
   id: string;
   kind: "square" | "triangle" | "line" | "drawer";
-  x: number; // px (top-left)
-  y: number; // px (top-left)
-  dimX: number; // m
-  dimY: number; // m
-  dimZ: number; // m
+  x: number; // px (top-left on 2D canvas)
+  y: number; // px (top-left on 2D canvas)
+  dimX: number; // m — width  (canvas horizontal → world X)
+  dimY: number; // m — height (canvas vertical   → world Z, up)
+  dimZ: number; // m — depth  (into screen        → world Y)
   orientation?: "h" | "v";
   rotation?: number; // line only, deg
 };
@@ -21,13 +21,9 @@ type Props = {
 };
 
 const BASE_COLOR = 0x4f9cf9;
-const COLORS = {
-  square: BASE_COLOR,
-  triangle: BASE_COLOR,
-  line: BASE_COLOR,
-  drawer: BASE_COLOR,
-};
 const EDGE_COLOR = 0x0b2545;
+const DEFAULT_DEPTH = 0.6; // wardrobe depth fallback (m)
+const LINE_THICK = 0.04;
 
 export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -42,12 +38,11 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     scene.background = new THREE.Color(0xffffff);
 
     const aspect = width / height;
-    const initialFrustum = 6;
     const camera = new THREE.OrthographicCamera(
-      -initialFrustum * aspect,
-      initialFrustum * aspect,
-      initialFrustum,
-      -initialFrustum,
+      -aspect,
+      aspect,
+      1,
+      -1,
       -1000,
       1000,
     );
@@ -67,36 +62,40 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     dir2.position.set(-6, -4, 8);
     scene.add(dir2);
 
-    // bounds in meters (XY footprint)
+    // bounds in world meters
     const xs: number[] = [];
     const ys: number[] = [];
+    const zs: number[] = [];
     shapes.forEach((s) => {
+      const dims = worldDims(s);
       const wx = s.x / scalePxPerMeter;
-      const wy = -s.y / scalePxPerMeter; // canvas Y down → world Y up
-      const fp = footprint(s);
-      xs.push(wx, wx + fp.w);
-      ys.push(wy - fp.d, wy);
+      const wzTop = -s.y / scalePxPerMeter; // canvas Y down → world Z up
+      xs.push(wx, wx + dims.w);
+      ys.push(0, dims.d);
+      zs.push(wzTop - dims.h, wzTop);
     });
     const minX = xs.length ? Math.min(...xs) : 0;
     const maxX = xs.length ? Math.max(...xs) : 2;
-    const minY = ys.length ? Math.min(...ys) : 0;
-    const maxY = ys.length ? Math.max(...ys) : 2;
+    const minZ = zs.length ? Math.min(...zs) : 0;
+    const maxZ = zs.length ? Math.max(...zs) : 2;
+    const maxD = ys.length ? Math.max(...ys) : 1;
     const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2;
-    const span = Math.max(maxX - minX, maxY - minY, 2);
+    const cy = maxD / 2;
+    const cz = (minZ + maxZ) / 2;
+    const span = Math.max(maxX - minX, maxZ - minZ, maxD, 2);
 
     shapes.forEach((s) => addShape(scene, s, scalePxPerMeter));
 
     // classic isometric: azimuth 45°, elevation ~35.264° (atan(1/√2))
-    const isoDist = span * 2.5;
     const isoElev = Math.atan(1 / Math.SQRT2);
     const isoAz = Math.PI / 4;
+    const isoDist = span * 2.5;
     camera.position.set(
       cx + isoDist * Math.cos(isoElev) * Math.cos(isoAz),
       cy + isoDist * Math.cos(isoElev) * Math.sin(isoAz) * -1,
-      isoDist * Math.sin(isoElev),
+      cz + isoDist * Math.sin(isoElev),
     );
-    // size frustum to fit content
+
     const frustum = Math.max(span * 0.75, 1.5);
     camera.left = -frustum * aspect;
     camera.right = frustum * aspect;
@@ -105,9 +104,13 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     camera.updateProjectionMatrix();
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(cx, cy, 0.5);
-    controls.update();
+    controls.target.set(cx, cy, cz);
+    // lock vertical tilt — only azimuthal rotation around the up axis (Z)
+    const polar = Math.PI / 2 - isoElev;
+    controls.minPolarAngle = polar;
+    controls.maxPolarAngle = polar;
     controls.enableDamping = true;
+    controls.update();
 
     let raf = 0;
     const animate = () => {
@@ -142,10 +145,10 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   }, [shapes, scalePxPerMeter]);
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#0e1116] flex flex-col">
+    <div className="absolute inset-0 z-30 bg-white flex flex-col">
       <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-card/80">
         <span className="text-xs uppercase tracking-wider text-muted-foreground">
-          3D Preview
+          3D Preview · view only
         </span>
         <button
           type="button"
@@ -160,73 +163,88 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   );
 }
 
-function footprint(s: Shape3D) {
+// world-space sizes for a shape
+// canvas horizontal → world X (width)
+// canvas vertical   → world Z (height, up)
+// dimZ              → world Y (depth, into screen)
+function worldDims(s: Shape3D) {
   if (s.kind === "line") {
     const length = Math.max(s.dimX, 0.05);
-    const thin = 0.04;
     const o = s.orientation ?? "h";
-    return o === "h" ? { w: length, d: thin } : { w: thin, d: length };
+    const w = o === "h" ? length : LINE_THICK;
+    const h = o === "v" ? length : LINE_THICK;
+    return { w, h, d: LINE_THICK };
   }
-  return { w: Math.max(s.dimX, 0.1), d: Math.max(s.dimY, 0.1) };
+  return {
+    w: Math.max(s.dimX, 0.1),
+    h: Math.max(s.dimY, 0.1),
+    d: Math.max(s.dimZ || DEFAULT_DEPTH, 0.05),
+  };
 }
 
 function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   const wx = s.x / scale;
-  const wy = -s.y / scale;
-  const height = Math.max(s.dimZ || 0.5, 0.05);
-  const color = COLORS[s.kind];
-  const fp = footprint(s);
+  const wzTop = -s.y / scale;
+  const dims = worldDims(s);
 
   if (s.kind === "triangle") {
-    const w = Math.max(s.dimX, 0.1);
-    const d = Math.max(s.dimY, 0.1);
+    // triangular front face standing on XZ plane, extruded along +Y (depth)
+    const w = dims.w;
+    const h = dims.h;
     const shape = new THREE.Shape();
     shape.moveTo(0, 0);
     shape.lineTo(w, 0);
-    shape.lineTo(w / 2, -d);
+    shape.lineTo(w / 2, h);
     shape.lineTo(0, 0);
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: height,
+      depth: dims.d,
       bevelEnabled: false,
     });
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+    geo.rotateX(Math.PI / 2); // lay extrude into Y depth
+    const mat = new THREE.MeshStandardMaterial({
+      color: BASE_COLOR,
+      roughness: 0.6,
+    });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(wx, wy, 0);
+    mesh.position.set(wx, 0, wzTop - h);
     addEdges(mesh, geo);
     scene.add(mesh);
     return;
   }
 
   if (s.kind === "line") {
-    const geo = new THREE.BoxGeometry(fp.w, fp.d, height);
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
+    const geo = new THREE.BoxGeometry(dims.w, dims.d, dims.h);
+    const mat = new THREE.MeshStandardMaterial({
+      color: BASE_COLOR,
+      roughness: 0.6,
+    });
     const mesh = new THREE.Mesh(geo, mat);
     if (s.rotation) {
       const pivot = new THREE.Group();
-      pivot.position.set(wx, wy, 0);
-      mesh.position.set(fp.w / 2, -fp.d / 2, height / 2);
-      pivot.rotation.z = -(s.rotation * Math.PI) / 180;
+      pivot.position.set(wx, 0, wzTop);
+      mesh.position.set(dims.w / 2, dims.d / 2, -dims.h / 2);
+      pivot.rotation.y = -(s.rotation * Math.PI) / 180;
       pivot.add(mesh);
       addEdges(mesh, geo);
       scene.add(pivot);
     } else {
-      mesh.position.set(wx + fp.w / 2, wy - fp.d / 2, height / 2);
+      mesh.position.set(wx + dims.w / 2, dims.d / 2, wzTop - dims.h / 2);
       addEdges(mesh, geo);
       scene.add(mesh);
     }
     return;
   }
 
-  // square / drawer → box; XY footprint, Z up
-  const geo = new THREE.BoxGeometry(fp.w, fp.d, height);
+  // square / drawer → standing wardrobe box
+  const geo = new THREE.BoxGeometry(dims.w, dims.d, dims.h);
   const mat = new THREE.MeshStandardMaterial({
-    color,
+    color: BASE_COLOR,
     roughness: 0.55,
     transparent: s.kind === "drawer",
     opacity: s.kind === "drawer" ? 0.85 : 1,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(wx + fp.w / 2, wy - fp.d / 2, height / 2);
+  mesh.position.set(wx + dims.w / 2, dims.d / 2, wzTop - dims.h / 2);
   scene.add(mesh);
   addEdges(mesh, geo);
 }
