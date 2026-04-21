@@ -45,6 +45,7 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
       0.05,
       1000,
     );
+    camera.up.set(0, 0, 1);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
@@ -54,49 +55,32 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     const ambient = new THREE.AmbientLight(0xffffff, 0.55);
     scene.add(ambient);
     const dir = new THREE.DirectionalLight(0xffffff, 0.9);
-    dir.position.set(8, 14, 6);
+    dir.position.set(8, 6, 14);
     scene.add(dir);
 
-    // compute footprint bounds in meters
+    // bounds in meters (XY footprint)
     const xs: number[] = [];
-    const zs: number[] = [];
+    const ys: number[] = [];
     shapes.forEach((s) => {
       const wx = s.x / scalePxPerMeter;
-      const wz = s.y / scalePxPerMeter;
-      const wPx = s.kind === "line" ? lineFootprint(s) : { w: s.dimX, d: s.dimY };
-      xs.push(wx, wx + wPx.w);
-      zs.push(wz, wz + wPx.d);
+      const wy = -s.y / scalePxPerMeter; // canvas Y down → world Y up
+      const fp = footprint(s);
+      xs.push(wx, wx + fp.w);
+      ys.push(wy - fp.d, wy);
     });
-    const minX = Math.min(0, ...xs);
-    const maxX = Math.max(2, ...xs);
-    const minZ = Math.min(0, ...zs);
-    const maxZ = Math.max(2, ...zs);
+    const minX = xs.length ? Math.min(...xs) : 0;
+    const maxX = xs.length ? Math.max(...xs) : 2;
+    const minY = ys.length ? Math.min(...ys) : 0;
+    const maxY = ys.length ? Math.max(...ys) : 2;
     const cx = (minX + maxX) / 2;
-    const cz = (minZ + maxZ) / 2;
-    const span = Math.max(maxX - minX, maxZ - minZ, 2);
+    const cy = (minY + maxY) / 2;
+    const span = Math.max(maxX - minX, maxY - minY, 2);
 
-    // floor / grid
-    const gridSize = Math.ceil(span * 1.5);
-    const grid = new THREE.GridHelper(gridSize, gridSize, 0x444444, 0x222a33);
-    grid.position.set(cx, 0, cz);
-    scene.add(grid);
-
-    const floorGeo = new THREE.PlaneGeometry(gridSize, gridSize);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x1a1f26,
-      side: THREE.DoubleSide,
-    });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(cx, -0.001, cz);
-    scene.add(floor);
-
-    // shapes
     shapes.forEach((s) => addShape(scene, s, scalePxPerMeter));
 
-    camera.position.set(cx + span * 0.9, span * 1.1, cz + span * 1.3);
+    camera.position.set(cx + span * 0.9, cy - span * 1.3, span * 1.1);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(cx, 0.5, cz);
+    controls.target.set(cx, cy, 0.5);
     controls.update();
     controls.enableDamping = true;
 
@@ -147,22 +131,22 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   );
 }
 
-function lineFootprint(s: Shape3D) {
-  const length = Math.max(s.dimX, 0.05);
-  const thin = 0.04;
-  const o = s.orientation ?? "h";
-  return o === "h" ? { w: length, d: thin } : { w: thin, d: length };
+function footprint(s: Shape3D) {
+  if (s.kind === "line") {
+    const length = Math.max(s.dimX, 0.05);
+    const thin = 0.04;
+    const o = s.orientation ?? "h";
+    return o === "h" ? { w: length, d: thin } : { w: thin, d: length };
+  }
+  return { w: Math.max(s.dimX, 0.1), d: Math.max(s.dimY, 0.1) };
 }
 
-function addShape(
-  scene: THREE.Scene,
-  s: Shape3D,
-  scale: number,
-) {
+function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   const wx = s.x / scale;
-  const wz = s.y / scale;
+  const wy = -s.y / scale;
   const height = Math.max(s.dimZ || 0.5, 0.05);
   const color = COLORS[s.kind];
+  const fp = footprint(s);
 
   if (s.kind === "triangle") {
     const w = Math.max(s.dimX, 0.1);
@@ -170,46 +154,42 @@ function addShape(
     const shape = new THREE.Shape();
     shape.moveTo(0, 0);
     shape.lineTo(w, 0);
-    shape.lineTo(w / 2, d);
+    shape.lineTo(w / 2, -d);
     shape.lineTo(0, 0);
     const geo = new THREE.ExtrudeGeometry(shape, {
       depth: height,
       bevelEnabled: false,
     });
-    geo.rotateX(-Math.PI / 2);
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(wx, 0, wz);
+    mesh.position.set(wx, wy, 0);
     addEdges(mesh, geo);
     scene.add(mesh);
     return;
   }
 
   if (s.kind === "line") {
-    const fp = lineFootprint(s);
-    const geo = new THREE.BoxGeometry(fp.w, height, fp.d);
+    const geo = new THREE.BoxGeometry(fp.w, fp.d, height);
     const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(wx + fp.w / 2, height / 2, wz + fp.d / 2);
     if (s.rotation) {
-      // rotate around the line's start corner about Y
       const pivot = new THREE.Group();
-      pivot.position.set(wx, 0, wz);
-      mesh.position.set(fp.w / 2, height / 2, fp.d / 2);
-      pivot.rotation.y = -(s.rotation * Math.PI) / 180;
+      pivot.position.set(wx, wy, 0);
+      mesh.position.set(fp.w / 2, -fp.d / 2, height / 2);
+      pivot.rotation.z = -(s.rotation * Math.PI) / 180;
       pivot.add(mesh);
+      addEdges(mesh, geo);
       scene.add(pivot);
     } else {
+      mesh.position.set(wx + fp.w / 2, wy - fp.d / 2, height / 2);
+      addEdges(mesh, geo);
       scene.add(mesh);
     }
-    addEdges(mesh, geo);
     return;
   }
 
-  // square / drawer → box
-  const w = Math.max(s.dimX, 0.1);
-  const d = Math.max(s.dimY, 0.1);
-  const geo = new THREE.BoxGeometry(w, height, d);
+  // square / drawer → box; XY footprint, Z up
+  const geo = new THREE.BoxGeometry(fp.w, fp.d, height);
   const mat = new THREE.MeshStandardMaterial({
     color,
     roughness: 0.55,
@@ -217,7 +197,7 @@ function addShape(
     opacity: s.kind === "drawer" ? 0.85 : 1,
   });
   const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(wx + w / 2, height / 2, wz + d / 2);
+  mesh.position.set(wx + fp.w / 2, wy - fp.d / 2, height / 2);
   scene.add(mesh);
   addEdges(mesh, geo);
 }
@@ -226,7 +206,11 @@ function addEdges(mesh: THREE.Mesh, geo: THREE.BufferGeometry) {
   const edges = new THREE.EdgesGeometry(geo);
   const line = new THREE.LineSegments(
     edges,
-    new THREE.LineBasicMaterial({ color: 0x000000, opacity: 0.4, transparent: true }),
+    new THREE.LineBasicMaterial({
+      color: 0x000000,
+      opacity: 0.4,
+      transparent: true,
+    }),
   );
   mesh.add(line);
 }
