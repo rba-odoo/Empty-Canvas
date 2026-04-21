@@ -22,6 +22,7 @@ export const laminateTypesTable = pgTable("laminate_types", {
   id: text("id").primaryKey(),
   name: text("name").notNull().default(""),
   code: text("code").notNull(),
+  category: text("category").notNull().default("external"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

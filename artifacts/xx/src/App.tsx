@@ -485,7 +485,7 @@ const MASTERS_GROUPS: MastersGroup[] = [
     label: "General",
     tabs: [
       { key: "types", label: "Type" },
-      { key: "laminateTypes", label: "Laminate Types" },
+      { key: "laminateTypes", label: "Finishing Types" },
     ],
   },
   {
@@ -630,10 +630,17 @@ function App() {
     "type" | "laminate"
   >("type");
 
-  type LaminateType = { id: string; name: string; code: string };
+  type LaminateCategory = "external" | "internal";
+  type LaminateType = {
+    id: string;
+    name: string;
+    code: string;
+    category: LaminateCategory;
+  };
   const [laminateTypes, setLaminateTypes] = useState<LaminateType[]>([]);
   const [newLamName, setNewLamName] = useState("");
   const [newLamCode, setNewLamCode] = useState("");
+  const [finishingTab, setFinishingTab] = useState<LaminateCategory>("external");
   useEffect(() => {
     fetch(`${API_BASE}laminate-types`)
       .then((r) => (r.ok ? r.json() : []))
@@ -653,6 +660,11 @@ function App() {
                 id: r.id,
                 name: r.name ?? "",
                 code: r.code,
+                category:
+                  (r as unknown as { category?: string }).category ===
+                  "internal"
+                    ? "internal"
+                    : "external",
               })),
           );
         }
@@ -663,12 +675,16 @@ function App() {
     const name = newLamName.trim();
     const code = newLamCode.trim().toUpperCase();
     if (!/^[A-Za-z]{2}$/.test(code)) return;
-    if (laminateTypes.some((l) => l.code === code)) {
-      alert(`Code ${code} already exists.`);
+    if (
+      laminateTypes.some(
+        (l) => l.code === code && l.category === finishingTab,
+      )
+    ) {
+      alert(`Code ${code} already exists in ${finishingTab}.`);
       return;
     }
     const id = `lam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const row = { id, name, code };
+    const row: LaminateType = { id, name, code, category: finishingTab };
     const res = await fetch(`${API_BASE}laminate-types`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -688,13 +704,14 @@ function App() {
   }
   async function updateLaminateType(
     id: string,
-    patch: Partial<{ name: string; code: string }>,
+    patch: Partial<{ name: string; code: string; category: LaminateCategory }>,
   ) {
     const body: Record<string, string> = {};
     if (patch.name !== undefined) body.name = patch.name;
     if (patch.code !== undefined) body.code = patch.code.toUpperCase();
+    if (patch.category !== undefined) body.category = patch.category;
     setLaminateTypes((p) =>
-      p.map((l) => (l.id === id ? { ...l, ...body } : l)),
+      p.map((l) => (l.id === id ? { ...l, ...body } as LaminateType : l)),
     );
     await fetch(`${API_BASE}laminate-types/${id}`, {
       method: "PATCH",
@@ -1347,7 +1364,7 @@ function App() {
               : "border-border hover:bg-muted"
           }`}
         >
-          Laminate Types
+          Finishing Types
         </button>
       </div>
       {estimationMasterTab === "laminate" ? (
@@ -1493,10 +1510,27 @@ function App() {
   }
 
   function LaminateTypesPanelInner() {
+    const visible = laminateTypes.filter((l) => l.category === finishingTab);
     return (
     <>
       <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-        Laminate Types
+        Finishing Types
+      </div>
+      <div className="flex items-center gap-2 mb-3">
+        {(["external", "internal"] as const).map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setFinishingTab(c)}
+            className={`text-xs px-3 py-1 rounded-md border capitalize ${
+              finishingTab === c
+                ? "border-foreground bg-foreground text-background"
+                : "border-border hover:bg-muted"
+            }`}
+          >
+            {c}
+          </button>
+        ))}
       </div>
       <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
         <div className="flex gap-2">
@@ -1507,7 +1541,7 @@ function App() {
             onKeyDown={(e) => {
               if (e.key === "Enter") void addLaminateType();
             }}
-            placeholder="Laminate name (optional)"
+            placeholder={`${finishingTab === "external" ? "External" : "Internal"} finish name (optional)`}
             className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
           />
           <input
@@ -1538,13 +1572,13 @@ function App() {
           </p>
         )}
       </div>
-      {laminateTypes.length === 0 ? (
+      {visible.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          No laminate types yet. Add one above.
+          No {finishingTab} finishing types yet. Add one above.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {laminateTypes.map((l) => (
+          {visible.map((l) => (
             <li
               key={l.id}
               className="flex items-center gap-2 rounded-md border border-border bg-card p-3"
@@ -1555,7 +1589,7 @@ function App() {
                 onChange={(e) =>
                   updateLaminateType(l.id, { name: e.target.value })
                 }
-                placeholder="Laminate name (optional)"
+                placeholder="Finish name (optional)"
                 className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
               />
               <input

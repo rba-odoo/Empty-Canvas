@@ -78,26 +78,30 @@ router.get("/laminate-types", async (_req, res) => {
 });
 
 router.post("/laminate-types", async (req, res) => {
-  const { id, name, code } = req.body ?? {};
+  const { id, name, code, category } = req.body ?? {};
   if (!isNonEmpty(id) || !isShort(code)) {
     return res.status(400).json({ error: "code must be exactly 2 letters" });
   }
+  const cat = category === "internal" ? "internal" : "external";
   await db
     .insert(laminateTypesTable)
     .values({
       id: String(id).trim(),
       name: typeof name === "string" ? name.trim() : "",
       code: String(code).trim().toUpperCase(),
+      category: cat,
     })
     .onConflictDoNothing();
   res.json({ ok: true });
 });
 
 router.patch("/laminate-types/:id", async (req, res) => {
-  const { name, code } = req.body ?? {};
+  const { name, code, category } = req.body ?? {};
   const update: Record<string, unknown> = {};
   if (typeof name === "string") update.name = name;
   if (isShort(code)) update.code = code.trim().toUpperCase();
+  if (category === "internal" || category === "external")
+    update.category = category;
   if (Object.keys(update).length === 0) return res.json({ ok: true });
   await db
     .update(laminateTypesTable)
