@@ -1100,6 +1100,7 @@ function App() {
 
   const [baking, setBaking] = useState(false);
   const [bakeStatus, setBakeStatus] = useState("");
+  const [numFinishes, setNumFinishes] = useState("");
   async function bakeShapes() {
     if (shapes.length === 0) return;
     setBaking(true);
@@ -1737,6 +1738,21 @@ function App() {
               Canvas
             </div>
             <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span>No. of Finishes</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={numFinishes}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "" || /^[0-9]+$/.test(v)) setNumFinishes(v);
+                  }}
+                  placeholder="0"
+                  className="w-16 px-2 py-1 text-xs rounded border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring text-center"
+                />
+              </label>
               <span className="text-[11px] text-muted-foreground">
                 {bakeStatus}
               </span>
