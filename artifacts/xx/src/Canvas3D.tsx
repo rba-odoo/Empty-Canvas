@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
@@ -28,6 +28,29 @@ const LINE_THICK = 0.04;
 
 export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const isoPolarRef = useRef<number>(Math.PI / 2 - Math.atan(1 / Math.SQRT2));
+  const [rotateMode, setRotateMode] = useState<"xy" | "tilt">("xy");
+
+  useEffect(() => {
+    const c = controlsRef.current;
+    if (!c) return;
+    if (rotateMode === "xy") {
+      // azimuth only — lock polar at iso elevation
+      c.minPolarAngle = isoPolarRef.current;
+      c.maxPolarAngle = isoPolarRef.current;
+      c.minAzimuthAngle = -Infinity;
+      c.maxAzimuthAngle = Infinity;
+    } else {
+      // tilt only — lock azimuth at current angle, allow polar
+      const az = c.getAzimuthalAngle();
+      c.minAzimuthAngle = az;
+      c.maxAzimuthAngle = az;
+      c.minPolarAngle = 0.05;
+      c.maxPolarAngle = Math.PI - 0.05;
+    }
+    c.update();
+  }, [rotateMode]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -107,12 +130,13 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(cx, cy, cz);
-    // lock vertical tilt — only azimuthal rotation around the up axis (Z)
     const polar = Math.PI / 2 - isoElev;
+    isoPolarRef.current = polar;
     controls.minPolarAngle = polar;
     controls.maxPolarAngle = polar;
     controls.enableDamping = true;
     controls.update();
+    controlsRef.current = controls;
 
     let raf = 0;
     const animate = () => {
@@ -138,6 +162,7 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
+      controlsRef.current = null;
       controls.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode) {
@@ -152,13 +177,39 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
         <span className="text-xs uppercase tracking-wider text-muted-foreground">
           3D Preview · view only
         </span>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-xs px-3 py-1 rounded border border-border hover:bg-muted text-foreground bg-background"
-        >
-          Close 3D
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center rounded-md border border-border overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setRotateMode("xy")}
+              className={`text-xs px-3 py-1 ${
+                rotateMode === "xy"
+                  ? "bg-foreground text-background"
+                  : "bg-background hover:bg-muted text-foreground"
+              }`}
+            >
+              Rotate XY
+            </button>
+            <button
+              type="button"
+              onClick={() => setRotateMode("tilt")}
+              className={`text-xs px-3 py-1 border-l border-border ${
+                rotateMode === "tilt"
+                  ? "bg-foreground text-background"
+                  : "bg-background hover:bg-muted text-foreground"
+              }`}
+            >
+              Rotate Tilt
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs px-3 py-1 rounded border border-border hover:bg-muted text-foreground bg-background"
+          >
+            Close 3D
+          </button>
+        </div>
       </div>
       <div ref={mountRef} className="flex-1 min-h-0" />
     </div>
