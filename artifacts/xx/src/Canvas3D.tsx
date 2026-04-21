@@ -12,6 +12,7 @@ type Shape3D = {
   dimZ: number; // m — depth  (into screen        → world Y)
   orientation?: "h" | "v";
   rotation?: number; // line only, deg
+  label?: string;
 };
 
 type Props = {
@@ -85,6 +86,7 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     const span = Math.max(maxX - minX, maxZ - minZ, maxD, 2);
 
     shapes.forEach((s) => addShape(scene, s, scalePxPerMeter));
+    shapes.forEach((s) => addLabel(scene, s, scalePxPerMeter));
 
     // classic isometric: azimuth 45°, elevation ~35.264° (atan(1/√2))
     const isoElev = Math.atan(1 / Math.SQRT2);
@@ -247,6 +249,82 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   mesh.position.set(wx + dims.w / 2, dims.d / 2, wzTop - dims.h / 2);
   scene.add(mesh);
   addEdges(mesh, geo);
+}
+
+function addLabel(scene: THREE.Scene, s: Shape3D, scale: number) {
+  if (!s.label) return;
+  const dims = worldDims(s);
+  const wx = s.x / scale;
+  const wzTop = -s.y / scale;
+
+  const canvas = document.createElement("canvas");
+  const padX = 24;
+  const padY = 14;
+  const fontPx = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.font = `600 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+  const textWidth = ctx.measureText(s.label).width;
+  canvas.width = Math.ceil(textWidth + padX * 2);
+  canvas.height = fontPx + padY * 2;
+
+  const c = canvas.getContext("2d");
+  if (!c) return;
+  c.fillStyle = "rgba(255,255,255,0.92)";
+  roundRect(c, 0, 0, canvas.width, canvas.height, 16);
+  c.fill();
+  c.lineWidth = 4;
+  c.strokeStyle = "#0b2545";
+  roundRect(c, 2, 2, canvas.width - 4, canvas.height - 4, 14);
+  c.stroke();
+  c.fillStyle = "#0b2545";
+  c.font = `600 ${fontPx}px ui-sans-serif, system-ui, sans-serif`;
+  c.textBaseline = "middle";
+  c.textAlign = "center";
+  c.fillText(s.label, canvas.width / 2, canvas.height / 2);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+  });
+  const sprite = new THREE.Sprite(mat);
+  const worldH = 0.32;
+  const worldW = (canvas.width / canvas.height) * worldH;
+  sprite.scale.set(worldW, worldH, 1);
+  sprite.renderOrder = 999;
+
+  // place at top-front of the shape
+  const cxw = wx + dims.w / 2;
+  const cyw = dims.d / 2;
+  const topZ = wzTop;
+  sprite.position.set(cxw, cyw, topZ + worldH * 0.7);
+  scene.add(sprite);
+}
+
+function roundRect(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
 }
 
 function addEdges(mesh: THREE.Mesh, geo: THREE.BufferGeometry) {

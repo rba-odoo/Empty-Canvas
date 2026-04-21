@@ -1816,17 +1816,42 @@ function App() {
           >
             {show3D ? (
               <Canvas3D
-                shapes={shapes.map((s) => ({
-                  id: s.id,
-                  kind: s.kind,
-                  x: s.x,
-                  y: s.y,
-                  dimX: s.dimX,
-                  dimY: s.dimY,
-                  dimZ: s.dimZ,
-                  orientation: s.orientation,
-                  rotation: s.rotation,
-                }))}
+                shapes={(() => {
+                  const counters: Record<ShapeKind, number> = {
+                    square: 0,
+                    triangle: 0,
+                    line: 0,
+                    drawer: 0,
+                  };
+                  return shapes.map((s) => {
+                    counters[s.kind] += 1;
+                    const prefix =
+                      s.kind === "square"
+                        ? "B"
+                        : s.kind === "line"
+                          ? "L"
+                          : s.kind === "drawer"
+                            ? "D"
+                            : "T";
+                    const baseLabel = `${prefix}${counters[s.kind]}`;
+                    const type = types.find((t) => t.id === s.typeId);
+                    const label = type?.short
+                      ? `${baseLabel} · ${type.short}`
+                      : baseLabel;
+                    return {
+                      id: s.id,
+                      kind: s.kind,
+                      x: s.x,
+                      y: s.y,
+                      dimX: s.dimX,
+                      dimY: s.dimY,
+                      dimZ: s.dimZ,
+                      orientation: s.orientation,
+                      rotation: s.rotation,
+                      label,
+                    };
+                  });
+                })()}
                 scalePxPerMeter={SCALE}
                 onClose={() => setShow3D(false)}
               />
