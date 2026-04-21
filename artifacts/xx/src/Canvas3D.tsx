@@ -20,12 +20,14 @@ type Props = {
   onClose: () => void;
 };
 
+const BASE_COLOR = 0x4f9cf9;
 const COLORS = {
-  square: 0x4f9cf9,
-  triangle: 0xf08a4b,
-  line: 0x6e7b8b,
-  drawer: 0xa97cf2,
+  square: BASE_COLOR,
+  triangle: BASE_COLOR,
+  line: BASE_COLOR,
+  drawer: BASE_COLOR,
 };
+const EDGE_COLOR = 0x0b2545;
 
 export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -37,7 +39,7 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     const height = mount.clientHeight;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0e1116);
+    scene.background = new THREE.Color(0xffffff);
 
     const aspect = width / height;
     const initialFrustum = 6;
@@ -56,11 +58,14 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.75);
     scene.add(ambient);
-    const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+    const dir = new THREE.DirectionalLight(0xffffff, 0.7);
     dir.position.set(8, 6, 14);
     scene.add(dir);
+    const dir2 = new THREE.DirectionalLight(0xffffff, 0.4);
+    dir2.position.set(-6, -4, 8);
+    scene.add(dir2);
 
     // bounds in meters (XY footprint)
     const xs: number[] = [];
@@ -230,11 +235,7 @@ function addEdges(mesh: THREE.Mesh, geo: THREE.BufferGeometry) {
   const edges = new THREE.EdgesGeometry(geo);
   const line = new THREE.LineSegments(
     edges,
-    new THREE.LineBasicMaterial({
-      color: 0x000000,
-      opacity: 0.4,
-      transparent: true,
-    }),
+    new THREE.LineBasicMaterial({ color: EDGE_COLOR }),
   );
   mesh.add(line);
 }
