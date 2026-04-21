@@ -1814,7 +1814,7 @@ function App() {
             ref={canvasRef}
             className="relative w-full flex-1 rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
-            {show3D && (
+            {show3D ? (
               <Canvas3D
                 shapes={shapes.map((s) => ({
                   id: s.id,
@@ -1830,7 +1830,8 @@ function App() {
                 scalePxPerMeter={SCALE}
                 onClose={() => setShow3D(false)}
               />
-            )}
+            ) : (
+              <>
             <AxesOverlay />
             {shapes.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground pointer-events-none">
@@ -2007,6 +2008,8 @@ function App() {
               );
               });
             })()}
+              </>
+            )}
           </div>
         </div>
 
