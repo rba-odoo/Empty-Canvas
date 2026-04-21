@@ -617,9 +617,13 @@ function ProjectFields({ value, onField, optionsFor }: ProjectFieldsProps) {
         />
         <SelectField
           label="BHK"
-          value={value.bhk}
+          value={isIndividualHouse ? "" : value.bhk}
           onChange={(v) => onField("bhk", v)}
           options={optionsFor("bhk")}
+          disabled={isIndividualHouse}
+          lockHint={
+            isIndividualHouse ? "Not applicable for Individual House" : undefined
+          }
         />
         <SelectField
           label="Location"
