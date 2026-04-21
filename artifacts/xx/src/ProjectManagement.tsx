@@ -546,6 +546,8 @@ type ProjectFieldsProps = {
 };
 
 function ProjectFields({ value, onField, optionsFor }: ProjectFieldsProps) {
+  const isIndividualHouse =
+    value.type.trim().toLowerCase().replace(/\s+/g, "") === "individualhouse";
   return (
     <div className="flex flex-col gap-5">
       <FieldGroup title="Client Personal Details">
@@ -621,9 +623,13 @@ function ProjectFields({ value, onField, optionsFor }: ProjectFieldsProps) {
         />
         <SelectField
           label="Location"
-          value={value.location}
+          value={isIndividualHouse ? "" : value.location}
           onChange={(v) => onField("location", v)}
           options={optionsFor("location")}
+          disabled={isIndividualHouse}
+          lockHint={
+            isIndividualHouse ? "Not applicable for Individual House" : undefined
+          }
         />
         <SelectField
           label="Designer"
@@ -645,9 +651,13 @@ function ProjectFields({ value, onField, optionsFor }: ProjectFieldsProps) {
         />
         <TextField
           label="BlockNo"
-          value={value.blockNo}
+          value={isIndividualHouse ? "" : value.blockNo}
           onChange={(v) => onField("blockNo", v)}
           inline
+          disabled={isIndividualHouse}
+          lockHint={
+            isIndividualHouse ? "Not applicable for Individual House" : undefined
+          }
         />
         <SelectField
           label="Project Manager"
@@ -767,36 +777,69 @@ function TextField({
   value,
   onChange,
   inline = false,
+  disabled = false,
+  lockHint,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   inline?: boolean;
+  disabled?: boolean;
+  lockHint?: string;
 }) {
+  const lockedClass = disabled
+    ? "bg-muted text-muted-foreground cursor-not-allowed opacity-60"
+    : "bg-background";
   if (inline) {
     return (
       <div className="grid grid-cols-[160px_12px_1fr] items-center gap-2">
-        <label className="text-xs font-medium">{label}</label>
+        <label
+          className={`text-xs font-medium ${disabled ? "text-muted-foreground" : ""}`}
+        >
+          {label}
+          {disabled && <span className="ml-1">🔒</span>}
+        </label>
         <span className="text-xs text-muted-foreground">:</span>
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-        />
+        <div className="flex flex-col gap-0.5">
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            disabled={disabled}
+            title={lockHint}
+            className={`px-2 py-1.5 text-sm rounded border border-border focus:outline-none focus:ring-1 focus:ring-ring ${lockedClass}`}
+          />
+          {disabled && lockHint && (
+            <span className="text-[10px] text-muted-foreground italic">
+              {lockHint}
+            </span>
+          )}
+        </div>
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-1">
-      <label className="text-[11px] text-muted-foreground">{label}</label>
+      <label
+        className={`text-[11px] text-muted-foreground ${disabled ? "opacity-60" : ""}`}
+      >
+        {label}
+        {disabled && <span className="ml-1">🔒</span>}
+      </label>
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={label}
-        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+        disabled={disabled}
+        title={lockHint}
+        className={`px-2 py-1.5 text-sm rounded border border-border focus:outline-none focus:ring-1 focus:ring-ring ${lockedClass}`}
       />
+      {disabled && lockHint && (
+        <span className="text-[10px] text-muted-foreground italic">
+          {lockHint}
+        </span>
+      )}
     </div>
   );
 }
@@ -806,28 +849,49 @@ function SelectField({
   value,
   onChange,
   options,
+  disabled = false,
+  lockHint,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: PmMaster[];
+  disabled?: boolean;
+  lockHint?: string;
 }) {
+  const lockedClass = disabled
+    ? "bg-muted text-muted-foreground cursor-not-allowed opacity-60"
+    : "bg-background";
   return (
     <div className="grid grid-cols-[160px_12px_1fr] items-center gap-2">
-      <label className="text-xs font-medium">{label}</label>
-      <span className="text-xs text-muted-foreground">:</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      <label
+        className={`text-xs font-medium ${disabled ? "text-muted-foreground" : ""}`}
       >
-        <option value="">Select…</option>
-        {options.map((o) => (
-          <option key={o.id} value={o.name}>
-            {o.name}
-          </option>
-        ))}
-      </select>
+        {label}
+        {disabled && <span className="ml-1">🔒</span>}
+      </label>
+      <span className="text-xs text-muted-foreground">:</span>
+      <div className="flex flex-col gap-0.5">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          title={lockHint}
+          className={`px-2 py-1.5 text-sm rounded border border-border focus:outline-none focus:ring-1 focus:ring-ring ${lockedClass}`}
+        >
+          <option value="">Select…</option>
+          {options.map((o) => (
+            <option key={o.id} value={o.name}>
+              {o.name}
+            </option>
+          ))}
+        </select>
+        {disabled && lockHint && (
+          <span className="text-[10px] text-muted-foreground italic">
+            {lockHint}
+          </span>
+        )}
+      </div>
     </div>
   );
 }
