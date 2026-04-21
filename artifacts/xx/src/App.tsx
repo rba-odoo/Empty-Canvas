@@ -12,6 +12,7 @@ import Finance, {
   PaymentCertTemplateMaster,
 } from "./Finance";
 import Contractors from "./Contractors";
+import Canvas3D from "./Canvas3D";
 
 type ShapeKind = "square" | "triangle" | "line" | "drawer";
 
@@ -1118,6 +1119,7 @@ function App() {
   const [baking, setBaking] = useState(false);
   const [bakeStatus, setBakeStatus] = useState("");
   const [numFinishes, setNumFinishes] = useState("");
+  const [show3D, setShow3D] = useState(false);
   async function bakeShapes() {
     if (shapes.length === 0) return;
     setBaking(true);
@@ -1792,6 +1794,14 @@ function App() {
               </span>
               <button
                 type="button"
+                onClick={() => setShow3D(true)}
+                disabled={shapes.length === 0}
+                className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                3D
+              </button>
+              <button
+                type="button"
                 onClick={() => void bakeShapes()}
                 disabled={baking || shapes.length === 0}
                 className="text-xs px-3 py-1 rounded border border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -1804,6 +1814,23 @@ function App() {
             ref={canvasRef}
             className="relative w-full flex-1 rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
+            {show3D && (
+              <Canvas3D
+                shapes={shapes.map((s) => ({
+                  id: s.id,
+                  kind: s.kind,
+                  x: s.x,
+                  y: s.y,
+                  dimX: s.dimX,
+                  dimY: s.dimY,
+                  dimZ: s.dimZ,
+                  orientation: s.orientation,
+                  rotation: s.rotation,
+                }))}
+                scalePxPerMeter={SCALE}
+                onClose={() => setShow3D(false)}
+              />
+            )}
             <AxesOverlay />
             {shapes.length === 0 && (
               <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground pointer-events-none">
