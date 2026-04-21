@@ -39,10 +39,14 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0e1116);
 
-    const camera = new THREE.PerspectiveCamera(
-      55,
-      width / height,
-      0.05,
+    const aspect = width / height;
+    const initialFrustum = 6;
+    const camera = new THREE.OrthographicCamera(
+      -initialFrustum * aspect,
+      initialFrustum * aspect,
+      initialFrustum,
+      -initialFrustum,
+      -1000,
       1000,
     );
     camera.up.set(0, 0, 1);
@@ -78,7 +82,23 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
 
     shapes.forEach((s) => addShape(scene, s, scalePxPerMeter));
 
-    camera.position.set(cx + span * 0.9, cy - span * 1.3, span * 1.1);
+    // classic isometric: azimuth 45°, elevation ~35.264° (atan(1/√2))
+    const isoDist = span * 2.5;
+    const isoElev = Math.atan(1 / Math.SQRT2);
+    const isoAz = Math.PI / 4;
+    camera.position.set(
+      cx + isoDist * Math.cos(isoElev) * Math.cos(isoAz),
+      cy + isoDist * Math.cos(isoElev) * Math.sin(isoAz) * -1,
+      isoDist * Math.sin(isoElev),
+    );
+    // size frustum to fit content
+    const frustum = Math.max(span * 0.75, 1.5);
+    camera.left = -frustum * aspect;
+    camera.right = frustum * aspect;
+    camera.top = frustum;
+    camera.bottom = -frustum;
+    camera.updateProjectionMatrix();
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(cx, cy, 0.5);
     controls.update();
@@ -95,7 +115,11 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     const onResize = () => {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
-      camera.aspect = w / h;
+      const a = w / h;
+      camera.left = -frustum * a;
+      camera.right = frustum * a;
+      camera.top = frustum;
+      camera.bottom = -frustum;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
