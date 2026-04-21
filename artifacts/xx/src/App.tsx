@@ -539,18 +539,19 @@ function App() {
   }, []);
 
   function moveShape(id: string, axis: DimAxis, valueMeters: number) {
+    const v = Math.max(0, valueMeters); // origin (0,0) is bottom-left — never negative
     setShapes((prev) =>
       prev.map((s) => {
         if (s.id !== id) return s;
         if (axis === "x") {
-          return { ...s, x: Math.max(0, valueMeters * SCALE) };
+          return { ...s, x: Math.max(0, v * SCALE) };
         }
         if (axis === "y") {
           const h = shapeHeight(s);
-          const screenY = canvasSize.h - valueMeters * SCALE - h;
-          return { ...s, y: Math.max(0, screenY) };
+          const screenY = canvasSize.h - v * SCALE - h;
+          return { ...s, y: Math.max(0, Math.min(canvasSize.h - h, screenY)) };
         }
-        return { ...s, moveZ: Math.max(0, valueMeters) };
+        return { ...s, moveZ: v };
       }),
     );
   }
@@ -2495,12 +2496,12 @@ function DimensionRow({
   onPlyMaterialChange: (id: number | null) => void;
   onRotationChange: (deg: number) => void;
 }) {
-  const moveX = +(shape.x / SCALE).toFixed(2);
-  const moveY = +(
-    (canvasH - shape.y - shapeHeight(shape)) /
-    SCALE
+  const moveX = +Math.max(0, shape.x / SCALE).toFixed(2);
+  const moveY = +Math.max(
+    0,
+    (canvasH - shape.y - shapeHeight(shape)) / SCALE,
   ).toFixed(2);
-  const moveZ = shape.moveZ;
+  const moveZ = Math.max(0, shape.moveZ);
   return (
     <div
       className={`rounded-md border bg-card p-3 ${
