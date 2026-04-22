@@ -737,7 +737,7 @@ function App() {
     "pending" | "approved"
   >("pending");
   const [designerNoUploadCounts, setDesignerNoUploadCounts] = useState<
-    Record<string, { total: number; noUpload: number }>
+    Record<string, { total: number; noUpload: number; awaiting: number }>
   >({});
 
   useEffect(() => {
@@ -2642,8 +2642,15 @@ function App() {
                       "(unnamed)";
                     const active = designerProjectId === p.id;
                     const cnt = designerNoUploadCounts[p.id];
-                    const noUpload = cnt?.noUpload ?? 0;
+                    const isPrincipalView =
+                      sessionUser?.role === "principalDesigner";
                     const total = cnt?.total ?? 0;
+                    const noUpload = cnt?.noUpload ?? 0;
+                    const awaiting = cnt?.awaiting ?? 0;
+                    const badgeCount = isPrincipalView ? awaiting : noUpload;
+                    const badgeTitle = isPrincipalView
+                      ? `${awaiting} of ${total} units awaiting your review`
+                      : `${noUpload} of ${total} units have no designer upload`;
                     return (
                       <button
                         key={p.id}
@@ -2662,21 +2669,29 @@ function App() {
                           <span className="text-xs font-mono truncate flex-1 min-w-0">
                             {code}
                           </span>
-                          {total > 0 && noUpload > 0 && (
+                          {total > 0 && badgeCount > 0 && (
                             <span
-                              title={`${noUpload} of ${total} units have no designer upload`}
+                              title={badgeTitle}
                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
-                                active
-                                  ? "bg-red-200 text-red-900"
-                                  : "bg-red-500 text-white"
+                                isPrincipalView
+                                  ? active
+                                    ? "bg-blue-200 text-blue-900"
+                                    : "bg-blue-500 text-white"
+                                  : active
+                                    ? "bg-red-200 text-red-900"
+                                    : "bg-red-500 text-white"
                               }`}
                             >
-                              {noUpload}
+                              {badgeCount}
                             </span>
                           )}
-                          {total > 0 && noUpload === 0 && (
+                          {total > 0 && badgeCount === 0 && (
                             <span
-                              title="All units uploaded"
+                              title={
+                                isPrincipalView
+                                  ? "Nothing awaiting your review"
+                                  : "All units uploaded"
+                              }
                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
                                 active
                                   ? "bg-green-200 text-green-900"

@@ -48,6 +48,7 @@ router.get("/designer-projects-no-upload-counts", async (_req, res) => {
     })
     .from(designerUnitSubmissionsTable);
   const submittedByProject = new Map<string, Set<string>>();
+  const awaitingByProject = new Map<string, Set<string>>();
   for (const s of subs) {
     // A unit only counts as "submitted" if it currently has a file
     // (status === 'resubmit' clears the file, so it returns to "no upload")
@@ -56,8 +57,17 @@ router.get("/designer-projects-no-upload-counts", async (_req, res) => {
       submittedByProject.set(s.projectId, new Set());
     }
     submittedByProject.get(s.projectId)!.add(`${s.roomId}__${s.unitId}`);
+    if (s.status === "pending") {
+      if (!awaitingByProject.has(s.projectId)) {
+        awaitingByProject.set(s.projectId, new Set());
+      }
+      awaitingByProject.get(s.projectId)!.add(`${s.roomId}__${s.unitId}`);
+    }
   }
-  const counts: Record<string, { total: number; noUpload: number }> = {};
+  const counts: Record<
+    string,
+    { total: number; noUpload: number; awaiting: number }
+  > = {};
   for (const row of layouts) {
     const rooms = (row.rooms as Array<{ id: string; units?: Array<{ id: string }> }>) ?? [];
     let total = 0;
@@ -69,7 +79,11 @@ router.get("/designer-projects-no-upload-counts", async (_req, res) => {
         if (!submitted.has(`${r.id}__${u.id}`)) noUpload += 1;
       }
     }
-    counts[row.projectId] = { total, noUpload };
+    counts[row.projectId] = {
+      total,
+      noUpload,
+      awaiting: awaitingByProject.get(row.projectId)?.size ?? 0,
+    };
   }
   res.json({ counts });
 });
