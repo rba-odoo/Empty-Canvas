@@ -2619,19 +2619,33 @@ function App() {
                     {designerProjects.map((p) => {
                       const code =
                         buildDesignerProjectCode(p) || "(no code)";
+                      const clientName =
+                        `${p.clientFirstName} ${p.clientLastName}`.trim() ||
+                        "(unnamed)";
                       const active = designerProjectId === p.id;
                       return (
                         <button
                           key={p.id}
                           type="button"
                           onClick={() => setDesignerProjectId(p.id)}
-                          className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors font-mono ${
+                          className={`w-full text-left px-2 py-1.5 rounded-md border transition-colors flex flex-col gap-0.5 ${
                             active
                               ? "border-foreground bg-foreground text-background"
                               : "border-border hover:bg-muted"
                           }`}
                         >
-                          {code}
+                          <span className="text-xs font-mono truncate">
+                            {code}
+                          </span>
+                          <span
+                            className={`text-[10px] truncate ${
+                              active
+                                ? "text-background/80"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            {clientName}
+                          </span>
                         </button>
                       );
                     })}
