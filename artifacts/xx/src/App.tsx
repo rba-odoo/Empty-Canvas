@@ -5334,6 +5334,10 @@ type DSubmission = {
   reviewFileName: string | null;
   reviewFileType: string | null;
   reviewRemarks: string | null;
+  clientApprovalStatus: string | null;
+  clientApprovalAt: string | null;
+  clientApprovalById: string | null;
+  clientApprovalByName: string | null;
   updatedAt: string;
 };
 
@@ -5364,6 +5368,7 @@ function DesignerProjectUnitsTable({
   const [newUnitName, setNewUnitName] = useState("");
   const [submissions, setSubmissions] = useState<Record<string, DSubmission>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [clientApprovalBusy, setClientApprovalBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingUploadKey = useRef<{ roomId: string; unitId: string } | null>(
     null,
@@ -5614,6 +5619,60 @@ function DesignerProjectUnitsTable({
     : [];
   const totalStatusCols = 2 + otherStatusColumns.length;
 
+  const selectedKeys = rows.filter((r) => selected[r.key]).map((r) => r.key);
+  const selectedSubs = selectedKeys
+    .map((k) => submissions[k])
+    .filter((s): s is DSubmission => !!s);
+  const selectedApprovedSubs = selectedSubs.filter(
+    (s) => s.status === "approved",
+  );
+  const selectedAlreadyClientApproved = selectedApprovedSubs.filter(
+    (s) => s.clientApprovalStatus === "approved",
+  );
+
+  async function bulkClientApproval(action: "approve" | "clear") {
+    if (selectedKeys.length === 0) return;
+    const units = selectedKeys
+      .map((k) => {
+        const [roomId, unitId] = k.split("__");
+        return { roomId, unitId };
+      })
+      .filter((u) => u.roomId && u.unitId);
+    if (units.length === 0) return;
+    if (action === "approve" && selectedApprovedSubs.length === 0) {
+      alert(
+        "Only drawings with Principal Designer 'Approved' status can be sent for client approval.",
+      );
+      return;
+    }
+    setClientApprovalBusy(true);
+    try {
+      const r = await fetch(
+        `${API_BASE}designer-submissions/${encodeURIComponent(projectId)}/client-approval`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            units,
+            byId: sessionUser?.id ?? null,
+            byName: sessionUser?.name ?? null,
+          }),
+        },
+      );
+      if (!r.ok) {
+        alert("Failed to update client approval");
+        return;
+      }
+      await loadSubmissions();
+      setSelected({});
+    } catch {
+      alert("Failed to update client approval");
+    } finally {
+      setClientApprovalBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <input
@@ -5668,6 +5727,52 @@ function DesignerProjectUnitsTable({
           </button>
         </div>
       </div>
+
+      {isPrincipalRole && selectedKeys.length > 0 && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-blue-300 bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
+          <div className="text-[11px] text-blue-900 dark:text-blue-200">
+            <span className="font-semibold">{selectedKeys.length}</span> selected
+            {" · "}
+            <span className="font-medium">
+              {selectedApprovedSubs.length}
+            </span>{" "}
+            eligible (Principal-Approved)
+            {selectedAlreadyClientApproved.length > 0 && (
+              <>
+                {" · "}
+                <span className="font-medium">
+                  {selectedAlreadyClientApproved.length}
+                </span>{" "}
+                already client-approved
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={
+                clientApprovalBusy || selectedApprovedSubs.length === 0
+              }
+              onClick={() => void bulkClientApproval("approve")}
+              className="text-xs px-3 py-1.5 rounded-md border border-blue-600 bg-blue-600 text-white disabled:opacity-50"
+            >
+              {clientApprovalBusy
+                ? "Saving…"
+                : `Mark Client Approved (${selectedApprovedSubs.length})`}
+            </button>
+            {selectedAlreadyClientApproved.length > 0 && (
+              <button
+                type="button"
+                disabled={clientApprovalBusy}
+                onClick={() => void bulkClientApproval("clear")}
+                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted disabled:opacity-50"
+              >
+                Clear Client Approval
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {addingRoom && (
         <div className="flex items-center gap-2 rounded-md border border-border bg-card p-3">
@@ -5851,7 +5956,11 @@ function DesignerProjectUnitsTable({
                           </td>
                           {otherStatusColumns.map((c) => (
                             <td key={c.key} className="px-3 py-2">
-                              <StatusPill tone={c.tone} />
+                              {c.key === "client" ? (
+                                <ClientApprovalCell sub={sub} />
+                              ) : (
+                                <StatusPill tone={c.tone} />
+                              )}
                             </td>
                           ))}
                         </tr>
@@ -6389,6 +6498,42 @@ function PrincipalStatusCell({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+function ClientApprovalCell({ sub }: { sub: DSubmission | undefined }) {
+  if (!sub || sub.status !== "approved") {
+    return (
+      <div className="flex items-center justify-center text-[10px] text-muted-foreground">
+        —
+      </div>
+    );
+  }
+  if (sub.clientApprovalStatus === "approved") {
+    const when = sub.clientApprovalAt
+      ? new Date(sub.clientApprovalAt).toLocaleDateString()
+      : "";
+    return (
+      <div className="flex flex-col items-center gap-0.5">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-green-100 text-green-800 border border-green-300">
+          Client Approved
+        </span>
+        {(sub.clientApprovalByName || when) && (
+          <span className="text-[9px] text-muted-foreground">
+            {sub.clientApprovalByName || ""}
+            {sub.clientApprovalByName && when ? " · " : ""}
+            {when}
+          </span>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-center">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-300">
+        Pending Client
+      </span>
     </div>
   );
 }

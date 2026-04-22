@@ -4,7 +4,7 @@ import {
   designerRoomLayoutsTable,
   designerUnitSubmissionsTable,
 } from "@workspace/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -150,6 +150,10 @@ router.get("/designer-submissions/:projectId", async (req, res) => {
       reviewFileName: designerUnitSubmissionsTable.reviewFileName,
       reviewFileType: designerUnitSubmissionsTable.reviewFileType,
       reviewRemarks: designerUnitSubmissionsTable.reviewRemarks,
+      clientApprovalStatus: designerUnitSubmissionsTable.clientApprovalStatus,
+      clientApprovalAt: designerUnitSubmissionsTable.clientApprovalAt,
+      clientApprovalById: designerUnitSubmissionsTable.clientApprovalById,
+      clientApprovalByName: designerUnitSubmissionsTable.clientApprovalByName,
       updatedAt: designerUnitSubmissionsTable.updatedAt,
     })
     .from(designerUnitSubmissionsTable)
@@ -293,6 +297,67 @@ router.put(
         },
       });
     res.json({ ok: true, id });
+  },
+);
+
+router.post(
+  "/designer-submissions/:projectId/client-approval",
+  async (req, res) => {
+    const projectId = String(req.params.projectId ?? "").trim();
+    if (!projectId) {
+      res.status(400).json({ error: "invalid projectId" });
+      return;
+    }
+    const body = req.body as {
+      action?: "approve" | "clear";
+      units?: Array<{ roomId?: string; unitId?: string }>;
+      byId?: string;
+      byName?: string;
+    };
+    const action = body.action;
+    if (action !== "approve" && action !== "clear") {
+      res.status(400).json({ error: "invalid action" });
+      return;
+    }
+    const units = Array.isArray(body.units) ? body.units : [];
+    if (units.length === 0) {
+      res.status(400).json({ error: "no units" });
+      return;
+    }
+    const ids: string[] = [];
+    for (const u of units) {
+      const roomId = String(u?.roomId ?? "").trim();
+      const unitId = String(u?.unitId ?? "").trim();
+      if (!roomId || !unitId) continue;
+      ids.push(subId(projectId, roomId, unitId));
+    }
+    if (ids.length === 0) {
+      res.status(400).json({ error: "no valid units" });
+      return;
+    }
+    const now = new Date();
+    const isApprove = action === "approve";
+    const updated = await db
+      .update(designerUnitSubmissionsTable)
+      .set({
+        clientApprovalStatus: isApprove ? "approved" : null,
+        clientApprovalAt: isApprove ? now : null,
+        clientApprovalById: isApprove ? (body.byId ?? null) : null,
+        clientApprovalByName: isApprove ? (body.byName ?? null) : null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(designerUnitSubmissionsTable.projectId, projectId),
+          inArray(designerUnitSubmissionsTable.id, ids),
+          // Only allow client-approving units that have been principal-approved
+          isApprove
+            ? eq(designerUnitSubmissionsTable.status, "approved")
+            : sql`true`,
+        ),
+      )
+      .returning({ id: designerUnitSubmissionsTable.id });
+    res.json({ ok: true, updated: updated.length });
   },
 );
 

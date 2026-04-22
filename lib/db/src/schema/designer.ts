@@ -40,6 +40,10 @@ export const designerUnitSubmissionsTable = pgTable(
     reviewFileType: text("review_file_type"),
     reviewFileData: text("review_file_data"),
     reviewRemarks: text("review_remarks"),
+    clientApprovalStatus: text("client_approval_status"),
+    clientApprovalAt: timestamp("client_approval_at"),
+    clientApprovalById: text("client_approval_by_id"),
+    clientApprovalByName: text("client_approval_by_name"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
 );
