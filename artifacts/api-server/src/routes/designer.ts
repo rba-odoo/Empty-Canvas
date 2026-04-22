@@ -552,12 +552,58 @@ router.get("/drawing-template/:userId", async (req, res) => {
       userId: designerDrawingTemplatesTable.userId,
       fileName: designerDrawingTemplatesTable.fileName,
       fileType: designerDrawingTemplatesTable.fileType,
+      fieldsJson: designerDrawingTemplatesTable.fieldsJson,
       updatedAt: designerDrawingTemplatesTable.updatedAt,
     })
     .from(designerDrawingTemplatesTable)
     .where(eq(designerDrawingTemplatesTable.userId, userId))
     .limit(1);
-  res.json(rows[0] ?? null);
+  const row = rows[0];
+  if (!row) {
+    res.json(null);
+    return;
+  }
+  let fields: unknown = [];
+  if (row.fieldsJson) {
+    try {
+      fields = JSON.parse(row.fieldsJson);
+    } catch {
+      fields = [];
+    }
+  }
+  res.json({
+    userId: row.userId,
+    fileName: row.fileName,
+    fileType: row.fileType,
+    updatedAt: row.updatedAt,
+    fields,
+  });
+});
+
+router.put("/drawing-template/:userId/fields", async (req, res) => {
+  const userId = String(req.params.userId);
+  const body = req.body as { fields?: unknown };
+  if (!body || !Array.isArray(body.fields)) {
+    res.status(400).json({ error: "Missing fields array" });
+    return;
+  }
+  const exists = await db
+    .select({ userId: designerDrawingTemplatesTable.userId })
+    .from(designerDrawingTemplatesTable)
+    .where(eq(designerDrawingTemplatesTable.userId, userId))
+    .limit(1);
+  if (!exists[0]) {
+    res.status(404).json({ error: "Upload a PDF first" });
+    return;
+  }
+  await db
+    .update(designerDrawingTemplatesTable)
+    .set({
+      fieldsJson: JSON.stringify(body.fields),
+      updatedAt: new Date(),
+    })
+    .where(eq(designerDrawingTemplatesTable.userId, userId));
+  res.json({ ok: true });
 });
 
 router.get("/drawing-template/:userId/file", async (req, res) => {

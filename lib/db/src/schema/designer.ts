@@ -76,6 +76,7 @@ export const designerDrawingTemplatesTable = pgTable(
     fileName: text("file_name").notNull(),
     fileType: text("file_type").notNull(),
     fileData: text("file_data").notNull(),
+    fieldsJson: text("fields_json"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
 );
