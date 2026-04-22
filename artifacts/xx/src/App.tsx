@@ -777,6 +777,8 @@ function App() {
               phase: String(r?.phase ?? ""),
               blockNo: String(r?.blockNo ?? ""),
               flatNo: String(r?.flatNo ?? ""),
+              designer: String(r?.designer ?? ""),
+              principalDesigner: String(r?.principalDesigner ?? ""),
             }))
             .filter((p) => p.id),
         );
@@ -2629,12 +2631,30 @@ function App() {
                   );
                 })}
 
-                {designerProjects.length === 0 ? (
-                  <div className="text-[11px] text-muted-foreground px-2 py-3">
-                    No projects yet.
-                  </div>
-                ) : (
-                  designerProjects.map((p) => {
+                {(() => {
+                  const norm = (s: string) =>
+                    s.replace(/\s+/g, " ").trim().toLowerCase();
+                  const myName = norm(sessionUser?.name ?? "");
+                  const filteredProjects =
+                    sessionUser && myName
+                      ? designerProjects.filter((p) =>
+                          sessionUser.role === "principalDesigner"
+                            ? norm(p.principalDesigner) === myName
+                            : norm(p.designer) === myName,
+                        )
+                      : designerProjects;
+                  if (filteredProjects.length === 0) {
+                    return (
+                      <div className="text-[11px] text-muted-foreground px-2 py-3">
+                        {sessionUser
+                          ? sessionUser.role === "principalDesigner"
+                            ? "No projects assigned to you as Principal Designer."
+                            : "No projects assigned to you as Designer."
+                          : "No projects yet."}
+                      </div>
+                    );
+                  }
+                  return filteredProjects.map((p) => {
                     const code =
                       buildDesignerProjectCode(p) || "(no code)";
                     const clientName =
@@ -2713,8 +2733,8 @@ function App() {
                         </span>
                       </button>
                     );
-                  })
-                )}
+                  });
+                })()}
               </>
             ) : activeModuleDef.tabs.length === 0 ? (
               <div className="text-[11px] text-muted-foreground px-2 py-3">
@@ -4791,6 +4811,8 @@ type DesignerProject = {
   phase: string;
   blockNo: string;
   flatNo: string;
+  designer: string;
+  principalDesigner: string;
 };
 
 function roomsKey(projectId: string) {
