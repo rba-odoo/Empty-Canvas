@@ -27,6 +27,8 @@ const FIELD_TYPES: { key: string; label: string; isImage?: boolean }[] = [
   { key: "project_code", label: "Project Code" },
   { key: "project_name", label: "Project Name" },
   { key: "project_location", label: "Project Location" },
+  { key: "room_name", label: "Room Name" },
+  { key: "unit_name", label: "Unit Name" },
   { key: "client_name", label: "Client Name" },
   { key: "design_by", label: "Designed By" },
   { key: "email", label: "Designer Email" },
