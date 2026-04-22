@@ -22,3 +22,4 @@ export * from "./projects";
 export * from "./finance";
 export * from "./mobile";
 export * from "./baked";
+export * from "./designer";

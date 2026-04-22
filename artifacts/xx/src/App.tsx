@@ -4912,12 +4912,86 @@ function RoomsUnitsForProject({
   onBack: () => void;
 }) {
   const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms(projectId));
+  const [hydrated, setHydrated] = useState(false);
+  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Load from server on mount / project change
+  useEffect(() => {
+    let cancelled = false;
+    setHydrated(false);
+    fetch(`${API_BASE}designer-rooms/${encodeURIComponent(projectId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data && Array.isArray(data.rooms)) {
+          const sanitized: DRoom[] = data.rooms
+            .filter(
+              (r: unknown) =>
+                !!r &&
+                typeof (r as DRoom).id === "string" &&
+                typeof (r as DRoom).name === "string",
+            )
+            .map((r: DRoom) => ({
+              id: r.id,
+              name: r.name,
+              units: Array.isArray(r.units)
+                ? r.units
+                    .filter(
+                      (u: unknown) =>
+                        !!u &&
+                        typeof (u as DUnit).id === "string" &&
+                        typeof (u as DUnit).name === "string",
+                    )
+                    .map((u: DUnit) => ({ id: u.id, name: u.name }))
+                : [],
+            }));
+          setRooms(sanitized);
+          try {
+            localStorage.setItem(
+              roomsKey(projectId),
+              JSON.stringify(sanitized),
+            );
+          } catch {}
+        }
+        setHydrated(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  // Persist locally + debounced server save
   useEffect(() => {
     try {
       localStorage.setItem(roomsKey(projectId), JSON.stringify(rooms));
     } catch {}
-  }, [rooms, projectId]);
+    if (!hydrated) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    setSaving("saving");
+    saveTimer.current = setTimeout(() => {
+      fetch(`${API_BASE}designer-rooms/${encodeURIComponent(projectId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rooms }),
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          setSaving("saved");
+          setTimeout(() => setSaving("idle"), 1200);
+        })
+        .catch(() => setSaving("error"));
+    }, 500);
+    return () => {
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+    };
+  }, [rooms, projectId, hydrated]);
 
   const clientName = project
     ? `${project.clientFirstName} ${project.clientLastName}`.trim() ||
@@ -5006,13 +5080,26 @@ function RoomsUnitsForProject({
             required.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={addRoom}
-          className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background shrink-0"
-        >
-          + Add Room
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[10px] text-muted-foreground min-w-[60px] text-right">
+            {!hydrated
+              ? "Loading…"
+              : saving === "saving"
+                ? "Saving…"
+                : saving === "saved"
+                  ? "Saved"
+                  : saving === "error"
+                    ? "Save failed"
+                    : ""}
+          </span>
+          <button
+            type="button"
+            onClick={addRoom}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background"
+          >
+            + Add Room
+          </button>
+        </div>
       </div>
 
       {rooms.length === 0 ? (
