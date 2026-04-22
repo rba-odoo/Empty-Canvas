@@ -2610,42 +2610,13 @@ function App() {
                   <div className="text-[11px] text-muted-foreground px-2 py-3">
                     Summary — coming soon.
                   </div>
+                ) : designerProjects.length === 0 ? (
+                  <div className="text-[11px] text-muted-foreground px-2 py-3">
+                    No projects yet.
+                  </div>
                 ) : (
-                  <>
-                    <div className="grid grid-cols-2 gap-1">
-                      {(
-                        [
-                          { key: "pending", label: "Pending" },
-                          { key: "approved", label: "Approved" },
-                        ] as {
-                          key: "pending" | "approved";
-                          label: string;
-                        }[]
-                      ).map((t) => {
-                        const active = designerStatusTab === t.key;
-                        return (
-                          <button
-                            key={t.key}
-                            type="button"
-                            onClick={() => setDesignerStatusTab(t.key)}
-                            className={`text-[11px] px-2 py-1 rounded-md border ${
-                              active
-                                ? "border-foreground bg-foreground text-background"
-                                : "border-border hover:bg-muted"
-                            }`}
-                          >
-                            {t.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {designerProjects.length === 0 ? (
-                      <div className="text-[11px] text-muted-foreground px-2 py-3">
-                        No projects yet.
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        {designerProjects.map((p) => {
+                  <div className="space-y-1">
+                    {designerProjects.map((p) => {
                       const code =
                         buildDesignerProjectCode(p) || "(no code)";
                       const clientName =
@@ -2678,9 +2649,7 @@ function App() {
                         </button>
                       );
                     })}
-                      </div>
-                    )}
-                  </>
+                  </div>
                 )}
               </>
             ) : activeModuleDef.tabs.length === 0 ? (
@@ -2822,16 +2791,44 @@ function App() {
                 <div className="text-xs text-muted-foreground">
                   Select a project from the left to continue.
                 </div>
-              ) : designerStatusTab === "approved" ? (
-                <div className="text-xs text-muted-foreground py-6">
-                  No approved items.
-                </div>
               ) : (
-                <RoomsUnitsForProject
-                  project={designerActiveProject}
-                  projectId={designerProjectId}
-                  onBack={() => setDesignerProjectId(null)}
-                />
+                <div className="space-y-4">
+                  <div className="flex items-center gap-1 border-b border-border">
+                    {(
+                      [
+                        { key: "pending", label: "Pending" },
+                        { key: "approved", label: "Approved" },
+                      ] as { key: "pending" | "approved"; label: string }[]
+                    ).map((t) => {
+                      const active = designerStatusTab === t.key;
+                      return (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setDesignerStatusTab(t.key)}
+                          className={`px-3 py-2 text-xs -mb-px border-b-2 ${
+                            active
+                              ? "border-foreground text-foreground"
+                              : "border-transparent text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {designerStatusTab === "pending" ? (
+                    <RoomsUnitsForProject
+                      project={designerActiveProject}
+                      projectId={designerProjectId}
+                      onBack={() => setDesignerProjectId(null)}
+                    />
+                  ) : (
+                    <div className="text-xs text-muted-foreground py-6">
+                      No approved items.
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
