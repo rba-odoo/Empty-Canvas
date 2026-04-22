@@ -2581,75 +2581,67 @@ function App() {
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
             {activeModule === "designer" ? (
               <>
-                <div className="grid grid-cols-2 gap-1">
-                  {(
-                    [
-                      { key: "status", label: "Status" },
-                      { key: "summary", label: "Summary" },
-                    ] as { key: "status" | "summary"; label: string }[]
-                  ).map((s) => {
-                    const active = designerSubtab === s.key;
+                {(
+                  [
+                    { key: "status", label: "Status" },
+                    { key: "summary", label: "Summary" },
+                  ] as { key: "status" | "summary"; label: string }[]
+                ).map((s) => {
+                  const active = designerSubtab === s.key;
+                  return (
+                    <button
+                      key={s.key}
+                      type="button"
+                      onClick={() => setDesignerSubtab(s.key)}
+                      className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                        active
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border hover:bg-muted"
+                      }`}
+                    >
+                      {s.label}
+                    </button>
+                  );
+                })}
+
+                {designerProjects.length === 0 ? (
+                  <div className="text-[11px] text-muted-foreground px-2 py-3">
+                    No projects yet.
+                  </div>
+                ) : (
+                  designerProjects.map((p) => {
+                    const code =
+                      buildDesignerProjectCode(p) || "(no code)";
+                    const clientName =
+                      `${p.clientFirstName} ${p.clientLastName}`.trim() ||
+                      "(unnamed)";
+                    const active = designerProjectId === p.id;
                     return (
                       <button
-                        key={s.key}
+                        key={p.id}
                         type="button"
-                        onClick={() => setDesignerSubtab(s.key)}
-                        className={`text-[11px] px-2 py-1 rounded-md border ${
+                        onClick={() => setDesignerProjectId(p.id)}
+                        className={`w-full text-left px-2 py-1.5 rounded-md border transition-colors flex flex-col gap-0.5 ${
                           active
                             ? "border-foreground bg-foreground text-background"
                             : "border-border hover:bg-muted"
                         }`}
                       >
-                        {s.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {designerSubtab === "summary" ? (
-                  <div className="text-[11px] text-muted-foreground px-2 py-3">
-                    Summary — coming soon.
-                  </div>
-                ) : designerProjects.length === 0 ? (
-                  <div className="text-[11px] text-muted-foreground px-2 py-3">
-                    No projects yet.
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    {designerProjects.map((p) => {
-                      const code =
-                        buildDesignerProjectCode(p) || "(no code)";
-                      const clientName =
-                        `${p.clientFirstName} ${p.clientLastName}`.trim() ||
-                        "(unnamed)";
-                      const active = designerProjectId === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setDesignerProjectId(p.id)}
-                          className={`w-full text-left px-2 py-1.5 rounded-md border transition-colors flex flex-col gap-0.5 ${
+                        <span className="text-xs font-mono truncate">
+                          {code}
+                        </span>
+                        <span
+                          className={`text-[10px] truncate ${
                             active
-                              ? "border-foreground bg-foreground text-background"
-                              : "border-border hover:bg-muted"
+                              ? "text-background/80"
+                              : "text-muted-foreground"
                           }`}
                         >
-                          <span className="text-xs font-mono truncate">
-                            {code}
-                          </span>
-                          <span
-                            className={`text-[10px] truncate ${
-                              active
-                                ? "text-background/80"
-                                : "text-muted-foreground"
-                            }`}
-                          >
-                            {clientName}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          {clientName}
+                        </span>
+                      </button>
+                    );
+                  })
                 )}
               </>
             ) : activeModuleDef.tabs.length === 0 ? (
