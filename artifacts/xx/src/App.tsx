@@ -2578,35 +2578,98 @@ function App() {
           <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
             {activeModule === "designer" ? "Projects" : "Tabs"}
           </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          <div className="flex-1 overflow-y-auto p-2 space-y-2">
             {activeModule === "designer" ? (
-              designerProjects.length === 0 ? (
-                <div className="text-[11px] text-muted-foreground px-2 py-3">
-                  No projects yet.
+              <>
+                <div className="grid grid-cols-2 gap-1">
+                  {(
+                    [
+                      { key: "status", label: "Status" },
+                      { key: "summary", label: "Summary" },
+                    ] as { key: "status" | "summary"; label: string }[]
+                  ).map((s) => {
+                    const active = designerSubtab === s.key;
+                    return (
+                      <button
+                        key={s.key}
+                        type="button"
+                        onClick={() => setDesignerSubtab(s.key)}
+                        className={`text-[11px] px-2 py-1 rounded-md border ${
+                          active
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border hover:bg-muted"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : (
-                designerProjects.map((p) => {
-                  const code = buildDesignerProjectCode(p) || "(no code)";
-                  const active = designerProjectId === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setDesignerProjectId(p.id);
-                        setDesignerSubtab("status");
-                      }}
-                      className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors font-mono ${
-                        active
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border hover:bg-muted"
-                      }`}
-                    >
-                      {code}
-                    </button>
-                  );
-                })
-              )
+
+                {designerSubtab === "summary" ? (
+                  <div className="text-[11px] text-muted-foreground px-2 py-3">
+                    Summary — coming soon.
+                  </div>
+                ) : (
+                  <>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(
+                        [
+                          { key: "pending", label: "Pending" },
+                          { key: "approved", label: "Approved" },
+                        ] as {
+                          key: "pending" | "approved";
+                          label: string;
+                        }[]
+                      ).map((t) => {
+                        const active = designerStatusTab === t.key;
+                        return (
+                          <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => setDesignerStatusTab(t.key)}
+                            className={`text-[11px] px-2 py-1 rounded-md border ${
+                              active
+                                ? "border-foreground bg-foreground text-background"
+                                : "border-border hover:bg-muted"
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {designerProjects.length === 0 ? (
+                      <div className="text-[11px] text-muted-foreground px-2 py-3">
+                        No projects yet.
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        {designerProjects.map((p) => {
+                          const code =
+                            buildDesignerProjectCode(p) || "(no code)";
+                          const active = designerProjectId === p.id;
+                          return (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => setDesignerProjectId(p.id)}
+                              className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors font-mono ${
+                                active
+                                  ? "border-foreground bg-foreground text-background"
+                                  : "border-border hover:bg-muted"
+                              }`}
+                            >
+                              {code}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
             ) : activeModuleDef.tabs.length === 0 ? (
               <div className="text-[11px] text-muted-foreground px-2 py-3">
                 No tabs yet. Tell the assistant what to move into <span className="font-medium">{activeModuleDef.label}</span>.
@@ -2630,36 +2693,6 @@ function App() {
                 </button>
               ))
             )}
-          </div>
-        </aside>
-      )}
-
-      {/* Tabs column 2 — designer special case */}
-      {activeModule === "designer" && designerProjectId && (
-        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
-          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-            Tabs
-          </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {(
-              [
-                { key: "status", label: "Status" },
-                { key: "summary", label: "Summary" },
-              ] as { key: "status" | "summary"; label: string }[]
-            ).map((s) => (
-              <button
-                key={s.key}
-                type="button"
-                onClick={() => setDesignerSubtab(s.key)}
-                className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
-                  designerSubtab === s.key
-                    ? "border-foreground bg-foreground text-background"
-                    : "border-border hover:bg-muted"
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
           </div>
         </aside>
       )}
@@ -2768,52 +2801,20 @@ function App() {
         ) : activeModule === "designer" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
-              {!designerProjectId ? (
-                <div className="text-xs text-muted-foreground">
-                  Select a project from the left to continue.
-                </div>
-              ) : designerSubtab === "summary" ? (
+              {designerSubtab === "summary" ? (
                 <div className="text-xs text-muted-foreground">
                   Summary — coming soon.
                 </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-1 border-b border-border">
-                    {(
-                      [
-                        { key: "pending", label: "Pending" },
-                        { key: "approved", label: "Approved" },
-                      ] as { key: "pending" | "approved"; label: string }[]
-                    ).map((t) => {
-                      const active = designerStatusTab === t.key;
-                      return (
-                        <button
-                          key={t.key}
-                          type="button"
-                          onClick={() => setDesignerStatusTab(t.key)}
-                          className={`px-3 py-2 text-xs -mb-px border-b-2 ${
-                            active
-                              ? "border-foreground text-foreground"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {designerStatusTab === "pending" ? (
-                    <RoomsUnitsForProject
-                      project={designerActiveProject}
-                      projectId={designerProjectId}
-                      onBack={() => setDesignerProjectId(null)}
-                    />
-                  ) : (
-                    <div className="text-xs text-muted-foreground py-6">
-                      No approved items.
-                    </div>
-                  )}
+              ) : !designerProjectId ? (
+                <div className="text-xs text-muted-foreground">
+                  Select a project from the left to continue.
                 </div>
+              ) : (
+                <RoomsUnitsForProject
+                  project={designerActiveProject}
+                  projectId={designerProjectId}
+                  onBack={() => setDesignerProjectId(null)}
+                />
               )}
             </div>
           </div>
