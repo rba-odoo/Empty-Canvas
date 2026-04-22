@@ -72,7 +72,12 @@ type Tab = "newProject" | "projects" | "masters";
 export default function ProjectManagement({
   tab: tabProp,
   onTabChange,
-}: { tab?: Tab; onTabChange?: (t: Tab) => void } = {}) {
+  currentUser,
+}: {
+  tab?: Tab;
+  onTabChange?: (t: Tab) => void;
+  currentUser?: { name?: string; role?: string } | null;
+} = {}) {
   const [tabInternal, setTabInternal] = useState<Tab>("newProject");
   const tab = tabProp ?? tabInternal;
   const setTab = (t: Tab) => {
@@ -430,19 +435,36 @@ export default function ProjectManagement({
           />
         )}
 
-        {tab === "projects" && (
+        {tab === "projects" && (() => {
+          const norm = (s: string | undefined | null) =>
+            String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+          const myName = norm(currentUser?.name);
+          const role = currentUser?.role;
+          const visibleProjects =
+            role === "designer" && myName
+              ? projects.filter((p) => norm(p.designer) === myName)
+              : role === "principalDesigner" && myName
+                ? projects.filter(
+                    (p) => norm(p.principalDesigner) === myName,
+                  )
+                : projects;
+          const emptyMsg =
+            role === "designer"
+              ? "No projects assigned to you as Designer."
+              : role === "principalDesigner"
+                ? "No projects assigned to you as Principal Designer."
+                : "No projects yet. Fill in the form above and create one.";
+          return (
           <div className="flex flex-col gap-6">
             <div>
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
-                Projects ({projects.length})
+                Projects ({visibleProjects.length})
               </div>
-              {projects.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No projects yet. Fill in the form above and create one.
-                </p>
+              {visibleProjects.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{emptyMsg}</p>
               ) : (
                 <ul className="flex flex-col gap-2">
-                  {projects.map((p) => {
+                  {visibleProjects.map((p) => {
                     const expanded = expandedProjectId === p.id;
                     const fullName =
                       `${p.clientFirstName} ${p.clientLastName}`.trim() ||

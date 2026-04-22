@@ -2945,6 +2945,7 @@ function App() {
                   : "pm.newProject",
               )
             }
+            currentUser={sessionUser}
           />
         ) : (
           <div className="flex-1 flex items-center justify-center p-10 text-sm text-muted-foreground">
