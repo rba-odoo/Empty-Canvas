@@ -21,7 +21,6 @@ export type TemplateField = {
 };
 
 const FIELD_TYPES: { key: string; label: string; isImage?: boolean }[] = [
-  { key: "drawing_image", label: "Drawing Image (per-unit)", isImage: true },
   { key: "drawing_title", label: "Drawing Title" },
   { key: "drawing_status", label: "Drawing Status" },
   { key: "sheet_no", label: "Sheet No" },
