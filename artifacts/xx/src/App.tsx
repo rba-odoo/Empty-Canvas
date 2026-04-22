@@ -2632,8 +2632,8 @@ function App() {
                 })}
 
                 {(() => {
-                  const norm = (s: string) =>
-                    s.replace(/\s+/g, " ").trim().toLowerCase();
+                  const norm = (s: string | undefined | null) =>
+                    String(s ?? "").replace(/\s+/g, " ").trim().toLowerCase();
                   const myName = norm(sessionUser?.name ?? "");
                   const filteredProjects =
                     sessionUser && myName
