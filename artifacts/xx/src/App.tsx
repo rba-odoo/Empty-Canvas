@@ -5609,8 +5609,6 @@ function DesignerProjectUnitsTable({
     tone: "red" | "blue";
   }[] = [
     { key: "client", label: "Client Approval Status", tone: "blue" },
-    { key: "gfe", label: "GFE Status", tone: "blue" },
-    { key: "estimation", label: "Send To Estimation Status", tone: "blue" },
   ];
   const totalStatusCols = 2 + otherStatusColumns.length;
   const isDesignerRole = sessionUser?.role === "designer";
