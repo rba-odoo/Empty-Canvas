@@ -5418,7 +5418,7 @@ function DesignerProjectUnitsTable({
                 <th className="px-3 py-2 font-medium">Room</th>
                 <th className="px-3 py-2 font-medium">Unit</th>
                 <th className="px-3 py-2 font-medium text-center">
-                  Rejected Count
+                  Resubmit Count
                 </th>
                 <th className="px-3 py-2 font-medium text-center">
                   Redesign Count
