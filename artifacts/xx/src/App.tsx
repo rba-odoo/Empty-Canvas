@@ -458,6 +458,7 @@ const MODULES: ModuleDef[] = [
           { key: "employees", label: "Employee Master" },
           { key: "designations", label: "Designation" },
           { key: "designerCredentials", label: "Designer Credentials" },
+          { key: "drawingTemplate", label: "Drawing Template" },
         ],
       },
     ],
@@ -1663,7 +1664,21 @@ function App() {
           if (m.key !== "pm") return m;
           if (sessionUser && sessionUser.role === "principalDesigner") return m;
           // Designer (non-principal) cannot see PM Masters tab
-          return { ...m, tabs: m.tabs.filter((t) => t.key !== "pm.masters") };
+          return {
+            ...m,
+            tabs: m.tabs
+              .filter((t) => t.key !== "pm.masters")
+              .map((t) =>
+                t.subtabs
+                  ? {
+                      ...t,
+                      subtabs: t.subtabs.filter(
+                        (s) => s.key !== "drawingTemplate",
+                      ),
+                    }
+                  : t,
+              ),
+          };
         },
       );
     }
@@ -2928,6 +2943,13 @@ function App() {
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
               <div className="max-w-5xl mx-auto">
                 <DesignerCredentialsTab />
+              </div>
+            </div>
+          ) : activeTab2 === "drawingTemplate" &&
+            sessionUser?.role === "principalDesigner" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <DrawingTemplateMaster userId={sessionUser.id} />
               </div>
             </div>
           ) : (
@@ -7278,6 +7300,182 @@ function _LegacyCredentialsTab() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function DrawingTemplateMaster({ userId }: { userId: string }) {
+  const [meta, setMeta] = useState<{
+    fileName: string;
+    fileType: string;
+    updatedAt: string;
+  } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function load() {
+    try {
+      const r = await fetch(
+        `${API_BASE}drawing-template/${encodeURIComponent(userId)}`,
+      );
+      if (!r.ok) {
+        setMeta(null);
+        return;
+      }
+      const j = await r.json();
+      setMeta(j);
+    } catch {
+      setMeta(null);
+    }
+  }
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+
+  async function onUpload(file: File) {
+    setErr(null);
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
+      setErr("Only PDF files are allowed.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const buf = await file.arrayBuffer();
+      let binary = "";
+      const bytes = new Uint8Array(buf);
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(
+          null,
+          Array.from(bytes.subarray(i, i + chunk)),
+        );
+      }
+      const base64 = btoa(binary);
+      const r = await fetch(
+        `${API_BASE}drawing-template/${encodeURIComponent(userId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            fileType: file.type || "application/pdf",
+            fileData: base64,
+          }),
+        },
+      );
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        setErr(j.error || "Upload failed");
+      } else {
+        await load();
+      }
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDelete() {
+    if (!confirm("Delete the current drawing template PDF?")) return;
+    setBusy(true);
+    try {
+      await fetch(`${API_BASE}drawing-template/${encodeURIComponent(userId)}`, {
+        method: "DELETE",
+      });
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fileUrl = `${API_BASE}drawing-template/${encodeURIComponent(userId)}/file?t=${meta?.updatedAt ?? ""}`;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-base font-semibold">Drawing Template</h2>
+        <p className="text-xs text-muted-foreground mt-1">
+          Upload a PDF template that will be used to stamp your drawings. Only
+          PDF files are supported. Visible to Principal Designer only.
+        </p>
+      </div>
+
+      {err && (
+        <div className="text-xs text-red-600 border border-red-200 bg-red-50 rounded px-3 py-2">
+          {err}
+        </div>
+      )}
+
+      <div className="border border-border rounded-md p-4 space-y-3">
+        {meta ? (
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm font-medium truncate">{meta.fileName}</div>
+              <div className="text-[11px] text-muted-foreground">
+                Last updated:{" "}
+                {new Date(meta.updatedAt).toLocaleString()}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={fileUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+              >
+                View / Download
+              </a>
+              <button
+                type="button"
+                onClick={onDelete}
+                disabled={busy}
+                className="text-xs px-3 py-1.5 rounded-md border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs text-muted-foreground">
+            No template uploaded yet.
+          </div>
+        )}
+
+        <div>
+          <label className="text-xs font-medium block mb-1">
+            {meta ? "Replace template" : "Upload template"}
+          </label>
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onUpload(f);
+              e.target.value = "";
+            }}
+            className="text-xs"
+          />
+          {busy && (
+            <div className="text-[11px] text-muted-foreground mt-1">
+              Uploading…
+            </div>
+          )}
+        </div>
+      </div>
+
+      {meta && (
+        <div className="border border-border rounded-md overflow-hidden">
+          <iframe
+            title="Drawing template preview"
+            src={fileUrl}
+            className="w-full"
+            style={{ height: "70vh" }}
+          />
+        </div>
+      )}
     </div>
   );
 }

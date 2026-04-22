@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import {
   db,
+  designerDrawingTemplatesTable,
   designerRoomLayoutsTable,
   designerUnitEventsTable,
   designerUnitSubmissionsTable,
@@ -543,5 +544,85 @@ router.get(
     res.json({ projectId, roomId, unitId, events: rows });
   },
 );
+
+router.get("/drawing-template/:userId", async (req, res) => {
+  const userId = String(req.params.userId);
+  const rows = await db
+    .select({
+      userId: designerDrawingTemplatesTable.userId,
+      fileName: designerDrawingTemplatesTable.fileName,
+      fileType: designerDrawingTemplatesTable.fileType,
+      updatedAt: designerDrawingTemplatesTable.updatedAt,
+    })
+    .from(designerDrawingTemplatesTable)
+    .where(eq(designerDrawingTemplatesTable.userId, userId))
+    .limit(1);
+  res.json(rows[0] ?? null);
+});
+
+router.get("/drawing-template/:userId/file", async (req, res) => {
+  const userId = String(req.params.userId);
+  const rows = await db
+    .select()
+    .from(designerDrawingTemplatesTable)
+    .where(eq(designerDrawingTemplatesTable.userId, userId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    res.status(404).send("Not found");
+    return;
+  }
+  const buf = Buffer.from(row.fileData, "base64");
+  res.setHeader("Content-Type", row.fileType || "application/pdf");
+  res.setHeader(
+    "Content-Disposition",
+    `inline; filename="${row.fileName.replace(/"/g, "")}"`,
+  );
+  res.send(buf);
+});
+
+router.put("/drawing-template/:userId", async (req, res) => {
+  const userId = String(req.params.userId);
+  const body = req.body as {
+    fileName?: string;
+    fileType?: string;
+    fileData?: string;
+  };
+  if (!body || !body.fileName || !body.fileType || !body.fileData) {
+    res.status(400).json({ error: "Missing fileName/fileType/fileData" });
+    return;
+  }
+  if (!/pdf/i.test(body.fileType) && !/\.pdf$/i.test(body.fileName)) {
+    res.status(400).json({ error: "Only PDF files are allowed" });
+    return;
+  }
+  await db
+    .insert(designerDrawingTemplatesTable)
+    .values({
+      userId,
+      fileName: body.fileName,
+      fileType: body.fileType,
+      fileData: body.fileData,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: designerDrawingTemplatesTable.userId,
+      set: {
+        fileName: body.fileName,
+        fileType: body.fileType,
+        fileData: body.fileData,
+        updatedAt: new Date(),
+      },
+    });
+  res.json({ ok: true });
+});
+
+router.delete("/drawing-template/:userId", async (req, res) => {
+  const userId = String(req.params.userId);
+  await db
+    .delete(designerDrawingTemplatesTable)
+    .where(eq(designerDrawingTemplatesTable.userId, userId));
+  res.json({ ok: true });
+});
 
 export default router;

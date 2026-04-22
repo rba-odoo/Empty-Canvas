@@ -68,3 +68,17 @@ export const designerUnitEventsTable = pgTable("designer_unit_events", {
 
 export type DesignerUnitEventRow =
   typeof designerUnitEventsTable.$inferSelect;
+
+export const designerDrawingTemplatesTable = pgTable(
+  "designer_drawing_templates",
+  {
+    userId: text("user_id").primaryKey(),
+    fileName: text("file_name").notNull(),
+    fileType: text("file_type").notNull(),
+    fileData: text("file_data").notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+);
+
+export type DesignerDrawingTemplateRow =
+  typeof designerDrawingTemplatesTable.$inferSelect;
