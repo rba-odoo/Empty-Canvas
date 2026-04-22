@@ -5180,6 +5180,13 @@ function DesignerProjectUnitsTable({
   const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms(projectId));
   const [hydrated, setHydrated] = useState(false);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">(
+    "idle",
+  );
+  const [addingRoom, setAddingRoom] = useState(false);
+  const [newRoomName, setNewRoomName] = useState("");
+  const [addUnitForRoom, setAddUnitForRoom] = useState<string | null>(null);
+  const [newUnitName, setNewUnitName] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -5200,6 +5207,62 @@ function DesignerProjectUnitsTable({
       cancelled = true;
     };
   }, [projectId]);
+
+  async function persist(next: DRoom[]) {
+    setRooms(next);
+    try {
+      localStorage.setItem(roomsKey(projectId), JSON.stringify(next));
+    } catch {}
+    setSaving("saving");
+    try {
+      const r = await fetch(
+        `${API_BASE}designer-rooms/${encodeURIComponent(projectId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rooms: next }),
+        },
+      );
+      if (!r.ok) throw new Error(String(r.status));
+      setSaving("saved");
+      setTimeout(() => setSaving("idle"), 1200);
+    } catch {
+      setSaving("error");
+    }
+  }
+
+  async function addRoom() {
+    const name = newRoomName.trim();
+    if (!name) return;
+    const id = `room_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    await persist([...rooms, { id, name, units: [] }]);
+    setNewRoomName("");
+    setAddingRoom(false);
+  }
+
+  async function addUnit(roomId: string) {
+    const name = newUnitName.trim();
+    if (!name) return;
+    const next = rooms.map((r) =>
+      r.id === roomId
+        ? {
+            ...r,
+            units: [
+              ...r.units,
+              {
+                id: `unit_${Date.now()}_${Math.random()
+                  .toString(36)
+                  .slice(2, 7)}`,
+                name,
+              },
+            ],
+          }
+        : r,
+    );
+    await persist(next);
+    setNewUnitName("");
+    setAddUnitForRoom(null);
+  }
 
   const clientName = project
     ? `${project.clientFirstName} ${project.clientLastName}`.trim() ||
@@ -5264,20 +5327,80 @@ function DesignerProjectUnitsTable({
             </p>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onManageRooms}
-          className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0"
-        >
-          Manage Rooms & Units
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[10px] text-muted-foreground min-w-[60px] text-right">
+            {saving === "saving"
+              ? "Saving…"
+              : saving === "saved"
+                ? "Saved"
+                : saving === "error"
+                  ? "Save failed"
+                  : ""}
+          </span>
+          <button
+            type="button"
+            onClick={onManageRooms}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+          >
+            Manage
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAddingRoom(true);
+              setAddUnitForRoom(null);
+            }}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background"
+          >
+            + Add Room
+          </button>
+        </div>
       </div>
+
+      {addingRoom && (
+        <div className="flex items-center gap-2 rounded-md border border-border bg-card p-3">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            New Room
+          </span>
+          <input
+            autoFocus
+            value={newRoomName}
+            onChange={(e) => setNewRoomName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void addRoom();
+              if (e.key === "Escape") {
+                setAddingRoom(false);
+                setNewRoomName("");
+              }
+            }}
+            placeholder="e.g. Master Bedroom"
+            className="flex-1 h-8 px-2 rounded border border-border bg-background text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => void addRoom()}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background"
+          >
+            Add
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAddingRoom(false);
+              setNewRoomName("");
+            }}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
 
       {!hydrated ? (
         <div className="text-xs text-muted-foreground py-6">Loading…</div>
-      ) : rows.length === 0 ? (
+      ) : rooms.length === 0 ? (
         <div className="rounded-md border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
-          No units yet. Click <span className="font-medium">Manage Rooms &amp; Units</span> to add some.
+          No rooms yet. Click <span className="font-medium">+ Add Room</span> to start.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-md border border-border">
@@ -5311,39 +5434,103 @@ function DesignerProjectUnitsTable({
               </tr>
             </thead>
             <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row.key}
-                  className="border-t border-border hover:bg-muted/20"
-                >
-                  <td className="px-3 py-2">
-                    <input
-                      type="checkbox"
-                      checked={!!selected[row.key]}
-                      onChange={(e) =>
-                        setSelected((s) => ({
-                          ...s,
-                          [row.key]: e.target.checked,
-                        }))
-                      }
-                      className="h-3.5 w-3.5"
-                    />
-                  </td>
-                  <td className="px-3 py-2 uppercase tracking-wide text-[11px] font-medium whitespace-nowrap">
-                    {row.room}
-                  </td>
-                  <td className="px-3 py-2 uppercase tracking-wide text-[11px] whitespace-nowrap">
-                    {row.unit}
-                  </td>
-                  <td className="px-3 py-2 text-center">0</td>
-                  <td className="px-3 py-2 text-center">0</td>
-                  {statusColumns.map((c) => (
-                    <td key={c.key} className="px-3 py-2">
-                      <StatusPill tone={c.tone} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
+              {rooms.map((room) => {
+                const totalCols = 5 + statusColumns.length;
+                return (
+                  <Fragment key={room.id}>
+                    {room.units.map((u) => {
+                      const key = `${room.id}__${u.id}`;
+                      return (
+                        <tr
+                          key={key}
+                          className="border-t border-border hover:bg-muted/20"
+                        >
+                          <td className="px-3 py-2">
+                            <input
+                              type="checkbox"
+                              checked={!!selected[key]}
+                              onChange={(e) =>
+                                setSelected((s) => ({
+                                  ...s,
+                                  [key]: e.target.checked,
+                                }))
+                              }
+                              className="h-3.5 w-3.5"
+                            />
+                          </td>
+                          <td className="px-3 py-2 uppercase tracking-wide text-[11px] font-medium whitespace-nowrap">
+                            {room.name}
+                          </td>
+                          <td className="px-3 py-2 uppercase tracking-wide text-[11px] whitespace-nowrap">
+                            {u.name}
+                          </td>
+                          <td className="px-3 py-2 text-center">0</td>
+                          <td className="px-3 py-2 text-center">0</td>
+                          {statusColumns.map((c) => (
+                            <td key={c.key} className="px-3 py-2">
+                              <StatusPill tone={c.tone} />
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                    <tr className="border-t border-border bg-muted/10">
+                      <td colSpan={totalCols + 1} className="px-3 py-1.5">
+                        {addUnitForRoom === room.id ? (
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                              {room.name} · New Unit
+                            </span>
+                            <input
+                              autoFocus
+                              value={newUnitName}
+                              onChange={(e) => setNewUnitName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") void addUnit(room.id);
+                                if (e.key === "Escape") {
+                                  setAddUnitForRoom(null);
+                                  setNewUnitName("");
+                                }
+                              }}
+                              placeholder="e.g. Wardrobe"
+                              className="flex-1 h-7 px-2 rounded border border-border bg-background text-xs"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void addUnit(room.id)}
+                              className="text-[11px] px-2 py-1 rounded border border-foreground bg-foreground text-background"
+                            >
+                              Add
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddUnitForRoom(null);
+                                setNewUnitName("");
+                              }}
+                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddUnitForRoom(room.id);
+                              setNewUnitName("");
+                              setAddingRoom(false);
+                            }}
+                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                          >
+                            + Add Unit to {room.name}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
