@@ -5369,6 +5369,12 @@ function DesignerProjectUnitsTable({
   const [submissions, setSubmissions] = useState<Record<string, DSubmission>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [clientApprovalBusy, setClientApprovalBusy] = useState(false);
+  const [historyFor, setHistoryFor] = useState<{
+    roomId: string;
+    roomName: string;
+    unitId: string;
+    unitName: string;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const pendingUploadKey = useRef<{ roomId: string; unitId: string } | null>(
     null,
@@ -5887,7 +5893,21 @@ function DesignerProjectUnitsTable({
                             {room.name}
                           </td>
                           <td className="px-3 py-2 uppercase tracking-wide text-[11px] whitespace-nowrap">
-                            {u.name}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setHistoryFor({
+                                  roomId: room.id,
+                                  roomName: room.name,
+                                  unitId: u.id,
+                                  unitName: u.name,
+                                })
+                              }
+                              className="text-blue-700 hover:underline focus:outline-none"
+                              title="View history"
+                            >
+                              {u.name}
+                            </button>
                           </td>
                           <td className="px-3 py-2 text-center">
                             {sub?.resubmitCount ?? 0}
@@ -6027,6 +6047,227 @@ function DesignerProjectUnitsTable({
           </table>
         </div>
       )}
+
+      {historyFor && (
+        <UnitHistoryModal
+          projectId={projectId}
+          roomId={historyFor.roomId}
+          roomName={historyFor.roomName}
+          unitId={historyFor.unitId}
+          unitName={historyFor.unitName}
+          onClose={() => setHistoryFor(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+type UnitEvent = {
+  id: string;
+  eventType: string;
+  actorId: string | null;
+  actorName: string | null;
+  actorRole: string | null;
+  note: string | null;
+  fileName: string | null;
+  fileType: string | null;
+  createdAt: string;
+};
+
+function UnitHistoryModal({
+  projectId,
+  roomId,
+  roomName,
+  unitId,
+  unitName,
+  onClose,
+}: {
+  projectId: string;
+  roomId: string;
+  roomName: string;
+  unitId: string;
+  unitName: string;
+  onClose: () => void;
+}) {
+  const [events, setEvents] = useState<UnitEvent[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(
+      `${API_BASE}designer-submissions/${encodeURIComponent(projectId)}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/events`,
+    )
+      .then((r) => r.json() as Promise<{ events: UnitEvent[] }>)
+      .then((j) => {
+        if (cancelled) return;
+        setEvents(Array.isArray(j.events) ? j.events : []);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Failed to load history");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, roomId, unitId]);
+
+  function eventMeta(t: string): {
+    label: string;
+    color: string;
+    dot: string;
+  } {
+    switch (t) {
+      case "upload":
+        return {
+          label: "Drawing Uploaded",
+          color: "text-blue-800 bg-blue-50 border-blue-200",
+          dot: "bg-blue-500",
+        };
+      case "approved":
+        return {
+          label: "Approved by Principal Designer",
+          color: "text-green-800 bg-green-50 border-green-200",
+          dot: "bg-green-500",
+        };
+      case "resubmit_requested":
+        return {
+          label: "Resubmit Requested",
+          color: "text-red-800 bg-red-50 border-red-200",
+          dot: "bg-red-500",
+        };
+      case "client_approved":
+        return {
+          label: "Client Approved",
+          color: "text-emerald-800 bg-emerald-50 border-emerald-200",
+          dot: "bg-emerald-500",
+        };
+      case "client_approval_cleared":
+        return {
+          label: "Client Approval Cleared",
+          color: "text-slate-700 bg-slate-50 border-slate-200",
+          dot: "bg-slate-500",
+        };
+      default:
+        return {
+          label: t,
+          color: "text-slate-700 bg-slate-50 border-slate-200",
+          dot: "bg-slate-400",
+        };
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-2xl max-h-[90vh] overflow-hidden bg-background border border-border rounded-lg shadow-xl flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-border">
+          <div className="min-w-0">
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Audit Trail
+            </div>
+            <h3 className="text-base font-semibold truncate">
+              {roomName} · {unitName}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-sm text-muted-foreground hover:text-foreground px-2"
+            aria-label="Close"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-auto px-5 py-4">
+          {error ? (
+            <div className="text-sm text-red-600">{error}</div>
+          ) : events === null ? (
+            <div className="text-sm text-muted-foreground">Loading…</div>
+          ) : events.length === 0 ? (
+            <div className="text-sm text-muted-foreground">
+              No history yet for this unit. Once a drawing is uploaded or
+              reviewed, the activity will appear here.
+            </div>
+          ) : (
+            <ol className="relative border-l border-border ml-2 space-y-4">
+              {events.map((ev) => {
+                const meta = eventMeta(ev.eventType);
+                const when = new Date(ev.createdAt);
+                return (
+                  <li key={ev.id} className="ml-4">
+                    <span
+                      className={`absolute -left-[7px] mt-1.5 inline-block h-3 w-3 rounded-full ${meta.dot} ring-2 ring-background`}
+                    />
+                    <div
+                      className={`rounded-md border px-3 py-2 ${meta.color}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold">
+                          {meta.label}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {when.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="text-[11px] mt-1 text-foreground/80">
+                        {ev.actorName ? (
+                          <span>
+                            By{" "}
+                            <span className="font-medium">
+                              {ev.actorName}
+                            </span>
+                            {ev.actorRole ? (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                ·{" "}
+                                {ev.actorRole === "principalDesigner"
+                                  ? "Principal Designer"
+                                  : ev.actorRole === "designer"
+                                    ? "Designer"
+                                    : ev.actorRole}
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            System
+                          </span>
+                        )}
+                      </div>
+                      {ev.note && (
+                        <div className="mt-1 text-[11px] whitespace-pre-wrap">
+                          <span className="text-muted-foreground">Remarks: </span>
+                          {ev.note}
+                        </div>
+                      )}
+                      {ev.fileName && (
+                        <div className="mt-1 text-[11px] text-muted-foreground">
+                          File: {ev.fileName}
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </div>
+
+        <div className="px-5 py-3 border-t border-border flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+          >
+            Close
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

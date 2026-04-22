@@ -50,3 +50,21 @@ export const designerUnitSubmissionsTable = pgTable(
 
 export type DesignerUnitSubmissionRow =
   typeof designerUnitSubmissionsTable.$inferSelect;
+
+export const designerUnitEventsTable = pgTable("designer_unit_events", {
+  id: text("id").primaryKey(),
+  projectId: text("project_id").notNull(),
+  roomId: text("room_id").notNull(),
+  unitId: text("unit_id").notNull(),
+  eventType: text("event_type").notNull(),
+  actorId: text("actor_id"),
+  actorName: text("actor_name"),
+  actorRole: text("actor_role"),
+  note: text("note"),
+  fileName: text("file_name"),
+  fileType: text("file_type"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export type DesignerUnitEventRow =
+  typeof designerUnitEventsTable.$inferSelect;

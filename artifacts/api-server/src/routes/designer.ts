@@ -2,9 +2,44 @@ import { Router, type IRouter } from "express";
 import {
   db,
   designerRoomLayoutsTable,
+  designerUnitEventsTable,
   designerUnitSubmissionsTable,
 } from "@workspace/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+
+async function logEvent(args: {
+  projectId: string;
+  roomId: string;
+  unitId: string;
+  eventType: string;
+  actorId?: string | null;
+  actorName?: string | null;
+  actorRole?: string | null;
+  note?: string | null;
+  fileName?: string | null;
+  fileType?: string | null;
+}) {
+  try {
+    await db.insert(designerUnitEventsTable).values({
+      id: `${args.projectId}__${args.roomId}__${args.unitId}__${Date.now()}__${Math.random()
+        .toString(36)
+        .slice(2, 8)}`,
+      projectId: args.projectId,
+      roomId: args.roomId,
+      unitId: args.unitId,
+      eventType: args.eventType,
+      actorId: args.actorId ?? null,
+      actorName: args.actorName ?? null,
+      actorRole: args.actorRole ?? null,
+      note: args.note ?? null,
+      fileName: args.fileName ?? null,
+      fileType: args.fileType ?? null,
+      createdAt: new Date(),
+    });
+  } catch {
+    // best-effort
+  }
+}
 
 const router: IRouter = Router();
 
@@ -296,6 +331,17 @@ router.put(
           updatedAt: now,
         },
       });
+    await logEvent({
+      projectId,
+      roomId,
+      unitId,
+      eventType: "upload",
+      actorId: body.uploadedById ?? null,
+      actorName: body.uploadedByName ?? null,
+      actorRole: "designer",
+      fileName,
+      fileType: fileType || null,
+    });
     res.json({ ok: true, id });
   },
 );
@@ -356,7 +402,22 @@ router.post(
             : sql`true`,
         ),
       )
-      .returning({ id: designerUnitSubmissionsTable.id });
+      .returning({
+        id: designerUnitSubmissionsTable.id,
+        roomId: designerUnitSubmissionsTable.roomId,
+        unitId: designerUnitSubmissionsTable.unitId,
+      });
+    for (const u of updated) {
+      await logEvent({
+        projectId,
+        roomId: u.roomId,
+        unitId: u.unitId,
+        eventType: isApprove ? "client_approved" : "client_approval_cleared",
+        actorId: body.byId ?? null,
+        actorName: body.byName ?? null,
+        actorRole: "principalDesigner",
+      });
+    }
     res.json({ ok: true, updated: updated.length });
   },
 );
@@ -438,11 +499,48 @@ router.post(
       res.status(400).json({ error: "no pending submission" });
       return;
     }
+    await logEvent({
+      projectId,
+      roomId,
+      unitId,
+      eventType: action === "approve" ? "approved" : "resubmit_requested",
+      actorId: body.decisionById ?? null,
+      actorName: body.decisionByName ?? null,
+      actorRole: "principalDesigner",
+      note: reviewRemarks || body.note || null,
+      fileName: hasReviewFile ? reviewFileName : null,
+      fileType: hasReviewFile ? (body.reviewFileType ?? "").trim() || null : null,
+    });
     res.json({
       ok: true,
       status: updated[0].status,
       resubmitCount: updated[0].resubmitCount,
     });
+  },
+);
+
+router.get(
+  "/designer-submissions/:projectId/:roomId/:unitId/events",
+  async (req, res) => {
+    const projectId = String(req.params.projectId ?? "").trim();
+    const roomId = String(req.params.roomId ?? "").trim();
+    const unitId = String(req.params.unitId ?? "").trim();
+    if (!projectId || !roomId || !unitId) {
+      res.status(400).json({ error: "invalid ids" });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(designerUnitEventsTable)
+      .where(
+        and(
+          eq(designerUnitEventsTable.projectId, projectId),
+          eq(designerUnitEventsTable.roomId, roomId),
+          eq(designerUnitEventsTable.unitId, unitId),
+        ),
+      )
+      .orderBy(asc(designerUnitEventsTable.createdAt));
+    res.json({ projectId, roomId, unitId, events: rows });
   },
 );
 
