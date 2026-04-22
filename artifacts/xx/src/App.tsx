@@ -2787,6 +2787,10 @@ function App() {
                 <div className="text-xs text-muted-foreground">
                   Summary — coming soon.
                 </div>
+              ) : !designerProjectId ? (
+                <div className="text-xs text-muted-foreground">
+                  Select a project from the left to continue.
+                </div>
               ) : (
                 <div className="space-y-4">
                   <div className="flex items-center gap-1 border-b border-border">
@@ -2814,17 +2818,11 @@ function App() {
                     })}
                   </div>
                   {designerStatusTab === "pending" ? (
-                    !designerProjectId ? (
-                      <div className="text-xs text-muted-foreground">
-                        Select a project from the left to continue.
-                      </div>
-                    ) : (
-                      <RoomsUnitsForProject
-                        project={designerActiveProject}
-                        projectId={designerProjectId}
-                        onBack={() => setDesignerProjectId(null)}
-                      />
-                    )
+                    <RoomsUnitsForProject
+                      project={designerActiveProject}
+                      projectId={designerProjectId}
+                      onBack={() => setDesignerProjectId(null)}
+                    />
                   ) : (
                     <div className="text-xs text-muted-foreground py-6">
                       No approved items.
