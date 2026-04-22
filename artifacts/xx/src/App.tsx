@@ -4866,28 +4866,32 @@ function RoomsUnitsBuilder() {
                   onClick={() => setSelectedProjectId(p.id)}
                   className="w-full rounded-md border border-border bg-card px-3 py-2.5 hover:bg-muted/40 text-left flex items-center justify-between gap-3"
                 >
-                  <span className="min-w-0 flex flex-col">
-                    <span className="text-sm font-medium truncate flex items-center gap-2">
-                      <span className="truncate">{fullName}</span>
+                  <span className="min-w-0 flex flex-col gap-0.5">
+                    <span className="text-sm font-medium truncate">
+                      {fullName}
+                    </span>
+                    <span className="flex items-center gap-2 flex-wrap">
                       {code && (
-                        <span className="text-[11px] font-mono text-muted-foreground">
+                        <span className="text-[11px] font-mono text-foreground">
                           {code}
                         </span>
                       )}
-                      {total > 0 && (
-                        <span
-                          title={`${noUpload} of ${total} units have no upload`}
-                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                            noUpload > 0
-                              ? "bg-red-50 text-red-600"
-                              : "bg-green-50 text-green-700"
-                          }`}
-                        >
-                          {noUpload > 0
+                      <span
+                        title={`${noUpload} of ${total} units have no upload`}
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                          total === 0
+                            ? "bg-muted text-muted-foreground"
+                            : noUpload > 0
+                              ? "bg-red-100 text-red-700"
+                              : "bg-green-100 text-green-700"
+                        }`}
+                      >
+                        {total === 0
+                          ? "no units"
+                          : noUpload > 0
                             ? `${noUpload} no upload`
                             : "all uploaded"}
-                        </span>
-                      )}
+                      </span>
                     </span>
                     {meta && (
                       <span className="text-[11px] text-muted-foreground truncate">
