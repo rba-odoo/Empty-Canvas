@@ -2775,51 +2775,19 @@ function App() {
         ) : activeModule === "designer" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
-              {designerSubtab === "summary" ? (
+              {designerProjectId ? (
+                <RoomsUnitsForProject
+                  project={designerActiveProject}
+                  projectId={designerProjectId}
+                  onBack={() => setDesignerProjectId(null)}
+                />
+              ) : designerSubtab === "summary" ? (
                 <div className="text-xs text-muted-foreground">
                   Summary — coming soon.
                 </div>
-              ) : !designerProjectId ? (
-                <div className="text-xs text-muted-foreground">
-                  Select a project from the left to continue.
-                </div>
               ) : (
-                <div className="space-y-4">
-                  <div className="flex items-center gap-1 border-b border-border">
-                    {(
-                      [
-                        { key: "pending", label: "Pending" },
-                        { key: "approved", label: "Approved" },
-                      ] as { key: "pending" | "approved"; label: string }[]
-                    ).map((t) => {
-                      const active = designerStatusTab === t.key;
-                      return (
-                        <button
-                          key={t.key}
-                          type="button"
-                          onClick={() => setDesignerStatusTab(t.key)}
-                          className={`px-3 py-2 text-xs -mb-px border-b-2 ${
-                            active
-                              ? "border-foreground text-foreground"
-                              : "border-transparent text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {t.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {designerStatusTab === "pending" ? (
-                    <RoomsUnitsForProject
-                      project={designerActiveProject}
-                      projectId={designerProjectId}
-                      onBack={() => setDesignerProjectId(null)}
-                    />
-                  ) : (
-                    <div className="text-xs text-muted-foreground py-6">
-                      No approved items.
-                    </div>
-                  )}
+                <div className="text-xs text-muted-foreground">
+                  Select a project from the left to add rooms and units.
                 </div>
               )}
             </div>
