@@ -6197,14 +6197,35 @@ function UnitHistoryModal({
               {roomName} · {unitName}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-sm text-muted-foreground hover:text-foreground px-2"
-            aria-label="Close"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={`${API_BASE}designer-submissions/${encodeURIComponent(
+                projectId,
+              )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/stamped`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+              title="Generate stamped PDF (title block + logo + QR if client-approved)"
+            >
+              View Stamped
+            </a>
+            <a
+              href={`${API_BASE}designer-submissions/${encodeURIComponent(
+                projectId,
+              )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/stamped?download=1`}
+              className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+            >
+              Download Stamped
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-sm text-muted-foreground hover:text-foreground px-2"
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-auto px-5 py-4">

@@ -5,8 +5,13 @@ import {
   designerRoomLayoutsTable,
   designerUnitEventsTable,
   designerUnitSubmissionsTable,
+  projectsTable,
+  mobileUsersTable,
+  employeesTable,
 } from "@workspace/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import QRCode from "qrcode";
 
 async function logEvent(args: {
   projectId: string;
@@ -553,6 +558,8 @@ router.get("/drawing-template/:userId", async (req, res) => {
       fileName: designerDrawingTemplatesTable.fileName,
       fileType: designerDrawingTemplatesTable.fileType,
       fieldsJson: designerDrawingTemplatesTable.fieldsJson,
+      logoFileName: designerDrawingTemplatesTable.logoFileName,
+      logoType: designerDrawingTemplatesTable.logoType,
       updatedAt: designerDrawingTemplatesTable.updatedAt,
     })
     .from(designerDrawingTemplatesTable)
@@ -575,9 +582,111 @@ router.get("/drawing-template/:userId", async (req, res) => {
     userId: row.userId,
     fileName: row.fileName,
     fileType: row.fileType,
+    logoFileName: row.logoFileName,
+    logoType: row.logoType,
+    hasLogo: !!row.logoFileName,
     updatedAt: row.updatedAt,
     fields,
   });
+});
+
+router.get("/drawing-template/:userId/logo", async (req, res) => {
+  const userId = String(req.params.userId);
+  const rows = await db
+    .select({
+      logoData: designerDrawingTemplatesTable.logoData,
+      logoType: designerDrawingTemplatesTable.logoType,
+      logoFileName: designerDrawingTemplatesTable.logoFileName,
+    })
+    .from(designerDrawingTemplatesTable)
+    .where(eq(designerDrawingTemplatesTable.userId, userId))
+    .limit(1);
+  const row = rows[0];
+  if (!row || !row.logoData) {
+    res.status(404).send("Not found");
+    return;
+  }
+  const buf = Buffer.from(row.logoData, "base64");
+  res.setHeader("Content-Type", row.logoType || "image/png");
+  res.setHeader(
+    "Content-Disposition",
+    `inline; filename="${(row.logoFileName ?? "logo").replace(/"/g, "")}"`,
+  );
+  res.send(buf);
+});
+
+router.put("/drawing-template/:userId/logo", async (req, res) => {
+  const userId = String(req.params.userId);
+  const body = req.body as {
+    fileName?: string;
+    fileType?: string;
+    fileData?: string;
+  };
+  if (!body || !body.fileName || !body.fileType || !body.fileData) {
+    res.status(400).json({ error: "Missing fileName/fileType/fileData" });
+    return;
+  }
+  if (!/^image\/(png|jpe?g)$/i.test(body.fileType)) {
+    res.status(400).json({ error: "Logo must be a PNG or JPG image" });
+    return;
+  }
+  let logoBytes: Buffer;
+  try {
+    logoBytes = Buffer.from(body.fileData, "base64");
+  } catch {
+    res.status(400).json({ error: "Invalid base64 data" });
+    return;
+  }
+  const isPng =
+    logoBytes.length > 8 &&
+    logoBytes[0] === 0x89 &&
+    logoBytes[1] === 0x50 &&
+    logoBytes[2] === 0x4e &&
+    logoBytes[3] === 0x47;
+  const isJpg =
+    logoBytes.length > 3 &&
+    logoBytes[0] === 0xff &&
+    logoBytes[1] === 0xd8 &&
+    logoBytes[2] === 0xff;
+  if (!isPng && !isJpg) {
+    res
+      .status(400)
+      .json({ error: "File contents are not a valid PNG or JPG" });
+    return;
+  }
+  const exists = await db
+    .select({ userId: designerDrawingTemplatesTable.userId })
+    .from(designerDrawingTemplatesTable)
+    .where(eq(designerDrawingTemplatesTable.userId, userId))
+    .limit(1);
+  if (!exists[0]) {
+    res.status(404).json({ error: "Upload a template PDF first" });
+    return;
+  }
+  await db
+    .update(designerDrawingTemplatesTable)
+    .set({
+      logoFileName: body.fileName,
+      logoType: body.fileType,
+      logoData: body.fileData,
+      updatedAt: new Date(),
+    })
+    .where(eq(designerDrawingTemplatesTable.userId, userId));
+  res.json({ ok: true });
+});
+
+router.delete("/drawing-template/:userId/logo", async (req, res) => {
+  const userId = String(req.params.userId);
+  await db
+    .update(designerDrawingTemplatesTable)
+    .set({
+      logoFileName: null,
+      logoType: null,
+      logoData: null,
+      updatedAt: new Date(),
+    })
+    .where(eq(designerDrawingTemplatesTable.userId, userId));
+  res.json({ ok: true });
 });
 
 router.put("/drawing-template/:userId/fields", async (req, res) => {
@@ -605,6 +714,316 @@ router.put("/drawing-template/:userId/fields", async (req, res) => {
     .where(eq(designerDrawingTemplatesTable.userId, userId));
   res.json({ ok: true });
 });
+
+router.get(
+  "/designer-submissions/:projectId/:roomId/:unitId/stamped",
+  async (req, res) => {
+    try {
+      const projectId = String(req.params.projectId);
+      const roomId = String(req.params.roomId);
+      const unitId = String(req.params.unitId);
+      const subId = `${projectId}__${roomId}__${unitId}`;
+
+      const subRows = await db
+        .select()
+        .from(designerUnitSubmissionsTable)
+        .where(eq(designerUnitSubmissionsTable.id, subId))
+        .limit(1);
+      const sub = subRows[0];
+      if (!sub || !sub.fileData) {
+        res.status(404).json({ error: "No drawing uploaded for this unit" });
+        return;
+      }
+      if (!/pdf/i.test(sub.fileType ?? "") && !/\.pdf$/i.test(sub.fileName ?? "")) {
+        res.status(400).json({ error: "Stamping is only supported for PDF drawings" });
+        return;
+      }
+
+      const projRows = await db
+        .select()
+        .from(projectsTable)
+        .where(eq(projectsTable.id, projectId))
+        .limit(1);
+      const project = projRows[0];
+
+      const roomLayoutRows = await db
+        .select()
+        .from(designerRoomLayoutsTable)
+        .where(eq(designerRoomLayoutsTable.projectId, projectId))
+        .limit(1);
+      const layout = roomLayoutRows[0];
+      let roomName = roomId;
+      let unitName = unitId;
+      if (layout && Array.isArray(layout.rooms)) {
+        for (const r of layout.rooms) {
+          if (r.id === roomId) {
+            roomName = r.name;
+            for (const u of r.units || []) {
+              if (u.id === unitId) {
+                unitName = u.name;
+                break;
+              }
+            }
+            break;
+          }
+        }
+      }
+
+      // Find principal designer's mobile userId by name (via employees join)
+      let principalUserId: string | null = null;
+      let principalEmail = "";
+      if (project?.principalDesigner) {
+        const empRows = await db
+          .select()
+          .from(employeesTable)
+          .where(eq(employeesTable.name, project.principalDesigner))
+          .limit(1);
+        const emp = empRows[0];
+        if (emp) {
+          principalEmail =
+            emp.officialEmail || emp.email || emp.personalEmail || "";
+          const muRows = await db
+            .select()
+            .from(mobileUsersTable)
+            .where(eq(mobileUsersTable.employeeId, emp.id))
+            .limit(1);
+          if (muRows[0]) {
+            principalUserId = muRows[0].id;
+          }
+        }
+      }
+
+      // Designer name (uploader)
+      const designerName = sub.uploadedByName ?? "";
+      let designerEmail = "";
+      if (sub.uploadedById) {
+        const muRows = await db
+          .select()
+          .from(mobileUsersTable)
+          .where(eq(mobileUsersTable.id, sub.uploadedById))
+          .limit(1);
+        const mu = muRows[0];
+        if (mu && mu.employeeId) {
+          const empRows = await db
+            .select()
+            .from(employeesTable)
+            .where(eq(employeesTable.id, mu.employeeId))
+            .limit(1);
+          const emp = empRows[0];
+          if (emp) {
+            designerEmail =
+              emp.officialEmail || emp.email || emp.personalEmail || "";
+          }
+        }
+      }
+
+      // Load template
+      let fields: Array<{
+        id: string;
+        key: string;
+        page: number;
+        xPct: number;
+        yPct: number;
+        wPct: number;
+        hPct: number;
+        fontSize: number;
+        align: "left" | "center" | "right";
+        customText?: string;
+      }> = [];
+      let logoBuf: Buffer | null = null;
+      let logoMime = "image/png";
+      if (principalUserId) {
+        const tRows = await db
+          .select()
+          .from(designerDrawingTemplatesTable)
+          .where(eq(designerDrawingTemplatesTable.userId, principalUserId))
+          .limit(1);
+        const t = tRows[0];
+        if (t) {
+          if (t.fieldsJson) {
+            try {
+              const parsed = JSON.parse(t.fieldsJson);
+              if (Array.isArray(parsed)) fields = parsed;
+            } catch {
+              /* noop */
+            }
+          }
+          if (t.logoData) {
+            logoBuf = Buffer.from(t.logoData, "base64");
+            logoMime = t.logoType ?? "image/png";
+          }
+        }
+      }
+
+      // Build value map
+      const clientName = project
+        ? `${project.clientFirstName ?? ""} ${project.clientLastName ?? ""}`
+            .trim()
+        : "";
+      const today = new Date();
+      const dateStr = `${String(today.getDate()).padStart(2, "0")}-${String(
+        today.getMonth() + 1,
+      ).padStart(2, "0")}-${today.getFullYear()}`;
+      const isClientApproved = sub.clientApprovalStatus === "approved";
+
+      const valueMap: Record<string, string> = {
+        drawing_title: "",
+        drawing_status: isClientApproved
+          ? "CLIENT APPROVED"
+          : sub.status === "approved"
+            ? "PRINCIPAL APPROVED"
+            : sub.status === "pending"
+              ? "FOR REVIEW"
+              : "",
+        sheet_no: "",
+        project_code: String(project?.id ?? ""),
+        project_name: clientName,
+        project_location: String(project?.location ?? ""),
+        room_name: roomName,
+        unit_name: unitName,
+        client_name: clientName,
+        designer_name: designerName,
+        principal_designer_name: project?.principalDesigner ?? "",
+        design_by: designerName,
+        email: designerEmail || principalEmail || "",
+        date: sub.clientApprovalAt
+          ? new Date(sub.clientApprovalAt).toLocaleDateString("en-GB")
+          : dateStr,
+        revision_no: `R${sub.resubmitCount ?? 0}`,
+        resubmit_count: String(sub.resubmitCount ?? 0),
+        scale: "N.T.S",
+      };
+
+      // Load original PDF
+      const origBytes = Buffer.from(sub.fileData, "base64");
+      const pdfDoc = await PDFDocument.load(origBytes);
+      const helv = await pdfDoc.embedFont(StandardFonts.Helvetica);
+      const helvBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+      let logoImage: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
+      if (logoBuf) {
+        try {
+          if (/png/i.test(logoMime)) {
+            logoImage = await pdfDoc.embedPng(logoBuf);
+          } else {
+            logoImage = await pdfDoc.embedJpg(logoBuf);
+          }
+        } catch {
+          logoImage = null;
+        }
+      }
+
+      let qrImage: Awaited<ReturnType<typeof pdfDoc.embedPng>> | null = null;
+      if (isClientApproved) {
+        const qrPayload = JSON.stringify({
+          p: projectId,
+          r: roomId,
+          u: unitId,
+          rev: sub.resubmitCount ?? 0,
+        });
+        const qrPngDataUrl = await QRCode.toDataURL(qrPayload, {
+          margin: 1,
+          width: 512,
+        });
+        const qrPngBuf = Buffer.from(
+          qrPngDataUrl.replace(/^data:image\/png;base64,/, ""),
+          "base64",
+        );
+        qrImage = await pdfDoc.embedPng(qrPngBuf);
+      }
+
+      const pages = pdfDoc.getPages();
+      // Template fields are defined on the principal designer's template page(s).
+      // Apply ALL fields on every page of the unit drawing PDF so the title block
+      // gets stamped on each sheet (the template is a single title-block layout).
+      for (const page of pages) {
+        const { width: pw, height: ph } = page.getSize();
+        for (const f of fields) {
+          // pdf-lib origin is bottom-left
+          const x = (f.xPct / 100) * pw;
+          const yTop = (f.yPct / 100) * ph;
+          const w = (f.wPct / 100) * pw;
+          const h = (f.hPct / 100) * ph;
+          const y = ph - yTop - h;
+
+          if (f.key === "qr_code") {
+            if (qrImage) {
+              const size = Math.min(w, h);
+              page.drawImage(qrImage, {
+                x: x + (w - size) / 2,
+                y: y + (h - size) / 2,
+                width: size,
+                height: size,
+              });
+            }
+            continue;
+          }
+          if (f.key === "logo") {
+            if (logoImage) {
+              const ar = logoImage.width / logoImage.height;
+              let dw = w;
+              let dh = w / ar;
+              if (dh > h) {
+                dh = h;
+                dw = h * ar;
+              }
+              page.drawImage(logoImage, {
+                x: x + (w - dw) / 2,
+                y: y + (h - dh) / 2,
+                width: dw,
+                height: dh,
+              });
+            }
+            continue;
+          }
+          if (f.key === "signature") {
+            // not implemented yet
+            continue;
+          }
+
+          let text = "";
+          if (f.key === "custom_text") {
+            text = String(f.customText ?? "");
+          } else {
+            text = String(valueMap[f.key] ?? "");
+          }
+          if (!text) continue;
+
+          const fontSize = f.fontSize > 0 ? f.fontSize : 9;
+          const font = f.key === "drawing_title" ? helvBold : helv;
+          const tw = font.widthOfTextAtSize(text, fontSize);
+          let tx = x;
+          if (f.align === "center") tx = x + (w - tw) / 2;
+          else if (f.align === "right") tx = x + (w - tw);
+          // vertically center text in the rect
+          const ty = y + (h - fontSize) / 2 + fontSize * 0.18;
+          page.drawText(text, {
+            x: tx,
+            y: ty,
+            size: fontSize,
+            font,
+            color: rgb(0, 0, 0),
+            maxWidth: w,
+          });
+        }
+      }
+
+      const out = await pdfDoc.save();
+      const safeName = `${unitName || unitId}_stamped.pdf`.replace(
+        /[^A-Za-z0-9_.-]/g,
+        "_",
+      );
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `${req.query.download === "1" ? "attachment" : "inline"}; filename="${safeName}"`,
+      );
+      res.send(Buffer.from(out));
+    } catch (e) {
+      res.status(500).json({ error: String(e) });
+    }
+  },
+);
 
 router.get("/drawing-template/:userId/file", async (req, res) => {
   const userId = String(req.params.userId);

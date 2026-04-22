@@ -38,7 +38,8 @@ const FIELD_TYPES: { key: string; label: string; isImage?: boolean }[] = [
   { key: "revision_no", label: "Revision No" },
   { key: "resubmit_count", label: "Resubmit Count" },
   { key: "scale", label: "Scale" },
-  { key: "qr_code", label: "QR Code", isImage: true },
+  { key: "logo", label: "GFE Logo", isImage: true },
+  { key: "qr_code", label: "QR Code (after client approval)", isImage: true },
   { key: "signature", label: "Signature", isImage: true },
   { key: "custom_text", label: "Custom Text" },
 ];
@@ -54,6 +55,8 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
     fileName: string;
     fileType: string;
     updatedAt: string;
+    logoFileName?: string | null;
+    hasLogo?: boolean;
   } | null>(null);
   const [fields, setFields] = useState<TemplateField[]>([]);
   const [busy, setBusy] = useState(false);
@@ -101,6 +104,8 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
         fileName: j.fileName,
         fileType: j.fileType,
         updatedAt: j.updatedAt,
+        logoFileName: j.logoFileName ?? null,
+        hasLogo: !!j.hasLogo,
       });
       setFields(Array.isArray(j.fields) ? j.fields : []);
     } catch {
@@ -171,6 +176,64 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
       cancelled = true;
     };
   }, [pdfDoc, pageNum]);
+
+  async function onUploadLogo(file: File) {
+    setErr(null);
+    if (!/^image\//i.test(file.type)) {
+      setErr("Logo must be an image (PNG/JPG).");
+      return;
+    }
+    setBusy(true);
+    try {
+      const buf = await file.arrayBuffer();
+      let binary = "";
+      const bytes = new Uint8Array(buf);
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(
+          null,
+          Array.from(bytes.subarray(i, i + chunk)),
+        );
+      }
+      const base64 = btoa(binary);
+      const r = await fetch(
+        `${API_BASE}drawing-template/${encodeURIComponent(userId)}/logo`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            fileType: file.type,
+            fileData: base64,
+          }),
+        },
+      );
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        setErr(j.error || "Logo upload failed");
+      } else {
+        await loadMeta();
+      }
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDeleteLogo() {
+    if (!confirm("Remove the GFE logo?")) return;
+    setBusy(true);
+    try {
+      await fetch(
+        `${API_BASE}drawing-template/${encodeURIComponent(userId)}/logo`,
+        { method: "DELETE" },
+      );
+      await loadMeta();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function onUpload(file: File) {
     setErr(null);
@@ -421,6 +484,62 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
           </div>
         )}
       </div>
+
+      {meta && (
+        <div className="border border-border rounded-md p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-16 h-16 border border-border rounded bg-muted/30 flex items-center justify-center overflow-hidden shrink-0">
+              {meta.hasLogo ? (
+                <img
+                  src={`${API_BASE}drawing-template/${encodeURIComponent(
+                    userId,
+                  )}/logo?t=${meta.updatedAt}`}
+                  alt="GFE Logo"
+                  className="max-w-full max-h-full object-contain"
+                />
+              ) : (
+                <span className="text-[10px] text-muted-foreground">
+                  No logo
+                </span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-medium">GFE Logo</div>
+              <div className="text-[11px] text-muted-foreground truncate">
+                {meta.hasLogo
+                  ? meta.logoFileName
+                  : "Upload a PNG/JPG. Place a 'GFE Logo' field on the template to stamp it."}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted cursor-pointer">
+              {meta.hasLogo ? "Replace Logo" : "Upload Logo"}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/jpg"
+                className="hidden"
+                disabled={busy}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) onUploadLogo(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {meta.hasLogo && (
+              <button
+                type="button"
+                onClick={onDeleteLogo}
+                disabled={busy}
+                className="text-xs px-3 py-1.5 rounded-md border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {meta && pdfDoc && (
         <div className="grid grid-cols-[1fr_280px] gap-4">
