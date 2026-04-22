@@ -5331,6 +5331,9 @@ type DSubmission = {
   decisionById: string | null;
   decisionByName: string | null;
   decisionNote: string | null;
+  reviewFileName: string | null;
+  reviewFileType: string | null;
+  reviewRemarks: string | null;
   updatedAt: string;
 };
 
@@ -5410,6 +5413,13 @@ function DesignerProjectUnitsTable({
     return download ? `${base}?download=1` : base;
   }
 
+  function reviewFileUrl(roomId: string, unitId: string, download = false) {
+    const base = `${API_BASE}designer-submissions/${encodeURIComponent(
+      projectId,
+    )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/review-file`;
+    return download ? `${base}?download=1` : base;
+  }
+
   function triggerUpload(roomId: string, unitId: string) {
     pendingUploadKey.current = { roomId, unitId };
     fileInputRef.current?.click();
@@ -5463,6 +5473,14 @@ function DesignerProjectUnitsTable({
     roomId: string,
     unitId: string,
     action: "approve" | "resubmit",
+    extras?: {
+      remarks?: string;
+      reviewFile?: {
+        name: string;
+        type: string;
+        dataBase64: string;
+      } | null;
+    },
   ) {
     const key = `${roomId}__${unitId}`;
     setBusyKey(key);
@@ -5478,6 +5496,11 @@ function DesignerProjectUnitsTable({
             action,
             decisionById: sessionUser?.id ?? null,
             decisionByName: sessionUser?.name ?? null,
+            note: extras?.remarks ?? null,
+            reviewRemarks: extras?.remarks ?? null,
+            reviewFileName: extras?.reviewFile?.name ?? null,
+            reviewFileType: extras?.reviewFile?.type ?? null,
+            reviewFileData: extras?.reviewFile?.dataBase64 ?? null,
           }),
         },
       );
@@ -5783,6 +5806,16 @@ function DesignerProjectUnitsTable({
                                   ? fileUrl(room.id, u.id, true)
                                   : null
                               }
+                              reviewViewUrl={
+                                sub?.reviewFileName
+                                  ? reviewFileUrl(room.id, u.id, false)
+                                  : null
+                              }
+                              reviewDownloadUrl={
+                                sub?.reviewFileName
+                                  ? reviewFileUrl(room.id, u.id, true)
+                                  : null
+                              }
                             />
                           </td>
                           <td className="px-3 py-2">
@@ -5790,11 +5823,11 @@ function DesignerProjectUnitsTable({
                               sub={sub}
                               busy={busy}
                               canDecide={isPrincipalRole}
-                              onApprove={() =>
-                                void decide(room.id, u.id, "approve")
+                              onApprove={(extras) =>
+                                void decide(room.id, u.id, "approve", extras)
                               }
-                              onResubmit={() =>
-                                void decide(room.id, u.id, "resubmit")
+                              onResubmit={(extras) =>
+                                void decide(room.id, u.id, "resubmit", extras)
                               }
                               viewUrl={
                                 sub?.fileName
@@ -5804,6 +5837,16 @@ function DesignerProjectUnitsTable({
                               downloadUrl={
                                 sub?.fileName
                                   ? fileUrl(room.id, u.id, true)
+                                  : null
+                              }
+                              reviewViewUrl={
+                                sub?.reviewFileName
+                                  ? reviewFileUrl(room.id, u.id, false)
+                                  : null
+                              }
+                              reviewDownloadUrl={
+                                sub?.reviewFileName
+                                  ? reviewFileUrl(room.id, u.id, true)
                                   : null
                               }
                             />
@@ -5981,6 +6024,8 @@ function DesignerStatusCell({
   onUpload,
   viewUrl,
   downloadUrl,
+  reviewViewUrl,
+  reviewDownloadUrl,
 }: {
   sub: DSubmission | undefined;
   busy: boolean;
@@ -5988,6 +6033,8 @@ function DesignerStatusCell({
   onUpload: () => void;
   viewUrl: string | null;
   downloadUrl: string | null;
+  reviewViewUrl: string | null;
+  reviewDownloadUrl: string | null;
 }) {
   const status = sub?.status;
   const badge = statusBadge(status);
@@ -6028,6 +6075,43 @@ function DesignerStatusCell({
           {sub.fileName}
         </span>
       )}
+      {(sub?.reviewFileName || sub?.reviewRemarks) && (
+        <div className="mt-1 w-full max-w-[180px] rounded border border-amber-300 bg-amber-50 px-2 py-1 text-left">
+          <div className="text-[9px] font-semibold text-amber-800 uppercase tracking-wide">
+            Principal Review
+          </div>
+          {sub?.reviewRemarks && (
+            <div
+              className="text-[10px] text-amber-900 whitespace-pre-wrap break-words"
+              title={sub.reviewRemarks}
+            >
+              {sub.reviewRemarks}
+            </div>
+          )}
+          {sub?.reviewFileName && reviewViewUrl && (
+            <div className="flex items-center gap-1 mt-0.5">
+              <a
+                href={reviewViewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[9px] text-amber-900 underline truncate"
+                title={sub.reviewFileName}
+              >
+                {sub.reviewFileName}
+              </a>
+              {reviewDownloadUrl && (
+                <a
+                  href={reviewDownloadUrl}
+                  className="text-[9px] text-amber-900"
+                  title="Download"
+                >
+                  ↓
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -6040,14 +6124,24 @@ function PrincipalStatusCell({
   onResubmit,
   viewUrl,
   downloadUrl,
+  reviewViewUrl,
+  reviewDownloadUrl,
 }: {
   sub: DSubmission | undefined;
   busy: boolean;
   canDecide: boolean;
-  onApprove: () => void;
-  onResubmit: () => void;
+  onApprove: (extras: {
+    remarks: string;
+    reviewFile: { name: string; type: string; dataBase64: string } | null;
+  }) => void;
+  onResubmit: (extras: {
+    remarks: string;
+    reviewFile: { name: string; type: string; dataBase64: string } | null;
+  }) => void;
   viewUrl: string | null;
   downloadUrl: string | null;
+  reviewViewUrl: string | null;
+  reviewDownloadUrl: string | null;
 }) {
   const status = sub?.status;
   const badge =
@@ -6059,6 +6153,50 @@ function PrincipalStatusCell({
           ? statusBadge("resubmit")
           : { label: "—", bg: "bg-muted", fg: "text-muted-foreground" };
 
+  const [showForm, setShowForm] = useState<"approve" | "resubmit" | null>(null);
+  const [remarks, setRemarks] = useState("");
+  const [reviewFile, setReviewFile] = useState<{
+    name: string;
+    type: string;
+    dataBase64: string;
+  } | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+
+  function reset() {
+    setShowForm(null);
+    setRemarks("");
+    setReviewFile(null);
+    setFileError(null);
+  }
+
+  async function onPickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) {
+      setFileError("File too large (max 10MB)");
+      return;
+    }
+    const buf = await f.arrayBuffer();
+    let bin = "";
+    const bytes = new Uint8Array(buf);
+    for (let i = 0; i < bytes.byteLength; i++)
+      bin += String.fromCharCode(bytes[i]);
+    setReviewFile({
+      name: f.name,
+      type: f.type || "application/octet-stream",
+      dataBase64: btoa(bin),
+    });
+    setFileError(null);
+  }
+
+  function submit() {
+    const extras = { remarks: remarks.trim(), reviewFile };
+    if (showForm === "approve") onApprove(extras);
+    else if (showForm === "resubmit") onResubmit(extras);
+    reset();
+  }
+
   return (
     <div className="flex flex-col items-center gap-1">
       <div
@@ -6069,11 +6207,11 @@ function PrincipalStatusCell({
         </span>
         <FileLinks viewUrl={viewUrl} downloadUrl={downloadUrl} fg={badge.fg} />
       </div>
-      {canDecide && status === "pending" && (
+      {canDecide && status === "pending" && !showForm && (
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={onApprove}
+            onClick={() => setShowForm("approve")}
             disabled={busy}
             className="text-[10px] px-2 py-0.5 rounded border border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-50"
           >
@@ -6081,12 +6219,104 @@ function PrincipalStatusCell({
           </button>
           <button
             type="button"
-            onClick={onResubmit}
+            onClick={() => setShowForm("resubmit")}
             disabled={busy}
             className="text-[10px] px-2 py-0.5 rounded border border-red-600 text-red-700 hover:bg-red-50 disabled:opacity-50"
           >
             Resubmit
           </button>
+        </div>
+      )}
+      {canDecide && status === "pending" && showForm && (
+        <div className="w-full max-w-[220px] flex flex-col gap-1 border border-border rounded p-1.5 bg-background">
+          <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {showForm === "approve" ? "Approve" : "Resubmit"} — add remarks/file
+          </div>
+          <textarea
+            value={remarks}
+            onChange={(e) => setRemarks(e.target.value)}
+            placeholder="Remarks (optional)"
+            rows={2}
+            className="text-[10px] border border-border rounded px-1.5 py-1 resize-none"
+          />
+          <label className="text-[10px] cursor-pointer border border-dashed border-border rounded px-1.5 py-1 text-center hover:bg-muted">
+            {reviewFile ? (
+              <span className="truncate" title={reviewFile.name}>
+                📎 {reviewFile.name}
+              </span>
+            ) : (
+              "Attach file (PDF / image / CAD)"
+            )}
+            <input
+              type="file"
+              className="hidden"
+              accept=".pdf,image/*,.dwg,.dxf,.dwf,.step,.stp,.iges,.igs,.skp,.3ds,.obj,.stl"
+              onChange={onPickFile}
+            />
+          </label>
+          {fileError && (
+            <div className="text-[9px] text-red-600">{fileError}</div>
+          )}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={submit}
+              disabled={busy}
+              className={`flex-1 text-[10px] px-2 py-0.5 rounded text-white disabled:opacity-50 ${
+                showForm === "approve"
+                  ? "bg-green-600 hover:bg-green-700"
+                  : "bg-red-600 hover:bg-red-700"
+              }`}
+            >
+              {busy
+                ? "…"
+                : showForm === "approve"
+                  ? "Confirm Approve"
+                  : "Confirm Resubmit"}
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              disabled={busy}
+              className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted disabled:opacity-50"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      {(sub?.reviewFileName || sub?.reviewRemarks) && (
+        <div className="mt-1 w-full max-w-[200px] rounded border border-amber-300 bg-amber-50 px-2 py-1 text-left">
+          <div className="text-[9px] font-semibold text-amber-800 uppercase tracking-wide">
+            My Review
+          </div>
+          {sub?.reviewRemarks && (
+            <div className="text-[10px] text-amber-900 whitespace-pre-wrap break-words">
+              {sub.reviewRemarks}
+            </div>
+          )}
+          {sub?.reviewFileName && reviewViewUrl && (
+            <div className="flex items-center gap-1 mt-0.5">
+              <a
+                href={reviewViewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[9px] text-amber-900 underline truncate"
+                title={sub.reviewFileName}
+              >
+                {sub.reviewFileName}
+              </a>
+              {reviewDownloadUrl && (
+                <a
+                  href={reviewDownloadUrl}
+                  className="text-[9px] text-amber-900"
+                  title="Download"
+                >
+                  ↓
+                </a>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

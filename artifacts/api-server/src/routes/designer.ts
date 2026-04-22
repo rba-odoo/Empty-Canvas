@@ -147,6 +147,9 @@ router.get("/designer-submissions/:projectId", async (req, res) => {
       decisionById: designerUnitSubmissionsTable.decisionById,
       decisionByName: designerUnitSubmissionsTable.decisionByName,
       decisionNote: designerUnitSubmissionsTable.decisionNote,
+      reviewFileName: designerUnitSubmissionsTable.reviewFileName,
+      reviewFileType: designerUnitSubmissionsTable.reviewFileType,
+      reviewRemarks: designerUnitSubmissionsTable.reviewRemarks,
       updatedAt: designerUnitSubmissionsTable.updatedAt,
     })
     .from(designerUnitSubmissionsTable)
@@ -179,6 +182,39 @@ router.get(
     const disposition = req.query.download
       ? `attachment; filename="${row.fileName ?? "file"}"`
       : `inline; filename="${row.fileName ?? "file"}"`;
+    res.setHeader("Content-Disposition", disposition);
+    res.send(buf);
+  },
+);
+
+router.get(
+  "/designer-submissions/:projectId/:roomId/:unitId/review-file",
+  async (req, res) => {
+    const projectId = String(req.params.projectId ?? "").trim();
+    const roomId = String(req.params.roomId ?? "").trim();
+    const unitId = String(req.params.unitId ?? "").trim();
+    if (!projectId || !roomId || !unitId) {
+      res.status(400).json({ error: "invalid ids" });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(designerUnitSubmissionsTable)
+      .where(eq(designerUnitSubmissionsTable.id, subId(projectId, roomId, unitId)))
+      .limit(1);
+    const row = rows[0];
+    if (!row || !row.reviewFileData) {
+      res.status(404).json({ error: "no file" });
+      return;
+    }
+    const buf = Buffer.from(row.reviewFileData, "base64");
+    res.setHeader(
+      "Content-Type",
+      row.reviewFileType || "application/octet-stream",
+    );
+    const disposition = req.query.download
+      ? `attachment; filename="${row.reviewFileName ?? "review"}"`
+      : `inline; filename="${row.reviewFileName ?? "review"}"`;
     res.setHeader("Content-Disposition", disposition);
     res.send(buf);
   },
@@ -229,6 +265,10 @@ router.put(
         decisionById: null,
         decisionByName: null,
         decisionNote: null,
+        reviewFileName: null,
+        reviewFileType: null,
+        reviewFileData: null,
+        reviewRemarks: null,
         updatedAt: now,
       })
       .onConflictDoUpdate({
@@ -245,6 +285,10 @@ router.put(
           decisionById: null,
           decisionByName: null,
           decisionNote: null,
+          reviewFileName: null,
+          reviewFileType: null,
+          reviewFileData: null,
+          reviewRemarks: null,
           updatedAt: now,
         },
       });
@@ -267,6 +311,10 @@ router.post(
       decisionById?: string;
       decisionByName?: string;
       note?: string;
+      reviewFileName?: string;
+      reviewFileType?: string;
+      reviewFileData?: string;
+      reviewRemarks?: string;
     };
     const action = body.action;
     if (action !== "approve" && action !== "resubmit") {
@@ -277,6 +325,10 @@ router.post(
     const now = new Date();
     const newStatus = action === "approve" ? "approved" : "resubmit";
     const isResubmit = action === "resubmit";
+    const reviewFileName = (body.reviewFileName ?? "").trim();
+    const reviewFileData = body.reviewFileData ?? "";
+    const hasReviewFile = !!(reviewFileName && reviewFileData);
+    const reviewRemarks = (body.reviewRemarks ?? "").trim();
     const updated = await db
       .update(designerUnitSubmissionsTable)
       .set({
@@ -299,6 +351,12 @@ router.post(
         decisionById: body.decisionById ?? null,
         decisionByName: body.decisionByName ?? null,
         decisionNote: body.note ?? null,
+        reviewFileName: hasReviewFile ? reviewFileName : null,
+        reviewFileType: hasReviewFile
+          ? (body.reviewFileType ?? "").trim() || null
+          : null,
+        reviewFileData: hasReviewFile ? reviewFileData : null,
+        reviewRemarks: reviewRemarks || null,
         updatedAt: now,
       })
       .where(

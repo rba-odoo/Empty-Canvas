@@ -36,6 +36,10 @@ export const designerUnitSubmissionsTable = pgTable(
     decisionById: text("decision_by_id"),
     decisionByName: text("decision_by_name"),
     decisionNote: text("decision_note"),
+    reviewFileName: text("review_file_name"),
+    reviewFileType: text("review_file_type"),
+    reviewFileData: text("review_file_data"),
+    reviewRemarks: text("review_remarks"),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
 );
