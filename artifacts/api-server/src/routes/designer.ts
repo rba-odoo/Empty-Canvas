@@ -36,6 +36,39 @@ function sanitizeRooms(input: unknown): Room[] {
     }));
 }
 
+router.get("/designer-projects-no-upload-counts", async (_req, res) => {
+  const layouts = await db.select().from(designerRoomLayoutsTable);
+  const subs = await db
+    .select({
+      projectId: designerUnitSubmissionsTable.projectId,
+      roomId: designerUnitSubmissionsTable.roomId,
+      unitId: designerUnitSubmissionsTable.unitId,
+    })
+    .from(designerUnitSubmissionsTable);
+  const submittedByProject = new Map<string, Set<string>>();
+  for (const s of subs) {
+    if (!submittedByProject.has(s.projectId)) {
+      submittedByProject.set(s.projectId, new Set());
+    }
+    submittedByProject.get(s.projectId)!.add(`${s.roomId}__${s.unitId}`);
+  }
+  const counts: Record<string, { total: number; noUpload: number }> = {};
+  for (const row of layouts) {
+    const rooms = (row.rooms as Array<{ id: string; units?: Array<{ id: string }> }>) ?? [];
+    let total = 0;
+    let noUpload = 0;
+    const submitted = submittedByProject.get(row.projectId) ?? new Set();
+    for (const r of rooms) {
+      for (const u of r.units ?? []) {
+        total += 1;
+        if (!submitted.has(`${r.id}__${u.id}`)) noUpload += 1;
+      }
+    }
+    counts[row.projectId] = { total, noUpload };
+  }
+  res.json({ counts });
+});
+
 router.get("/designer-rooms/:projectId", async (req, res) => {
   const projectId = String(req.params.projectId ?? "").trim();
   if (!projectId) {

@@ -4763,6 +4763,28 @@ function RoomsUnitsBuilder() {
   );
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [subTab, setSubTab] = useState<DesignerSubTab>("pending");
+  const [noUploadCounts, setNoUploadCounts] = useState<
+    Record<string, { total: number; noUpload: number }>
+  >({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      fetch(`${API_BASE}designer-projects-no-upload-counts`)
+        .then((r) => (r.ok ? r.json() : { counts: {} }))
+        .then((d) => {
+          if (cancelled) return;
+          setNoUploadCounts(d?.counts ?? {});
+        })
+        .catch(() => {});
+    };
+    load();
+    const t = window.setInterval(load, 15000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -4830,6 +4852,13 @@ function RoomsUnitsBuilder() {
             const meta = [p.type, p.bhk, p.location]
               .filter(Boolean)
               .join(" · ");
+            const code = [p.location, p.phase, p.flatNo]
+              .map((s) => (s ?? "").trim())
+              .filter(Boolean)
+              .join(" ");
+            const c = noUploadCounts[p.id];
+            const noUpload = c?.noUpload ?? 0;
+            const total = c?.total ?? 0;
             return (
               <li key={p.id}>
                 <button
@@ -4838,8 +4867,27 @@ function RoomsUnitsBuilder() {
                   className="w-full rounded-md border border-border bg-card px-3 py-2.5 hover:bg-muted/40 text-left flex items-center justify-between gap-3"
                 >
                   <span className="min-w-0 flex flex-col">
-                    <span className="text-sm font-medium truncate">
-                      {fullName}
+                    <span className="text-sm font-medium truncate flex items-center gap-2">
+                      <span className="truncate">{fullName}</span>
+                      {code && (
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          {code}
+                        </span>
+                      )}
+                      {total > 0 && (
+                        <span
+                          title={`${noUpload} of ${total} units have no upload`}
+                          className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                            noUpload > 0
+                              ? "bg-red-50 text-red-600"
+                              : "bg-green-50 text-green-700"
+                          }`}
+                        >
+                          {noUpload > 0
+                            ? `${noUpload} no upload`
+                            : "all uploaded"}
+                        </span>
+                      )}
                     </span>
                     {meta && (
                       <span className="text-[11px] text-muted-foreground truncate">
