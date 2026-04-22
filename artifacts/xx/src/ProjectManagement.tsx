@@ -552,7 +552,8 @@ export default function ProjectManagement({
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );
