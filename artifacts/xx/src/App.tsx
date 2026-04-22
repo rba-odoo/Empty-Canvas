@@ -4532,9 +4532,25 @@ function CredentialsTab() {
 type DUnit = { id: string; name: string };
 type DRoom = { id: string; name: string; units: DUnit[] };
 
-function loadRooms(): DRoom[] {
+type DesignerProject = {
+  id: string;
+  clientFirstName: string;
+  clientLastName: string;
+  type: string;
+  bhk: string;
+  location: string;
+  phase: string;
+  blockNo: string;
+  flatNo: string;
+};
+
+function roomsKey(projectId: string) {
+  return `xx.designerRooms.${projectId}`;
+}
+
+function loadRooms(projectId: string): DRoom[] {
   try {
-    const raw = localStorage.getItem("xx.designerRooms");
+    const raw = localStorage.getItem(roomsKey(projectId));
     if (!raw) return [];
     const v = JSON.parse(raw);
     if (!Array.isArray(v)) return [];
@@ -4564,13 +4580,132 @@ function loadRooms(): DRoom[] {
 }
 
 function RoomsUnitsBuilder() {
-  const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms());
+  const [projects, setProjects] = useState<DesignerProject[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
+    null,
+  );
+  const [loadingProjects, setLoadingProjects] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE}projects`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (cancelled) return;
+        const list: DesignerProject[] = Array.isArray(rows)
+          ? rows.map((r) => ({
+              id: String(r?.id ?? ""),
+              clientFirstName: String(r?.clientFirstName ?? ""),
+              clientLastName: String(r?.clientLastName ?? ""),
+              type: String(r?.type ?? ""),
+              bhk: String(r?.bhk ?? ""),
+              location: String(r?.location ?? ""),
+              phase: String(r?.phase ?? ""),
+              blockNo: String(r?.blockNo ?? ""),
+              flatNo: String(r?.flatNo ?? ""),
+            }))
+          : [];
+        setProjects(list.filter((p) => p.id));
+        setLoadingProjects(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadingProjects(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (selectedProjectId) {
+    const project = projects.find((p) => p.id === selectedProjectId);
+    return (
+      <RoomsUnitsForProject
+        project={project ?? null}
+        projectId={selectedProjectId}
+        onBack={() => setSelectedProjectId(null)}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-base font-semibold">Projects</h2>
+        <p className="text-xs text-muted-foreground mt-1">
+          Select a project to add rooms and units.
+        </p>
+      </div>
+
+      {loadingProjects ? (
+        <div className="text-xs text-muted-foreground">Loading projects…</div>
+      ) : projects.length === 0 ? (
+        <div className="rounded-md border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+          No projects yet. Create one in PM Module → New Project.
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {projects.map((p) => {
+            const fullName =
+              `${p.clientFirstName} ${p.clientLastName}`.trim() ||
+              "(unnamed client)";
+            const meta = [p.type, p.bhk, p.location]
+              .filter(Boolean)
+              .join(" · ");
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedProjectId(p.id)}
+                  className="w-full rounded-md border border-border bg-card px-3 py-2.5 hover:bg-muted/40 text-left flex items-center justify-between gap-3"
+                >
+                  <span className="min-w-0 flex flex-col">
+                    <span className="text-sm font-medium truncate">
+                      {fullName}
+                    </span>
+                    {meta && (
+                      <span className="text-[11px] text-muted-foreground truncate">
+                        {meta}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-muted-foreground shrink-0">
+                    Open ▸
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RoomsUnitsForProject({
+  project,
+  projectId,
+  onBack,
+}: {
+  project: DesignerProject | null;
+  projectId: string;
+  onBack: () => void;
+}) {
+  const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms(projectId));
 
   useEffect(() => {
     try {
-      localStorage.setItem("xx.designerRooms", JSON.stringify(rooms));
+      localStorage.setItem(roomsKey(projectId), JSON.stringify(rooms));
     } catch {}
-  }, [rooms]);
+  }, [rooms, projectId]);
+
+  const clientName = project
+    ? `${project.clientFirstName} ${project.clientLastName}`.trim() ||
+      "(unnamed client)"
+    : "Project";
+  const meta = project
+    ? [project.type, project.bhk, project.location].filter(Boolean).join(" · ")
+    : "";
 
   function addRoom() {
     const id = `room_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -4631,10 +4766,22 @@ function RoomsUnitsBuilder() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-semibold">Rooms & Units</h2>
-          <p className="text-xs text-muted-foreground mt-1">
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-[11px] text-muted-foreground hover:text-foreground"
+      >
+        ◂ Back to projects
+      </button>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold truncate">{clientName}</h2>
+          {meta && (
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              {meta}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground mt-2">
             Add as many rooms as needed. Inside each room, add as many units as
             required.
           </p>
@@ -4642,7 +4789,7 @@ function RoomsUnitsBuilder() {
         <button
           type="button"
           onClick={addRoom}
-          className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background"
+          className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background shrink-0"
         >
           + Add Room
         </button>
