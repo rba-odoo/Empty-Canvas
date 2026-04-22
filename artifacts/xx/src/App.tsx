@@ -2792,6 +2792,7 @@ function App() {
                   <DesignerProjectUnitsTable
                     project={designerActiveProject}
                     projectId={designerProjectId}
+                    sessionUser={sessionUser}
                     onBack={() => {
                       setDesignerProjectId(null);
                       setDesignerProjectView("units");
@@ -5166,14 +5167,35 @@ function RoomsUnitsForProject({
   );
 }
 
+type DSubmission = {
+  id: string;
+  projectId: string;
+  roomId: string;
+  unitId: string;
+  fileName: string | null;
+  fileType: string | null;
+  status: "none" | "pending" | "approved" | "resubmit" | string;
+  resubmitCount: number;
+  uploadedAt: string | null;
+  uploadedById: string | null;
+  uploadedByName: string | null;
+  decisionAt: string | null;
+  decisionById: string | null;
+  decisionByName: string | null;
+  decisionNote: string | null;
+  updatedAt: string;
+};
+
 function DesignerProjectUnitsTable({
   project,
   projectId,
+  sessionUser,
   onBack,
   onManageRooms,
 }: {
   project: DesignerProject | null;
   projectId: string;
+  sessionUser: SessionUser | null;
   onBack: () => void;
   onManageRooms: () => void;
 }) {
@@ -5187,6 +5209,27 @@ function DesignerProjectUnitsTable({
   const [newRoomName, setNewRoomName] = useState("");
   const [addUnitForRoom, setAddUnitForRoom] = useState<string | null>(null);
   const [newUnitName, setNewUnitName] = useState("");
+  const [submissions, setSubmissions] = useState<Record<string, DSubmission>>({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingUploadKey = useRef<{ roomId: string; unitId: string } | null>(
+    null,
+  );
+
+  async function loadSubmissions() {
+    try {
+      const r = await fetch(
+        `${API_BASE}designer-submissions/${encodeURIComponent(projectId)}`,
+      );
+      if (!r.ok) return;
+      const j = (await r.json()) as { submissions: DSubmission[] };
+      const map: Record<string, DSubmission> = {};
+      for (const s of j.submissions || []) {
+        map[`${s.roomId}__${s.unitId}`] = s;
+      }
+      setSubmissions(map);
+    } catch {}
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -5203,10 +5246,98 @@ function DesignerProjectUnitsTable({
       .catch(() => {
         if (!cancelled) setHydrated(true);
       });
+    void loadSubmissions();
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId]);
+
+  function fileUrl(roomId: string, unitId: string, download = false) {
+    const base = `${API_BASE}designer-submissions/${encodeURIComponent(
+      projectId,
+    )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/file`;
+    return download ? `${base}?download=1` : base;
+  }
+
+  function triggerUpload(roomId: string, unitId: string) {
+    pendingUploadKey.current = { roomId, unitId };
+    fileInputRef.current?.click();
+  }
+
+  async function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const target = pendingUploadKey.current;
+    e.target.value = "";
+    if (!file || !target) return;
+    const key = `${target.roomId}__${target.unitId}`;
+    setBusyKey(key);
+    try {
+      const dataUrl: string = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onerror = () => reject(fr.error);
+        fr.onload = () => resolve(String(fr.result || ""));
+        fr.readAsDataURL(file);
+      });
+      const base64 = dataUrl.split(",")[1] || "";
+      const r = await fetch(
+        `${API_BASE}designer-submissions/${encodeURIComponent(
+          projectId,
+        )}/${encodeURIComponent(target.roomId)}/${encodeURIComponent(
+          target.unitId,
+        )}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fileName: file.name,
+            fileType: file.type || "application/octet-stream",
+            fileData: base64,
+            uploadedById: sessionUser?.id ?? null,
+            uploadedByName: sessionUser?.name ?? null,
+          }),
+        },
+      );
+      if (!r.ok) throw new Error(String(r.status));
+      await loadSubmissions();
+    } catch {
+      // ignore
+    } finally {
+      setBusyKey(null);
+      pendingUploadKey.current = null;
+    }
+  }
+
+  async function decide(
+    roomId: string,
+    unitId: string,
+    action: "approve" | "resubmit",
+  ) {
+    const key = `${roomId}__${unitId}`;
+    setBusyKey(key);
+    try {
+      const r = await fetch(
+        `${API_BASE}designer-submissions/${encodeURIComponent(
+          projectId,
+        )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/decision`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            decisionById: sessionUser?.id ?? null,
+            decisionByName: sessionUser?.name ?? null,
+          }),
+        },
+      );
+      if (!r.ok) throw new Error(String(r.status));
+      await loadSubmissions();
+    } catch {
+      // ignore
+    } finally {
+      setBusyKey(null);
+    }
+  }
 
   async function persist(next: DRoom[]) {
     setRooms(next);
@@ -5297,20 +5428,28 @@ function DesignerProjectUnitsTable({
     }
   }
 
-  const statusColumns: {
+  const otherStatusColumns: {
     key: string;
     label: string;
     tone: "red" | "blue";
   }[] = [
-    { key: "designer", label: "Designer Status", tone: "red" },
-    { key: "principal", label: "Principal Designer Status", tone: "blue" },
     { key: "client", label: "Client Approval Status", tone: "blue" },
     { key: "gfe", label: "GFE Status", tone: "blue" },
     { key: "estimation", label: "Send To Estimation Status", tone: "blue" },
   ];
+  const totalStatusCols = 2 + otherStatusColumns.length;
+  const isDesignerRole = sessionUser?.role === "designer";
+  const isPrincipalRole = sessionUser?.role === "principalDesigner";
 
   return (
     <div className="space-y-4">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.dwg,.dxf,.png,.jpg,.jpeg,.gif,.webp,image/*,application/pdf"
+        className="hidden"
+        onChange={(e) => void onFileChosen(e)}
+      />
       <button
         type="button"
         onClick={onBack}
@@ -5423,7 +5562,13 @@ function DesignerProjectUnitsTable({
                 <th className="px-3 py-2 font-medium text-center">
                   Redesign Count
                 </th>
-                {statusColumns.map((c) => (
+                <th className="px-3 py-2 font-medium text-center whitespace-nowrap">
+                  Designer Status
+                </th>
+                <th className="px-3 py-2 font-medium text-center whitespace-nowrap">
+                  Principal Designer Status
+                </th>
+                {otherStatusColumns.map((c) => (
                   <th
                     key={c.key}
                     className="px-3 py-2 font-medium text-center whitespace-nowrap"
@@ -5435,11 +5580,13 @@ function DesignerProjectUnitsTable({
             </thead>
             <tbody>
               {rooms.map((room) => {
-                const totalCols = 5 + statusColumns.length;
+                const totalCols = 5 + totalStatusCols;
                 return (
                   <Fragment key={room.id}>
                     {room.units.map((u) => {
                       const key = `${room.id}__${u.id}`;
+                      const sub = submissions[key];
+                      const busy = busyKey === key;
                       return (
                         <tr
                           key={key}
@@ -5464,9 +5611,52 @@ function DesignerProjectUnitsTable({
                           <td className="px-3 py-2 uppercase tracking-wide text-[11px] whitespace-nowrap">
                             {u.name}
                           </td>
+                          <td className="px-3 py-2 text-center">
+                            {sub?.resubmitCount ?? 0}
+                          </td>
                           <td className="px-3 py-2 text-center">0</td>
-                          <td className="px-3 py-2 text-center">0</td>
-                          {statusColumns.map((c) => (
+                          <td className="px-3 py-2">
+                            <DesignerStatusCell
+                              sub={sub}
+                              busy={busy}
+                              canUpload={isDesignerRole}
+                              onUpload={() => triggerUpload(room.id, u.id)}
+                              viewUrl={
+                                sub?.fileName
+                                  ? fileUrl(room.id, u.id, false)
+                                  : null
+                              }
+                              downloadUrl={
+                                sub?.fileName
+                                  ? fileUrl(room.id, u.id, true)
+                                  : null
+                              }
+                            />
+                          </td>
+                          <td className="px-3 py-2">
+                            <PrincipalStatusCell
+                              sub={sub}
+                              busy={busy}
+                              canDecide={isPrincipalRole}
+                              onApprove={() =>
+                                void decide(room.id, u.id, "approve")
+                              }
+                              onResubmit={() =>
+                                void decide(room.id, u.id, "resubmit")
+                              }
+                              viewUrl={
+                                sub?.fileName
+                                  ? fileUrl(room.id, u.id, false)
+                                  : null
+                              }
+                              downloadUrl={
+                                sub?.fileName
+                                  ? fileUrl(room.id, u.id, true)
+                                  : null
+                              }
+                            />
+                          </td>
+                          {otherStatusColumns.map((c) => (
                             <td key={c.key} className="px-3 py-2">
                               <StatusPill tone={c.tone} />
                             </td>
@@ -5533,6 +5723,218 @@ function DesignerProjectUnitsTable({
               })}
             </tbody>
           </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function statusBadge(status: string | undefined): {
+  label: string;
+  bg: string;
+  fg: string;
+} {
+  switch (status) {
+    case "approved":
+      return {
+        label: "Approved",
+        bg: "bg-green-50",
+        fg: "text-green-700",
+      };
+    case "pending":
+      return {
+        label: "Pending Review",
+        bg: "bg-amber-50",
+        fg: "text-amber-700",
+      };
+    case "resubmit":
+      return {
+        label: "Resubmit",
+        bg: "bg-red-50",
+        fg: "text-red-700",
+      };
+    default:
+      return {
+        label: "No Upload",
+        bg: "bg-muted",
+        fg: "text-muted-foreground",
+      };
+  }
+}
+
+function FileLinks({
+  viewUrl,
+  downloadUrl,
+  fg,
+}: {
+  viewUrl: string | null;
+  downloadUrl: string | null;
+  fg: string;
+}) {
+  return (
+    <div className={`flex items-center gap-1 ${fg}`}>
+      {viewUrl && (
+        <a
+          href={viewUrl}
+          target="_blank"
+          rel="noreferrer"
+          title="View"
+          className="hover:opacity-70"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </a>
+      )}
+      {downloadUrl && (
+        <a
+          href={downloadUrl}
+          title="Download"
+          className="hover:opacity-70"
+        >
+          <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+        </a>
+      )}
+    </div>
+  );
+}
+
+function DesignerStatusCell({
+  sub,
+  busy,
+  canUpload,
+  onUpload,
+  viewUrl,
+  downloadUrl,
+}: {
+  sub: DSubmission | undefined;
+  busy: boolean;
+  canUpload: boolean;
+  onUpload: () => void;
+  viewUrl: string | null;
+  downloadUrl: string | null;
+}) {
+  const status = sub?.status;
+  const badge = statusBadge(status);
+  const buttonLabel =
+    status === "approved"
+      ? "Replace"
+      : status === "pending"
+        ? "Replace"
+        : status === "resubmit"
+          ? "Re-upload"
+          : "Upload";
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div
+        className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full ${badge.bg} ${badge.fg}`}
+      >
+        <span className="text-[10px] font-semibold whitespace-nowrap">
+          {badge.label}
+        </span>
+        <FileLinks viewUrl={viewUrl} downloadUrl={downloadUrl} fg={badge.fg} />
+      </div>
+      {canUpload && (
+        <button
+          type="button"
+          onClick={onUpload}
+          disabled={busy}
+          className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted disabled:opacity-50"
+        >
+          {busy ? "…" : buttonLabel}
+        </button>
+      )}
+      {sub?.fileName && (
+        <span
+          className="text-[9px] text-muted-foreground max-w-[140px] truncate"
+          title={sub.fileName}
+        >
+          {sub.fileName}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function PrincipalStatusCell({
+  sub,
+  busy,
+  canDecide,
+  onApprove,
+  onResubmit,
+  viewUrl,
+  downloadUrl,
+}: {
+  sub: DSubmission | undefined;
+  busy: boolean;
+  canDecide: boolean;
+  onApprove: () => void;
+  onResubmit: () => void;
+  viewUrl: string | null;
+  downloadUrl: string | null;
+}) {
+  const status = sub?.status;
+  const badge =
+    status === "approved"
+      ? statusBadge("approved")
+      : status === "pending"
+        ? { label: "Awaiting", bg: "bg-blue-50", fg: "text-blue-700" }
+        : status === "resubmit"
+          ? statusBadge("resubmit")
+          : { label: "—", bg: "bg-muted", fg: "text-muted-foreground" };
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div
+        className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full ${badge.bg} ${badge.fg}`}
+      >
+        <span className="text-[10px] font-semibold whitespace-nowrap">
+          {badge.label}
+        </span>
+        <FileLinks viewUrl={viewUrl} downloadUrl={downloadUrl} fg={badge.fg} />
+      </div>
+      {canDecide && status === "pending" && (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onApprove}
+            disabled={busy}
+            className="text-[10px] px-2 py-0.5 rounded border border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-50"
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            onClick={onResubmit}
+            disabled={busy}
+            className="text-[10px] px-2 py-0.5 rounded border border-red-600 text-red-700 hover:bg-red-50 disabled:opacity-50"
+          >
+            Resubmit
+          </button>
         </div>
       )}
     </div>

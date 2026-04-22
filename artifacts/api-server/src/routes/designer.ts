@@ -1,6 +1,10 @@
 import { Router, type IRouter } from "express";
-import { db, designerRoomLayoutsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import {
+  db,
+  designerRoomLayoutsTable,
+  designerUnitSubmissionsTable,
+} from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -63,5 +67,197 @@ router.put("/designer-rooms/:projectId", async (req, res) => {
     });
   res.json({ ok: true, projectId, rooms });
 });
+
+function subId(projectId: string, roomId: string, unitId: string) {
+  return `${projectId}__${roomId}__${unitId}`;
+}
+
+router.get("/designer-submissions/:projectId", async (req, res) => {
+  const projectId = String(req.params.projectId ?? "").trim();
+  if (!projectId) {
+    res.status(400).json({ error: "invalid projectId" });
+    return;
+  }
+  const rows = await db
+    .select({
+      id: designerUnitSubmissionsTable.id,
+      projectId: designerUnitSubmissionsTable.projectId,
+      roomId: designerUnitSubmissionsTable.roomId,
+      unitId: designerUnitSubmissionsTable.unitId,
+      fileName: designerUnitSubmissionsTable.fileName,
+      fileType: designerUnitSubmissionsTable.fileType,
+      status: designerUnitSubmissionsTable.status,
+      resubmitCount: designerUnitSubmissionsTable.resubmitCount,
+      uploadedAt: designerUnitSubmissionsTable.uploadedAt,
+      uploadedById: designerUnitSubmissionsTable.uploadedById,
+      uploadedByName: designerUnitSubmissionsTable.uploadedByName,
+      decisionAt: designerUnitSubmissionsTable.decisionAt,
+      decisionById: designerUnitSubmissionsTable.decisionById,
+      decisionByName: designerUnitSubmissionsTable.decisionByName,
+      decisionNote: designerUnitSubmissionsTable.decisionNote,
+      updatedAt: designerUnitSubmissionsTable.updatedAt,
+    })
+    .from(designerUnitSubmissionsTable)
+    .where(eq(designerUnitSubmissionsTable.projectId, projectId));
+  res.json({ projectId, submissions: rows });
+});
+
+router.get(
+  "/designer-submissions/:projectId/:roomId/:unitId/file",
+  async (req, res) => {
+    const projectId = String(req.params.projectId ?? "").trim();
+    const roomId = String(req.params.roomId ?? "").trim();
+    const unitId = String(req.params.unitId ?? "").trim();
+    if (!projectId || !roomId || !unitId) {
+      res.status(400).json({ error: "invalid ids" });
+      return;
+    }
+    const rows = await db
+      .select()
+      .from(designerUnitSubmissionsTable)
+      .where(eq(designerUnitSubmissionsTable.id, subId(projectId, roomId, unitId)))
+      .limit(1);
+    const row = rows[0];
+    if (!row || !row.fileData) {
+      res.status(404).json({ error: "no file" });
+      return;
+    }
+    const buf = Buffer.from(row.fileData, "base64");
+    res.setHeader("Content-Type", row.fileType || "application/octet-stream");
+    const disposition = req.query.download
+      ? `attachment; filename="${row.fileName ?? "file"}"`
+      : `inline; filename="${row.fileName ?? "file"}"`;
+    res.setHeader("Content-Disposition", disposition);
+    res.send(buf);
+  },
+);
+
+router.put(
+  "/designer-submissions/:projectId/:roomId/:unitId",
+  async (req, res) => {
+    const projectId = String(req.params.projectId ?? "").trim();
+    const roomId = String(req.params.roomId ?? "").trim();
+    const unitId = String(req.params.unitId ?? "").trim();
+    if (!projectId || !roomId || !unitId) {
+      res.status(400).json({ error: "invalid ids" });
+      return;
+    }
+    const body = req.body as {
+      fileName?: string;
+      fileType?: string;
+      fileData?: string;
+      uploadedById?: string;
+      uploadedByName?: string;
+    };
+    const fileName = String(body.fileName ?? "").trim();
+    const fileType = String(body.fileType ?? "").trim();
+    const fileData = String(body.fileData ?? "");
+    if (!fileName || !fileData) {
+      res.status(400).json({ error: "fileName and fileData required" });
+      return;
+    }
+    const id = subId(projectId, roomId, unitId);
+    const now = new Date();
+    await db
+      .insert(designerUnitSubmissionsTable)
+      .values({
+        id,
+        projectId,
+        roomId,
+        unitId,
+        fileName,
+        fileType,
+        fileData,
+        status: "pending",
+        resubmitCount: 0,
+        uploadedAt: now,
+        uploadedById: body.uploadedById ?? null,
+        uploadedByName: body.uploadedByName ?? null,
+        decisionAt: null,
+        decisionById: null,
+        decisionByName: null,
+        decisionNote: null,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: designerUnitSubmissionsTable.id,
+        set: {
+          fileName,
+          fileType,
+          fileData,
+          status: "pending",
+          uploadedAt: now,
+          uploadedById: body.uploadedById ?? null,
+          uploadedByName: body.uploadedByName ?? null,
+          decisionAt: null,
+          decisionById: null,
+          decisionByName: null,
+          decisionNote: null,
+          updatedAt: now,
+        },
+      });
+    res.json({ ok: true, id });
+  },
+);
+
+router.post(
+  "/designer-submissions/:projectId/:roomId/:unitId/decision",
+  async (req, res) => {
+    const projectId = String(req.params.projectId ?? "").trim();
+    const roomId = String(req.params.roomId ?? "").trim();
+    const unitId = String(req.params.unitId ?? "").trim();
+    if (!projectId || !roomId || !unitId) {
+      res.status(400).json({ error: "invalid ids" });
+      return;
+    }
+    const body = req.body as {
+      action?: "approve" | "resubmit";
+      decisionById?: string;
+      decisionByName?: string;
+      note?: string;
+    };
+    const action = body.action;
+    if (action !== "approve" && action !== "resubmit") {
+      res.status(400).json({ error: "invalid action" });
+      return;
+    }
+    const id = subId(projectId, roomId, unitId);
+    const now = new Date();
+    const newStatus = action === "approve" ? "approved" : "resubmit";
+    const updated = await db
+      .update(designerUnitSubmissionsTable)
+      .set({
+        status: newStatus,
+        resubmitCount:
+          action === "resubmit"
+            ? sql`${designerUnitSubmissionsTable.resubmitCount} + 1`
+            : designerUnitSubmissionsTable.resubmitCount,
+        decisionAt: now,
+        decisionById: body.decisionById ?? null,
+        decisionByName: body.decisionByName ?? null,
+        decisionNote: body.note ?? null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(designerUnitSubmissionsTable.id, id),
+          eq(designerUnitSubmissionsTable.status, "pending"),
+        ),
+      )
+      .returning({
+        status: designerUnitSubmissionsTable.status,
+        resubmitCount: designerUnitSubmissionsTable.resubmitCount,
+      });
+    if (updated.length === 0) {
+      res.status(400).json({ error: "no pending submission" });
+      return;
+    }
+    res.json({
+      ok: true,
+      status: updated[0].status,
+      resubmitCount: updated[0].resubmitCount,
+    });
+  },
+);
 
 export default router;

@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, jsonb, integer } from "drizzle-orm/pg-core";
 
 export type DesignerUnit = { id: string; name: string };
 export type DesignerRoom = {
@@ -15,3 +15,30 @@ export const designerRoomLayoutsTable = pgTable("designer_room_layouts", {
 
 export type DesignerRoomLayoutRow =
   typeof designerRoomLayoutsTable.$inferSelect;
+
+// Per-unit submission. id = `${projectId}__${roomId}__${unitId}`
+export const designerUnitSubmissionsTable = pgTable(
+  "designer_unit_submissions",
+  {
+    id: text("id").primaryKey(),
+    projectId: text("project_id").notNull(),
+    roomId: text("room_id").notNull(),
+    unitId: text("unit_id").notNull(),
+    fileName: text("file_name"),
+    fileType: text("file_type"),
+    fileData: text("file_data"),
+    status: text("status").notNull().default("none"),
+    resubmitCount: integer("resubmit_count").notNull().default(0),
+    uploadedAt: timestamp("uploaded_at"),
+    uploadedById: text("uploaded_by_id"),
+    uploadedByName: text("uploaded_by_name"),
+    decisionAt: timestamp("decision_at"),
+    decisionById: text("decision_by_id"),
+    decisionByName: text("decision_by_name"),
+    decisionNote: text("decision_note"),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+);
+
+export type DesignerUnitSubmissionRow =
+  typeof designerUnitSubmissionsTable.$inferSelect;
