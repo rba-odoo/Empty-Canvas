@@ -406,7 +406,11 @@ const MODULES: ModuleDef[] = [
       },
     ],
   },
-  { key: "designer", label: "Designer Module", tabs: [] },
+  {
+    key: "designer",
+    label: "Designer Module",
+    tabs: [{ key: "designer.rooms", label: "Rooms & Units" }],
+  },
   {
     key: "store",
     label: "Store Module",
@@ -2626,6 +2630,12 @@ function App() {
               )}
             </div>
           </div>
+        ) : activeModule === "designer" && activeTab1 === "designer.rooms" ? (
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+            <div className="max-w-5xl mx-auto">
+              <RoomsUnitsBuilder />
+            </div>
+          </div>
         ) : activeModule === "mobileApp" && activeTab1 === "mobileCredentials" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
@@ -4515,6 +4525,199 @@ function CredentialsTab() {
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+type DUnit = { id: string; name: string };
+type DRoom = { id: string; name: string; units: DUnit[] };
+
+function loadRooms(): DRoom[] {
+  try {
+    const raw = localStorage.getItem("xx.designerRooms");
+    if (!raw) return [];
+    const v = JSON.parse(raw);
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter(
+        (r) =>
+          r &&
+          typeof r.id === "string" &&
+          typeof r.name === "string" &&
+          Array.isArray(r.units),
+      )
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        units: r.units
+          .filter(
+            (u: unknown) =>
+              !!u &&
+              typeof (u as DUnit).id === "string" &&
+              typeof (u as DUnit).name === "string",
+          )
+          .map((u: DUnit) => ({ id: u.id, name: u.name })),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function RoomsUnitsBuilder() {
+  const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms());
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("xx.designerRooms", JSON.stringify(rooms));
+    } catch {}
+  }, [rooms]);
+
+  function addRoom() {
+    const id = `room_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setRooms((r) => [
+      ...r,
+      { id, name: `Room ${r.length + 1}`, units: [] },
+    ]);
+  }
+  function removeRoom(id: string) {
+    setRooms((r) => r.filter((x) => x.id !== id));
+  }
+  function renameRoom(id: string, name: string) {
+    setRooms((r) => r.map((x) => (x.id === id ? { ...x, name } : x)));
+  }
+  function addUnit(roomId: string) {
+    setRooms((r) =>
+      r.map((x) =>
+        x.id === roomId
+          ? {
+              ...x,
+              units: [
+                ...x.units,
+                {
+                  id: `unit_${Date.now()}_${Math.random()
+                    .toString(36)
+                    .slice(2, 7)}`,
+                  name: `Unit ${x.units.length + 1}`,
+                },
+              ],
+            }
+          : x,
+      ),
+    );
+  }
+  function removeUnit(roomId: string, unitId: string) {
+    setRooms((r) =>
+      r.map((x) =>
+        x.id === roomId
+          ? { ...x, units: x.units.filter((u) => u.id !== unitId) }
+          : x,
+      ),
+    );
+  }
+  function renameUnit(roomId: string, unitId: string, name: string) {
+    setRooms((r) =>
+      r.map((x) =>
+        x.id === roomId
+          ? {
+              ...x,
+              units: x.units.map((u) =>
+                u.id === unitId ? { ...u, name } : u,
+              ),
+            }
+          : x,
+      ),
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-base font-semibold">Rooms & Units</h2>
+          <p className="text-xs text-muted-foreground mt-1">
+            Add as many rooms as needed. Inside each room, add as many units as
+            required.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={addRoom}
+          className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background"
+        >
+          + Add Room
+        </button>
+      </div>
+
+      {rooms.length === 0 ? (
+        <div className="rounded-md border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+          No rooms yet. Click <span className="font-medium">+ Add Room</span> to
+          start.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rooms.map((room, i) => (
+            <div
+              key={room.id}
+              className="rounded-md border border-border bg-card p-4"
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] uppercase tracking-wider text-muted-foreground w-12">
+                  Room {i + 1}
+                </span>
+                <input
+                  value={room.name}
+                  onChange={(e) => renameRoom(room.id, e.target.value)}
+                  className="flex-1 h-8 px-2 rounded border border-border bg-background text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => addUnit(room.id)}
+                  className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                >
+                  + Unit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeRoom(room.id)}
+                  className="text-[11px] px-2 py-1 rounded border border-red-500 text-red-600 hover:bg-red-50"
+                >
+                  Delete Room
+                </button>
+              </div>
+
+              {room.units.length === 0 ? (
+                <div className="mt-3 ml-14 text-[11px] text-muted-foreground">
+                  No units. Click + Unit.
+                </div>
+              ) : (
+                <div className="mt-3 ml-14 space-y-2">
+                  {room.units.map((u, j) => (
+                    <div key={u.id} className="flex items-center gap-2">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground w-12">
+                        Unit {j + 1}
+                      </span>
+                      <input
+                        value={u.name}
+                        onChange={(e) =>
+                          renameUnit(room.id, u.id, e.target.value)
+                        }
+                        className="flex-1 h-7 px-2 rounded border border-border bg-background text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeUnit(room.id, u.id)}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
