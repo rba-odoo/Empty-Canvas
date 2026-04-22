@@ -2665,39 +2665,6 @@ function App() {
         </aside>
       )}
 
-      {/* Tabs column 3 — designer Status: Pending / Approved */}
-      {activeModule === "designer" && designerSubtab === "status" && (
-        <aside className="w-44 shrink-0 border-r border-border flex flex-col">
-          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-            Status
-          </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {(
-              [
-                { key: "pending", label: "Pending" },
-                { key: "approved", label: "Approved" },
-              ] as { key: "pending" | "approved"; label: string }[]
-            ).map((t) => {
-              const active = designerStatusTab === t.key;
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => setDesignerStatusTab(t.key)}
-                  className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
-                    active
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border hover:bg-muted"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
-          </div>
-        </aside>
-      )}
-
       {/* Tabs column 2 */}
       {activeModule !== "designer" && activeModuleDef && activeTab1Def && (activeTab1Def.subtabs ?? []).length > 0 && (
         <aside className="w-44 shrink-0 border-r border-border flex flex-col">
@@ -2806,16 +2773,50 @@ function App() {
                 <div className="text-xs text-muted-foreground">
                   Summary — coming soon.
                 </div>
-              ) : !designerProjectId ? (
-                <div className="text-xs text-muted-foreground">
-                  Select a project from the left to continue.
-                </div>
               ) : (
-                <RoomsUnitsForProject
-                  project={designerActiveProject}
-                  projectId={designerProjectId}
-                  onBack={() => setDesignerProjectId(null)}
-                />
+                <div className="space-y-4">
+                  <div className="flex items-center gap-1 border-b border-border">
+                    {(
+                      [
+                        { key: "pending", label: "Pending" },
+                        { key: "approved", label: "Approved" },
+                      ] as { key: "pending" | "approved"; label: string }[]
+                    ).map((t) => {
+                      const active = designerStatusTab === t.key;
+                      return (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setDesignerStatusTab(t.key)}
+                          className={`px-3 py-2 text-xs -mb-px border-b-2 ${
+                            active
+                              ? "border-foreground text-foreground"
+                              : "border-transparent text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {designerStatusTab === "pending" ? (
+                    !designerProjectId ? (
+                      <div className="text-xs text-muted-foreground">
+                        Select a project from the left to continue.
+                      </div>
+                    ) : (
+                      <RoomsUnitsForProject
+                        project={designerActiveProject}
+                        projectId={designerProjectId}
+                        onBack={() => setDesignerProjectId(null)}
+                      />
+                    )
+                  ) : (
+                    <div className="text-xs text-muted-foreground py-6">
+                      No approved items.
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </div>
