@@ -4923,6 +4923,8 @@ function RoomsUnitsBuilder() {
               phase: String(r?.phase ?? ""),
               blockNo: String(r?.blockNo ?? ""),
               flatNo: String(r?.flatNo ?? ""),
+              designer: String(r?.designer ?? ""),
+              principalDesigner: String(r?.principalDesigner ?? ""),
             }))
           : [];
         setProjects(list.filter((p) => p.id));
