@@ -4579,12 +4579,15 @@ function loadRooms(projectId: string): DRoom[] {
   }
 }
 
+type DesignerSubTab = "pending" | "approved" | "summary";
+
 function RoomsUnitsBuilder() {
   const [projects, setProjects] = useState<DesignerProject[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     null,
   );
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [subTab, setSubTab] = useState<DesignerSubTab>("pending");
 
   useEffect(() => {
     let cancelled = false;
@@ -4678,6 +4681,39 @@ function RoomsUnitsBuilder() {
           })}
         </ul>
       )}
+
+      <div className="pt-4 border-t border-border">
+        <div className="flex items-center gap-1 border-b border-border">
+          {(
+            [
+              { key: "pending", label: "Pending" },
+              { key: "approved", label: "Approved" },
+              { key: "summary", label: "Summary" },
+            ] as { key: DesignerSubTab; label: string }[]
+          ).map((t) => {
+            const active = subTab === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setSubTab(t.key)}
+                className={`px-3 py-2 text-xs -mb-px border-b-2 ${
+                  active
+                    ? "border-foreground text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="py-6 text-xs text-muted-foreground">
+          {subTab === "pending" && <div>No pending items.</div>}
+          {subTab === "approved" && <div>No approved items.</div>}
+          {subTab === "summary" && <div>No summary available.</div>}
+        </div>
+      </div>
     </div>
   );
 }
