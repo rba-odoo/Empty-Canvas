@@ -43,10 +43,15 @@ router.get("/designer-projects-no-upload-counts", async (_req, res) => {
       projectId: designerUnitSubmissionsTable.projectId,
       roomId: designerUnitSubmissionsTable.roomId,
       unitId: designerUnitSubmissionsTable.unitId,
+      fileName: designerUnitSubmissionsTable.fileName,
+      status: designerUnitSubmissionsTable.status,
     })
     .from(designerUnitSubmissionsTable);
   const submittedByProject = new Map<string, Set<string>>();
   for (const s of subs) {
+    // A unit only counts as "submitted" if it currently has a file
+    // (status === 'resubmit' clears the file, so it returns to "no upload")
+    if (!s.fileName || s.status === "resubmit") continue;
     if (!submittedByProject.has(s.projectId)) {
       submittedByProject.set(s.projectId, new Set());
     }
@@ -257,14 +262,25 @@ router.post(
     const id = subId(projectId, roomId, unitId);
     const now = new Date();
     const newStatus = action === "approve" ? "approved" : "resubmit";
+    const isResubmit = action === "resubmit";
     const updated = await db
       .update(designerUnitSubmissionsTable)
       .set({
         status: newStatus,
-        resubmitCount:
-          action === "resubmit"
-            ? sql`${designerUnitSubmissionsTable.resubmitCount} + 1`
-            : designerUnitSubmissionsTable.resubmitCount,
+        resubmitCount: isResubmit
+          ? sql`${designerUnitSubmissionsTable.resubmitCount} + 1`
+          : designerUnitSubmissionsTable.resubmitCount,
+        // On resubmit, clear the file so the unit returns to "no upload" state
+        fileName: isResubmit ? "" : designerUnitSubmissionsTable.fileName,
+        fileType: isResubmit ? "" : designerUnitSubmissionsTable.fileType,
+        fileData: isResubmit ? "" : designerUnitSubmissionsTable.fileData,
+        uploadedAt: isResubmit ? null : designerUnitSubmissionsTable.uploadedAt,
+        uploadedById: isResubmit
+          ? null
+          : designerUnitSubmissionsTable.uploadedById,
+        uploadedByName: isResubmit
+          ? null
+          : designerUnitSubmissionsTable.uploadedByName,
         decisionAt: now,
         decisionById: body.decisionById ?? null,
         decisionByName: body.decisionByName ?? null,
