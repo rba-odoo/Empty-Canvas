@@ -6207,7 +6207,7 @@ function PrincipalStatusCell({
         </span>
         <FileLinks viewUrl={viewUrl} downloadUrl={downloadUrl} fg={badge.fg} />
       </div>
-      {canDecide && status === "pending" && !showForm && (
+      {canDecide && status === "pending" && (
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -6227,61 +6227,133 @@ function PrincipalStatusCell({
           </button>
         </div>
       )}
-      {canDecide && status === "pending" && showForm && (
-        <div className="w-full max-w-[220px] flex flex-col gap-1 border border-border rounded p-1.5 bg-background">
-          <div className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground">
-            {showForm === "approve" ? "Approve" : "Resubmit"} — add remarks/file
-          </div>
-          <textarea
-            value={remarks}
-            onChange={(e) => setRemarks(e.target.value)}
-            placeholder="Remarks (optional)"
-            rows={2}
-            className="text-[10px] border border-border rounded px-1.5 py-1 resize-none"
-          />
-          <label className="text-[10px] cursor-pointer border border-dashed border-border rounded px-1.5 py-1 text-center hover:bg-muted">
-            {reviewFile ? (
-              <span className="truncate" title={reviewFile.name}>
-                📎 {reviewFile.name}
-              </span>
-            ) : (
-              "Attach file (PDF / image / CAD)"
-            )}
-            <input
-              type="file"
-              className="hidden"
-              accept=".pdf,image/*,.dwg,.dxf,.dwf,.step,.stp,.iges,.igs,.skp,.3ds,.obj,.stl"
-              onChange={onPickFile}
-            />
-          </label>
-          {fileError && (
-            <div className="text-[9px] text-red-600">{fileError}</div>
-          )}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={submit}
-              disabled={busy}
-              className={`flex-1 text-[10px] px-2 py-0.5 rounded text-white disabled:opacity-50 ${
-                showForm === "approve"
-                  ? "bg-green-600 hover:bg-green-700"
-                  : "bg-red-600 hover:bg-red-700"
-              }`}
-            >
-              {busy
-                ? "…"
-                : showForm === "approve"
-                  ? "Confirm Approve"
-                  : "Confirm Resubmit"}
-            </button>
-            <button
-              type="button"
-              onClick={reset}
-              disabled={busy}
-              className="text-[10px] px-2 py-0.5 rounded border border-border hover:bg-muted disabled:opacity-50"
-            >
-              Cancel
-            </button>
+      {showForm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) reset();
+          }}
+        >
+          <div className="w-full max-w-2xl bg-background rounded-lg border border-border shadow-xl flex flex-col max-h-[90vh]">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-xs font-bold uppercase tracking-wide px-2 py-0.5 rounded ${
+                    showForm === "approve"
+                      ? "bg-green-100 text-green-800"
+                      : "bg-red-100 text-red-800"
+                  }`}
+                >
+                  {showForm === "approve" ? "Approve" : "Resubmit"}
+                </span>
+                <h2 className="text-sm font-semibold">
+                  Add review remarks &amp; reference file
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={reset}
+                disabled={busy}
+                className="text-muted-foreground hover:text-foreground text-lg leading-none disabled:opacity-50"
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-foreground">
+                  Remarks {showForm === "resubmit" ? "" : "(optional)"}
+                </label>
+                <textarea
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder={
+                    showForm === "approve"
+                      ? "Any notes for the designer (optional)…"
+                      : "Explain what needs to change so the designer can revise…"
+                  }
+                  rows={6}
+                  autoFocus
+                  className="text-sm border border-border rounded-md px-3 py-2 resize-y min-h-[120px] focus:outline-none focus:ring-2 focus:ring-foreground/20"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-foreground">
+                  Reference file (optional) — PDF, image, or CAD
+                </label>
+                <label className="cursor-pointer border-2 border-dashed border-border rounded-md px-4 py-6 text-center hover:bg-muted/50 transition-colors">
+                  {reviewFile ? (
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-2xl">📎</span>
+                      <span
+                        className="text-sm font-medium truncate max-w-full"
+                        title={reviewFile.name}
+                      >
+                        {reviewFile.name}
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        Click to choose a different file
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1">
+                      <span className="text-2xl">⬆</span>
+                      <span className="text-sm text-muted-foreground">
+                        Click to attach a file
+                      </span>
+                      <span className="text-[11px] text-muted-foreground">
+                        PDF, JPG/PNG, DWG/DXF/DWF, STEP/IGES, SKP, OBJ/STL · max 10MB
+                      </span>
+                    </div>
+                  )}
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,image/*,.dwg,.dxf,.dwf,.step,.stp,.iges,.igs,.skp,.3ds,.obj,.stl"
+                    onChange={onPickFile}
+                  />
+                </label>
+                {reviewFile && (
+                  <button
+                    type="button"
+                    onClick={() => setReviewFile(null)}
+                    className="self-start text-[11px] text-muted-foreground hover:text-foreground underline"
+                  >
+                    Remove file
+                  </button>
+                )}
+                {fileError && (
+                  <div className="text-xs text-red-600">{fileError}</div>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-border">
+              <button
+                type="button"
+                onClick={reset}
+                disabled={busy}
+                className="text-sm px-4 py-2 rounded-md border border-border hover:bg-muted disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={submit}
+                disabled={busy}
+                className={`text-sm px-4 py-2 rounded-md text-white font-medium disabled:opacity-50 ${
+                  showForm === "approve"
+                    ? "bg-green-600 hover:bg-green-700"
+                    : "bg-red-600 hover:bg-red-700"
+                }`}
+              >
+                {busy
+                  ? "Saving…"
+                  : showForm === "approve"
+                    ? "Confirm Approve"
+                    : "Confirm Resubmit"}
+              </button>
+            </div>
           </div>
         </div>
       )}
