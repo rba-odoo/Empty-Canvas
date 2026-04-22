@@ -2844,6 +2844,14 @@ function App() {
                     project={designerActiveProject}
                     projectId={designerProjectId}
                     sessionUser={sessionUser}
+                    onCountsChanged={() => {
+                      fetch(`${API_BASE}designer-projects-no-upload-counts`)
+                        .then((r) => (r.ok ? r.json() : { counts: {} }))
+                        .then((d) =>
+                          setDesignerNoUploadCounts(d?.counts ?? {}),
+                        )
+                        .catch(() => {});
+                    }}
                     onBack={() => {
                       setDesignerProjectId(null);
                       setDesignerProjectView("units");
@@ -5295,12 +5303,14 @@ function DesignerProjectUnitsTable({
   sessionUser,
   onBack,
   onManageRooms,
+  onCountsChanged,
 }: {
   project: DesignerProject | null;
   projectId: string;
   sessionUser: SessionUser | null;
   onBack: () => void;
   onManageRooms: () => void;
+  onCountsChanged?: () => void;
 }) {
   const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms(projectId));
   const [hydrated, setHydrated] = useState(false);
@@ -5403,6 +5413,7 @@ function DesignerProjectUnitsTable({
       );
       if (!r.ok) throw new Error(String(r.status));
       await loadSubmissions();
+      onCountsChanged?.();
     } catch {
       // ignore
     } finally {
@@ -5435,6 +5446,7 @@ function DesignerProjectUnitsTable({
       );
       if (!r.ok) throw new Error(String(r.status));
       await loadSubmissions();
+      onCountsChanged?.();
     } catch {
       // ignore
     } finally {
