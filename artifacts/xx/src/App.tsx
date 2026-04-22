@@ -724,6 +724,9 @@ function App() {
   const [designerPmMasters, setDesignerPmMasters] = useState<
     { kind: string; name: string; code: string }[]
   >([]);
+  const [designerProjectView, setDesignerProjectView] = useState<
+    "units" | "rooms"
+  >("units");
   const [designerProjectId, setDesignerProjectId] = useState<string | null>(
     null,
   );
@@ -2620,7 +2623,10 @@ function App() {
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => setDesignerProjectId(p.id)}
+                        onClick={() => {
+                          setDesignerProjectId(p.id);
+                          setDesignerProjectView("units");
+                        }}
                         className={`w-full text-left px-2 py-1.5 rounded-md border transition-colors flex flex-col gap-0.5 ${
                           active
                             ? "border-foreground bg-foreground text-background"
@@ -2776,11 +2782,23 @@ function App() {
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
               {designerProjectId ? (
-                <RoomsUnitsForProject
-                  project={designerActiveProject}
-                  projectId={designerProjectId}
-                  onBack={() => setDesignerProjectId(null)}
-                />
+                designerProjectView === "rooms" ? (
+                  <RoomsUnitsForProject
+                    project={designerActiveProject}
+                    projectId={designerProjectId}
+                    onBack={() => setDesignerProjectView("units")}
+                  />
+                ) : (
+                  <DesignerProjectUnitsTable
+                    project={designerActiveProject}
+                    projectId={designerProjectId}
+                    onBack={() => {
+                      setDesignerProjectId(null);
+                      setDesignerProjectView("units");
+                    }}
+                    onManageRooms={() => setDesignerProjectView("rooms")}
+                  />
+                )
               ) : designerSubtab === "summary" ? (
                 <div className="text-xs text-muted-foreground">
                   Summary — coming soon.
@@ -5144,6 +5162,245 @@ function RoomsUnitsForProject({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+function DesignerProjectUnitsTable({
+  project,
+  projectId,
+  onBack,
+  onManageRooms,
+}: {
+  project: DesignerProject | null;
+  projectId: string;
+  onBack: () => void;
+  onManageRooms: () => void;
+}) {
+  const [rooms, setRooms] = useState<DRoom[]>(() => loadRooms(projectId));
+  const [hydrated, setHydrated] = useState(false);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    setHydrated(false);
+    fetch(`${API_BASE}designer-rooms/${encodeURIComponent(projectId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data && Array.isArray(data.rooms)) {
+          setRooms(data.rooms as DRoom[]);
+        }
+        setHydrated(true);
+      })
+      .catch(() => {
+        if (!cancelled) setHydrated(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  const clientName = project
+    ? `${project.clientFirstName} ${project.clientLastName}`.trim() ||
+      "(unnamed client)"
+    : "Project";
+  const meta = project
+    ? [project.type, project.bhk, project.location].filter(Boolean).join(" · ")
+    : "";
+
+  const rows: { key: string; room: string; unit: string }[] = [];
+  for (const r of rooms) {
+    if (!r.units || r.units.length === 0) continue;
+    for (const u of r.units) {
+      rows.push({
+        key: `${r.id}__${u.id}`,
+        room: r.name,
+        unit: u.name,
+      });
+    }
+  }
+
+  const allChecked =
+    rows.length > 0 && rows.every((row) => selected[row.key]);
+
+  function toggleAll() {
+    if (allChecked) {
+      setSelected({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const r of rows) next[r.key] = true;
+      setSelected(next);
+    }
+  }
+
+  const statusColumns: {
+    key: string;
+    label: string;
+    tone: "red" | "blue";
+  }[] = [
+    { key: "designer", label: "Designer Status", tone: "red" },
+    { key: "principal", label: "Principal Designer Status", tone: "blue" },
+    { key: "client", label: "Client Approval Status", tone: "blue" },
+    { key: "gfe", label: "GFE Status", tone: "blue" },
+    { key: "estimation", label: "Send To Estimation Status", tone: "blue" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-[11px] text-muted-foreground hover:text-foreground"
+      >
+        ◂ Back to projects
+      </button>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold truncate">{clientName}</h2>
+          {meta && (
+            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+              {meta}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onManageRooms}
+          className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0"
+        >
+          Manage Rooms & Units
+        </button>
+      </div>
+
+      {!hydrated ? (
+        <div className="text-xs text-muted-foreground py-6">Loading…</div>
+      ) : rows.length === 0 ? (
+        <div className="rounded-md border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+          No units yet. Click <span className="font-medium">Manage Rooms &amp; Units</span> to add some.
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-md border border-border">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr className="bg-muted/40 text-left">
+                <th className="px-3 py-2 w-10">
+                  <input
+                    type="checkbox"
+                    checked={allChecked}
+                    onChange={toggleAll}
+                    className="h-3.5 w-3.5"
+                  />
+                </th>
+                <th className="px-3 py-2 font-medium">Room</th>
+                <th className="px-3 py-2 font-medium">Unit</th>
+                <th className="px-3 py-2 font-medium text-center">
+                  Rejected Count
+                </th>
+                <th className="px-3 py-2 font-medium text-center">
+                  Redesign Count
+                </th>
+                {statusColumns.map((c) => (
+                  <th
+                    key={c.key}
+                    className="px-3 py-2 font-medium text-center whitespace-nowrap"
+                  >
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr
+                  key={row.key}
+                  className="border-t border-border hover:bg-muted/20"
+                >
+                  <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={!!selected[row.key]}
+                      onChange={(e) =>
+                        setSelected((s) => ({
+                          ...s,
+                          [row.key]: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5"
+                    />
+                  </td>
+                  <td className="px-3 py-2 uppercase tracking-wide text-[11px] font-medium whitespace-nowrap">
+                    {row.room}
+                  </td>
+                  <td className="px-3 py-2 uppercase tracking-wide text-[11px] whitespace-nowrap">
+                    {row.unit}
+                  </td>
+                  <td className="px-3 py-2 text-center">0</td>
+                  <td className="px-3 py-2 text-center">0</td>
+                  {statusColumns.map((c) => (
+                    <td key={c.key} className="px-3 py-2">
+                      <StatusPill tone={c.tone} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusPill({ tone }: { tone: "red" | "blue" }) {
+  const bg = tone === "red" ? "bg-red-50" : "bg-blue-50";
+  const fg = tone === "red" ? "text-red-600" : "text-blue-600";
+  return (
+    <div
+      className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full ${bg} ${fg}`}
+    >
+      <span className="text-[11px] font-semibold">P</span>
+      <button
+        type="button"
+        title="View"
+        className="hover:opacity-70"
+        onClick={(e) => e.preventDefault()}
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        title="Download"
+        className="hover:opacity-70"
+        onClick={(e) => e.preventDefault()}
+      >
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+      </button>
     </div>
   );
 }
