@@ -409,7 +409,7 @@ const MODULES: ModuleDef[] = [
   {
     key: "designer",
     label: "Designer Module",
-    tabs: [{ key: "designer.rooms", label: "Rooms & Units" }],
+    tabs: [{ key: "designer.rooms", label: "Projects" }],
   },
   {
     key: "store",
