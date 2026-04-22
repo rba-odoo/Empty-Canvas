@@ -736,6 +736,28 @@ function App() {
   const [designerStatusTab, setDesignerStatusTab] = useState<
     "pending" | "approved"
   >("pending");
+  const [designerNoUploadCounts, setDesignerNoUploadCounts] = useState<
+    Record<string, { total: number; noUpload: number }>
+  >({});
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => {
+      fetch(`${API_BASE}designer-projects-no-upload-counts`)
+        .then((r) => (r.ok ? r.json() : { counts: {} }))
+        .then((d) => {
+          if (cancelled) return;
+          setDesignerNoUploadCounts(d?.counts ?? {});
+        })
+        .catch(() => {});
+    };
+    load();
+    const t = window.setInterval(load, 10000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -2619,6 +2641,9 @@ function App() {
                       `${p.clientFirstName} ${p.clientLastName}`.trim() ||
                       "(unnamed)";
                     const active = designerProjectId === p.id;
+                    const cnt = designerNoUploadCounts[p.id];
+                    const noUpload = cnt?.noUpload ?? 0;
+                    const total = cnt?.total ?? 0;
                     return (
                       <button
                         key={p.id}
@@ -2633,8 +2658,34 @@ function App() {
                             : "border-border hover:bg-muted"
                         }`}
                       >
-                        <span className="text-xs font-mono truncate">
-                          {code}
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-xs font-mono truncate flex-1 min-w-0">
+                            {code}
+                          </span>
+                          {total > 0 && noUpload > 0 && (
+                            <span
+                              title={`${noUpload} of ${total} units have no designer upload`}
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                active
+                                  ? "bg-red-200 text-red-900"
+                                  : "bg-red-500 text-white"
+                              }`}
+                            >
+                              {noUpload}
+                            </span>
+                          )}
+                          {total > 0 && noUpload === 0 && (
+                            <span
+                              title="All units uploaded"
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                active
+                                  ? "bg-green-200 text-green-900"
+                                  : "bg-green-600 text-white"
+                              }`}
+                            >
+                              ✓
+                            </span>
+                          )}
                         </span>
                         <span
                           className={`text-[10px] truncate ${
