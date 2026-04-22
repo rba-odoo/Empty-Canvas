@@ -501,10 +501,216 @@ const MASTERS_GROUPS: MastersGroup[] = [
   },
 ];
 
+type SessionUser = {
+  id: string;
+  username: string;
+  name: string;
+  designation: string;
+  role: "designer" | "principalDesigner";
+};
+type AccessMode = "designer" | "public";
+
+function isPrincipalDesignation(d: string) {
+  return /principal\s*designer/i.test(d);
+}
+function isDesignerDesignation(d: string) {
+  return /designer/i.test(d);
+}
+
+function AccessGate({
+  onPublic,
+  onLoginSuccess,
+}: {
+  onPublic: () => void;
+  onLoginSuccess: (u: SessionUser) => void;
+}) {
+  const [mode, setMode] = useState<"choose" | "login">("choose");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (!username.trim() || !password) {
+      setError("Username and password required");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}mobile-login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+        }),
+      });
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        user?: {
+          id: string;
+          username: string;
+          employee?: { id: string; name: string; designation: string } | null;
+        };
+      };
+      if (!res.ok || !j.ok || !j.user) {
+        throw new Error(j.error || "Invalid credentials");
+      }
+      const emp = j.user.employee;
+      if (!emp || !isDesignerDesignation(emp.designation)) {
+        throw new Error(
+          "This account is not a Designer or Principal Designer.",
+        );
+      }
+      const role: SessionUser["role"] = isPrincipalDesignation(emp.designation)
+        ? "principalDesigner"
+        : "designer";
+      onLoginSuccess({
+        id: j.user.id,
+        username: j.user.username,
+        name: emp.name,
+        designation: emp.designation,
+        role,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="h-screen w-full bg-background text-foreground flex items-center justify-center px-4">
+      <div className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-sm">
+        <h1 className="text-lg font-semibold tracking-wide">XX</h1>
+        <p className="text-xs text-muted-foreground mt-1">
+          Sign in as a Designer or Principal Designer to access the Designer and
+          Project Management modules. Other modules are open without sign-in.
+        </p>
+        {mode === "choose" ? (
+          <div className="mt-5 space-y-2">
+            <button
+              type="button"
+              onClick={() => setMode("login")}
+              className="w-full text-sm px-3 py-2 rounded-md border border-foreground bg-foreground text-background"
+            >
+              Designer Login
+            </button>
+            <button
+              type="button"
+              onClick={onPublic}
+              className="w-full text-sm px-3 py-2 rounded-md border border-border hover:bg-muted"
+            >
+              Continue without login
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="mt-5 space-y-3">
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+                Username
+              </label>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                className="w-full h-9 px-2 rounded border border-border bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                className="w-full h-9 px-2 rounded border border-border bg-background text-sm"
+              />
+            </div>
+            {error && (
+              <div className="text-[11px] text-red-600">{error}</div>
+            )}
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 text-sm px-3 py-2 rounded-md border border-foreground bg-foreground text-background disabled:opacity-50"
+              >
+                {loading ? "Signing in…" : "Sign in"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("choose");
+                  setError(null);
+                }}
+                className="text-sm px-3 py-2 rounded-md border border-border hover:bg-muted"
+              >
+                Back
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [screen, setScreen] = useState<Screen>("design");
   const [mastersTab, setMastersTab] = useState<MastersTab>("types");
+  const [accessMode, setAccessMode] = useState<AccessMode | null>(() => {
+    try {
+      const m = localStorage.getItem("xx.accessMode");
+      return m === "designer" || m === "public" ? m : null;
+    } catch {
+      return null;
+    }
+  });
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(() => {
+    try {
+      const raw = localStorage.getItem("xx.sessionUser");
+      if (!raw) return null;
+      const u = JSON.parse(raw);
+      if (
+        u &&
+        typeof u.id === "string" &&
+        typeof u.username === "string" &&
+        (u.role === "designer" || u.role === "principalDesigner")
+      ) {
+        return u as SessionUser;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (accessMode) localStorage.setItem("xx.accessMode", accessMode);
+      else localStorage.removeItem("xx.accessMode");
+    } catch {}
+  }, [accessMode]);
+  useEffect(() => {
+    try {
+      if (sessionUser)
+        localStorage.setItem("xx.sessionUser", JSON.stringify(sessionUser));
+      else localStorage.removeItem("xx.sessionUser");
+    } catch {}
+  }, [sessionUser]);
+  function signOut() {
+    setSessionUser(null);
+    setAccessMode(null);
+    setActiveModule(null);
+    setActiveTab1(null);
+    setActiveTab2(null);
+  }
   const [activeModule, setActiveModule] = useState<ModuleKey | null>(null);
   const [activeTab1, setActiveTab1] = useState<string | null>(null);
   const [activeTab2, setActiveTab2] = useState<string | null>(null);
@@ -1342,7 +1548,24 @@ function App() {
     setShapes((prev) => prev.filter((s) => s.id !== id));
   }
 
-  const activeModuleDef = MODULES.find((m) => m.key === activeModule) ?? null;
+  const visibleModules: ModuleDef[] = (() => {
+    if (accessMode === "designer") {
+      return MODULES.filter((m) => m.key === "designer" || m.key === "pm").map(
+        (m) => {
+          if (m.key !== "pm") return m;
+          if (sessionUser && sessionUser.role === "principalDesigner") return m;
+          // Designer (non-principal) cannot see PM Masters tab
+          return { ...m, tabs: m.tabs.filter((t) => t.key !== "pm.masters") };
+        },
+      );
+    }
+    if (accessMode === "public") {
+      return MODULES.filter((m) => m.key !== "designer" && m.key !== "pm");
+    }
+    return MODULES;
+  })();
+  const activeModuleDef =
+    visibleModules.find((m) => m.key === activeModule) ?? null;
   const activeTab1Def =
     activeModuleDef?.tabs.find((t) => t.key === activeTab1) ?? null;
 
@@ -2189,6 +2412,18 @@ function App() {
       </div>
   );
 
+  if (accessMode === null) {
+    return (
+      <AccessGate
+        onPublic={() => setAccessMode("public")}
+        onLoginSuccess={(u) => {
+          setSessionUser(u);
+          setAccessMode("designer");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="h-screen w-full bg-background text-foreground flex overflow-hidden">
       {/* Modules column */}
@@ -2198,9 +2433,29 @@ function App() {
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground mt-0.5">
             Modules
           </div>
+          {accessMode === "designer" && sessionUser && (
+            <div className="mt-2 text-[10px] text-muted-foreground leading-snug">
+              <div className="font-medium text-foreground truncate">
+                {sessionUser.name}
+              </div>
+              <div className="truncate">{sessionUser.designation}</div>
+            </div>
+          )}
+          {accessMode === "public" && (
+            <div className="mt-2 text-[10px] text-muted-foreground">
+              Public view
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={signOut}
+            className="mt-2 w-full text-[10px] px-2 py-1 rounded border border-border hover:bg-muted"
+          >
+            {accessMode === "designer" ? "Sign out" : "Switch view"}
+          </button>
         </div>
         <nav className="flex-1 overflow-y-auto p-2 space-y-1">
-          {MODULES.map((m) => (
+          {visibleModules.map((m) => (
             <button
               key={m.key}
               type="button"
