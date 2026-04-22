@@ -5603,16 +5603,16 @@ function DesignerProjectUnitsTable({
     }
   }
 
+  const isDesignerRole = sessionUser?.role === "designer";
+  const isPrincipalRole = sessionUser?.role === "principalDesigner";
   const otherStatusColumns: {
     key: string;
     label: string;
     tone: "red" | "blue";
-  }[] = [
-    { key: "client", label: "Client Approval Status", tone: "blue" },
-  ];
+  }[] = isPrincipalRole
+    ? [{ key: "client", label: "Client Approval Status", tone: "blue" }]
+    : [];
   const totalStatusCols = 2 + otherStatusColumns.length;
-  const isDesignerRole = sessionUser?.role === "designer";
-  const isPrincipalRole = sessionUser?.role === "principalDesigner";
 
   return (
     <div className="space-y-4">
