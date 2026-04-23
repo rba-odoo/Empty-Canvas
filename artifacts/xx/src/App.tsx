@@ -459,6 +459,7 @@ const MODULES: ModuleDef[] = [
           { key: "employees", label: "Employee Master" },
           { key: "designations", label: "Designation" },
           { key: "designerCredentials", label: "Designer Credentials" },
+          { key: "siteEngineerCredentials", label: "Site Engineer Credentials" },
           { key: "drawingTemplate", label: "Drawing Template" },
         ],
       },
@@ -482,6 +483,7 @@ type MastersTab =
   | "employees"
   | "designations"
   | "designerCredentials"
+  | "siteEngineerCredentials"
   | "approvalFlow";
 
 type MastersGroup = {
@@ -2949,6 +2951,12 @@ function App() {
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
               <div className="max-w-5xl mx-auto">
                 <DesignerCredentialsTab />
+              </div>
+            </div>
+          ) : activeTab2 === "siteEngineerCredentials" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <SiteEngineerCredentialsTab />
               </div>
             </div>
           ) : activeTab2 === "drawingTemplate" &&
@@ -6886,7 +6894,35 @@ function StatusPill({ tone }: { tone: "red" | "blue" }) {
   );
 }
 
-function DesignerCredentialsTab() {
+function SiteEngineerCredentialsTab() {
+  return (
+    <DesignerCredentialsTab
+      designationKeyword="site engineer"
+      title="Site Engineer Credentials"
+      description='Set a login username and password for each employee whose designation contains "Site Engineer". These credentials are used to access the Site Engineer app.'
+      roleNoun="site engineers"
+      columnLabel="Site Engineer"
+      moduleNoun="Site Engineer app"
+    />
+  );
+}
+
+function DesignerCredentialsTab({
+  designationKeyword = "designer",
+  title = "Designer Credentials",
+  description = 'Set a login username and password for each employee whose designation contains "Designer". These credentials are used to access the Designer module.',
+  roleNoun = "designers",
+  columnLabel = "Designer",
+  moduleNoun = "Designer module",
+}: {
+  designationKeyword?: string;
+  title?: string;
+  description?: string;
+  roleNoun?: string;
+  columnLabel?: string;
+  moduleNoun?: string;
+} = {}) {
+  void moduleNoun;
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [creds, setCreds] = useState<Record<string, EmpCred>>({});
   const [showPw, setShowPw] = useState<Record<string, boolean>>({});
@@ -6898,7 +6934,7 @@ function DesignerCredentialsTab() {
     ]);
     const all = Array.isArray(empRes) ? (empRes as Employee[]) : [];
     const designers = all.filter((e) =>
-      (e.designation || "").toLowerCase().includes("designer"),
+      (e.designation || "").toLowerCase().includes(designationKeyword),
     );
     const users = Array.isArray(credRes)
       ? (credRes as (MobileUser & { employeeId?: string })[])
@@ -6995,18 +7031,14 @@ function DesignerCredentialsTab() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-base font-semibold">Designer Credentials</h2>
-        <p className="text-xs text-muted-foreground mt-1">
-          Set a login username and password for each employee whose designation
-          contains "Designer". These credentials are used to access the Designer
-          module.
-        </p>
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-xs text-muted-foreground mt-1">{description}</p>
       </div>
       <div className="border border-border rounded-md overflow-x-auto">
         <table className="w-full text-sm min-w-[820px]">
           <thead className="bg-muted">
             <tr>
-              <th className="text-left px-3 py-2 font-medium">Designer</th>
+              <th className="text-left px-3 py-2 font-medium">{columnLabel}</th>
               <th className="text-left px-3 py-2 font-medium">Designation</th>
               <th className="text-left px-3 py-2 font-medium">Username</th>
               <th className="text-left px-3 py-2 font-medium">Password</th>
@@ -7020,7 +7052,7 @@ function DesignerCredentialsTab() {
                   colSpan={5}
                   className="px-3 py-6 text-center text-muted-foreground text-xs"
                 >
-                  No designers yet. Add employees with a "Designer" designation
+                  No {roleNoun} yet. Add employees with a matching designation
                   in Masters → Employee Master.
                 </td>
               </tr>

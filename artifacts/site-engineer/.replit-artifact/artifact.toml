@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/site-engineer/"
+title = "Site Engineer"
+version = "1.0.0"
+id = "artifacts/site-engineer"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/site-engineer/" ]
+localPort = 18967
+
+[services.development]
+run = "pnpm --filter @workspace/site-engineer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/site-engineer", "run", "build" ]
+publicDir = "artifacts/site-engineer/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18967"
+BASE_PATH = "/site-engineer/"
