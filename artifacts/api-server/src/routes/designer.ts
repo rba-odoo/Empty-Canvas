@@ -932,6 +932,9 @@ router.get(
         date: sub.clientApprovalAt
           ? new Date(sub.clientApprovalAt).toLocaleDateString("en-GB")
           : dateStr,
+        submission_date: sub.uploadedAt
+          ? new Date(sub.uploadedAt).toLocaleDateString("en-GB")
+          : "",
         revision_no: `R${sub.resubmitCount ?? 0}`,
         resubmit_count: String(sub.resubmitCount ?? 0),
         scale: "N.T.S",

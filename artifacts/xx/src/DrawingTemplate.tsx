@@ -36,6 +36,7 @@ const FIELD_TYPES: { key: string; label: string; isImage?: boolean }[] = [
   { key: "design_by", label: "Designed By" },
   { key: "email", label: "Designer Email" },
   { key: "date", label: "Date" },
+  { key: "submission_date", label: "Designer Submission Date" },
   { key: "revision_no", label: "Revision No" },
   { key: "resubmit_count", label: "Resubmit Count" },
   { key: "scale", label: "Scale" },
