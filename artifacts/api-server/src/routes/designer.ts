@@ -715,6 +715,46 @@ router.put("/drawing-template/:userId/fields", async (req, res) => {
   res.json({ ok: true });
 });
 
+router.post("/drawing-template/:userId/rotate", async (req, res) => {
+  try {
+    const userId = String(req.params.userId);
+    const turns = Math.max(
+      1,
+      Math.min(3, Number((req.query.turns as string) ?? 1) || 1),
+    );
+    const rows = await db
+      .select()
+      .from(designerDrawingTemplatesTable)
+      .where(eq(designerDrawingTemplatesTable.userId, userId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) {
+      res.status(404).json({ error: "No template uploaded" });
+      return;
+    }
+    const bytes = Buffer.from(row.fileData, "base64");
+    const doc = await PDFDocument.load(bytes);
+    for (const page of doc.getPages()) {
+      const current = page.getRotation().angle ?? 0;
+      const next = ((current + 90 * turns) % 360) as 0 | 90 | 180 | 270;
+      // pdf-lib expects { type: "degrees", angle }
+      page.setRotation({ type: "degrees", angle: next });
+    }
+    const out = await doc.save();
+    await db
+      .update(designerDrawingTemplatesTable)
+      .set({
+        fileData: Buffer.from(out).toString("base64"),
+        fieldsJson: "[]",
+        updatedAt: new Date(),
+      })
+      .where(eq(designerDrawingTemplatesTable.userId, userId));
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: String(e) });
+  }
+});
+
 router.get(
   "/designer-submissions/:projectId/:roomId/:unitId/stamped",
   async (req, res) => {

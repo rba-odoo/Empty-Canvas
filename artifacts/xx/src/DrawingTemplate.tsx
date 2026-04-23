@@ -280,6 +280,32 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
     }
   }
 
+  async function onRotate() {
+    if (
+      !confirm(
+        "Rotate the template PDF 90°? This will clear all existing field rectangles so you can place them again on the new orientation.",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const r = await fetch(
+        `${API_BASE}drawing-template/${encodeURIComponent(userId)}/rotate?turns=1`,
+        { method: "POST" },
+      );
+      if (!r.ok) {
+        const j = await r.json().catch(() => ({}));
+        setErr(j.error || "Rotate failed");
+      } else {
+        await loadMeta();
+      }
+    } catch (e) {
+      setErr(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onDelete() {
     if (!confirm("Delete the current drawing template PDF and all fields?"))
       return;
@@ -442,6 +468,15 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
               >
                 Open Original
               </a>
+              <button
+                type="button"
+                onClick={onRotate}
+                disabled={busy}
+                className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted disabled:opacity-50"
+                title="Rotate the template 90° (e.g. portrait → landscape). Will reset placed fields."
+              >
+                Rotate 90°
+              </button>
               <label className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted cursor-pointer">
                 Replace PDF
                 <input
