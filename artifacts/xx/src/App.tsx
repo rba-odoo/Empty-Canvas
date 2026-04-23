@@ -1663,31 +1663,10 @@ function App() {
 
   const visibleModules: ModuleDef[] = (() => {
     if (accessMode === "designer") {
-      return MODULES.filter((m) => m.key === "designer" || m.key === "pm").map(
-        (m) => {
-          if (m.key !== "pm") return m;
-          if (sessionUser && sessionUser.role === "principalDesigner") return m;
-          // Designer (non-principal) cannot see PM Masters tab
-          return {
-            ...m,
-            tabs: m.tabs
-              .filter((t) => t.key !== "pm.masters")
-              .map((t) =>
-                t.subtabs
-                  ? {
-                      ...t,
-                      subtabs: t.subtabs.filter(
-                        (s) => s.key !== "drawingTemplate",
-                      ),
-                    }
-                  : t,
-              ),
-          };
-        },
-      );
+      return MODULES.filter((m) => m.key === "designer");
     }
     if (accessMode === "public") {
-      return MODULES.filter((m) => m.key !== "designer" && m.key !== "pm");
+      return MODULES.filter((m) => m.key !== "designer");
     }
     return MODULES;
   })();
