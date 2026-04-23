@@ -84,6 +84,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
   const draggingRef = useRef<{ startX: number; startY: number } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [zoom, setZoom] = useState(1);
 
   // Load meta + fields
   async function loadMeta() {
@@ -155,7 +156,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
       if (!pdfDoc || !canvasRef.current) return;
       try {
         const page = await pdfDoc.getPage(pageNum);
-        const targetWidth = 1200;
+        const targetWidth = 1200 * zoom;
         const viewport0 = page.getViewport({ scale: 1 });
         const scale = targetWidth / viewport0.width;
         const viewport = page.getViewport({ scale });
@@ -625,8 +626,37 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
                   Next ›
                 </button>
               </div>
-              <div className="text-[11px] text-muted-foreground">
-                Drag on the page to add a field rectangle.
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="text-xs px-2 py-1 rounded border border-border"
+                  onClick={() => setZoom((z) => Math.max(0.25, +(z - 0.25).toFixed(2)))}
+                  title="Zoom out"
+                >
+                  −
+                </button>
+                <span className="text-xs w-12 text-center">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  className="text-xs px-2 py-1 rounded border border-border"
+                  onClick={() => setZoom((z) => Math.min(4, +(z + 0.25).toFixed(2)))}
+                  title="Zoom in"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  className="text-xs px-2 py-1 rounded border border-border"
+                  onClick={() => setZoom(1)}
+                  title="Reset zoom"
+                >
+                  Reset
+                </button>
+                <span className="text-[11px] text-muted-foreground ml-2">
+                  Drag on the page to add a field.
+                </span>
               </div>
             </div>
             <div className="overflow-auto p-3" style={{ maxHeight: "75vh" }}>
