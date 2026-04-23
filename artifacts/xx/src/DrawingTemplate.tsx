@@ -186,7 +186,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, pageNum]);
+  }, [pdfDoc, pageNum, zoom, editing]);
 
   async function onUploadLogo(file: File) {
     setErr(null);
