@@ -9,7 +9,7 @@ import {
   mobileUsersTable,
   employeesTable,
 } from "@workspace/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
 
@@ -781,8 +781,7 @@ router.get(
         }
       }
 
-      // Find principal designer's mobile userId by name (via employees join)
-      let principalUserId: string | null = null;
+      // Resolve principal designer email (for the email field) by name
       let principalEmail = "";
       if (project?.principalDesigner) {
         const empRows = await db
@@ -794,14 +793,6 @@ router.get(
         if (emp) {
           principalEmail =
             emp.officialEmail || emp.email || emp.personalEmail || "";
-          const muRows = await db
-            .select()
-            .from(mobileUsersTable)
-            .where(eq(mobileUsersTable.employeeId, emp.id))
-            .limit(1);
-          if (muRows[0]) {
-            principalUserId = muRows[0].id;
-          }
         }
       }
 
@@ -844,26 +835,25 @@ router.get(
       }> = [];
       let logoBuf: Buffer | null = null;
       let logoMime = "image/png";
-      if (principalUserId) {
-        const tRows = await db
-          .select()
-          .from(designerDrawingTemplatesTable)
-          .where(eq(designerDrawingTemplatesTable.userId, principalUserId))
-          .limit(1);
-        const t = tRows[0];
-        if (t) {
-          if (t.fieldsJson) {
-            try {
-              const parsed = JSON.parse(t.fieldsJson);
-              if (Array.isArray(parsed)) fields = parsed;
-            } catch {
-              /* noop */
-            }
+      // Single global template — pick the most recently updated one
+      const tRows = await db
+        .select()
+        .from(designerDrawingTemplatesTable)
+        .orderBy(desc(designerDrawingTemplatesTable.updatedAt))
+        .limit(1);
+      const t = tRows[0];
+      if (t) {
+        if (t.fieldsJson) {
+          try {
+            const parsed = JSON.parse(t.fieldsJson);
+            if (Array.isArray(parsed)) fields = parsed;
+          } catch {
+            /* noop */
           }
-          if (t.logoData) {
-            logoBuf = Buffer.from(t.logoData, "base64");
-            logoMime = t.logoType ?? "image/png";
-          }
+        }
+        if (t.logoData) {
+          logoBuf = Buffer.from(t.logoData, "base64");
+          logoMime = t.logoType ?? "image/png";
         }
       }
 
