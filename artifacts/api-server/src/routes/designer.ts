@@ -734,8 +734,20 @@ router.get(
         res.status(404).json({ error: "No drawing uploaded for this unit" });
         return;
       }
-      if (!/pdf/i.test(sub.fileType ?? "") && !/\.pdf$/i.test(sub.fileName ?? "")) {
-        res.status(400).json({ error: "Stamping is only supported for PDF drawings" });
+      const isPdf =
+        /pdf/i.test(sub.fileType ?? "") || /\.pdf$/i.test(sub.fileName ?? "");
+      if (!isPdf) {
+        // Non-PDF (image/DWG/etc.) — return the original file unchanged
+        const buf = Buffer.from(sub.fileData, "base64");
+        res.setHeader(
+          "Content-Type",
+          sub.fileType || "application/octet-stream",
+        );
+        res.setHeader(
+          "Content-Disposition",
+          `${req.query.download === "1" ? "attachment" : "inline"}; filename="${(sub.fileName ?? "drawing").replace(/"/g, "")}"`,
+        );
+        res.send(buf);
         return;
       }
 

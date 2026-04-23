@@ -5444,9 +5444,11 @@ function DesignerProjectUnitsTable({
   }, [projectId]);
 
   function fileUrl(roomId: string, unitId: string, download = false) {
+    // Serve the auto-stamped PDF (title block + GFE logo + QR if client approved).
+    // Falls back to original automatically inside the endpoint.
     const base = `${API_BASE}designer-submissions/${encodeURIComponent(
       projectId,
-    )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/file`;
+    )}/${encodeURIComponent(roomId)}/${encodeURIComponent(unitId)}/stamped`;
     return download ? `${base}?download=1` : base;
   }
 
