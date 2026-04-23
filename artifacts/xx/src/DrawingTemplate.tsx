@@ -85,6 +85,8 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pageRendering, setPageRendering] = useState(false);
 
   // Load meta + fields
   async function loadMeta() {
@@ -129,6 +131,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
         setPdfDoc(null);
         return;
       }
+      setPdfLoading(true);
       try {
         const url = `${API_BASE}drawing-template/${encodeURIComponent(
           userId,
@@ -141,6 +144,8 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
         setPageNum(1);
       } catch (e) {
         setErr(`Failed to load PDF: ${String(e)}`);
+      } finally {
+        if (!cancelled) setPdfLoading(false);
       }
     }
     loadPdf();
@@ -154,6 +159,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
     let cancelled = false;
     async function render() {
       if (!pdfDoc || !canvasRef.current) return;
+      setPageRendering(true);
       try {
         const page = await pdfDoc.getPage(pageNum);
         const targetWidth = 1200 * zoom;
@@ -172,6 +178,8 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
         setRenderedSize({ w: viewport.width, h: viewport.height });
       } catch (e) {
         if (!cancelled) setErr(`Render error: ${String(e)}`);
+      } finally {
+        if (!cancelled) setPageRendering(false);
       }
     }
     render();
@@ -586,11 +594,16 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
         </div>
       )}
 
-      {meta && pdfDoc && editing && (
+      {meta && editing && (
         <div className="fixed inset-0 z-50 bg-background flex flex-col">
           <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-background shrink-0">
-            <div className="text-sm font-semibold">
-              Edit Drawing Template — {meta.fileName}
+            <div className="text-sm font-semibold flex items-center gap-3">
+              <span>Edit Drawing Template — {meta.fileName}</span>
+              {(pdfLoading || pageRendering) && (
+                <span className="text-[11px] font-normal text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                  {pdfLoading ? "Loading PDF…" : "Rendering page…"}
+                </span>
+              )}
             </div>
             <button
               type="button"
@@ -600,6 +613,15 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
               Close
             </button>
           </div>
+          {!pdfDoc ? (
+            <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">
+              {pdfLoading
+                ? "Loading PDF, please wait…"
+                : err
+                  ? `Could not load PDF: ${err}`
+                  : "Preparing PDF…"}
+            </div>
+          ) : (
           <div className="flex-1 min-h-0 grid grid-cols-[1fr_280px] gap-4 p-4 overflow-hidden">
           <div className="border border-border rounded-md overflow-hidden bg-muted/30 flex flex-col min-h-0">
             <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-background">
@@ -944,6 +966,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
             </div>
           </div>
           </div>
+          )}
         </div>
       )}
     </div>
