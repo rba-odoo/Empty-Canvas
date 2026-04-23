@@ -732,6 +732,9 @@ function App() {
   const [designerProjectId, setDesignerProjectId] = useState<string | null>(
     null,
   );
+  const [designerView, setDesignerView] = useState<"projects" | "drawingTemplate">(
+    "projects",
+  );
   const [designerSubtab, setDesignerSubtab] = useState<"status" | "summary">(
     "status",
   );
@@ -2624,18 +2627,38 @@ function App() {
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
             {activeModule === "designer" ? (
               <>
+                {sessionUser?.role === "principalDesigner" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDesignerView("drawingTemplate");
+                      setDesignerProjectId(null);
+                    }}
+                    className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors mb-1 ${
+                      designerView === "drawingTemplate"
+                        ? "border-foreground bg-foreground text-background"
+                        : "border-border hover:bg-muted"
+                    }`}
+                  >
+                    Drawing Template
+                  </button>
+                )}
                 {(
                   [
                     { key: "status", label: "Status" },
                     { key: "summary", label: "Summary" },
                   ] as { key: "status" | "summary"; label: string }[]
                 ).map((s) => {
-                  const active = designerSubtab === s.key;
+                  const active =
+                    designerView === "projects" && designerSubtab === s.key;
                   return (
                     <button
                       key={s.key}
                       type="button"
-                      onClick={() => setDesignerSubtab(s.key)}
+                      onClick={() => {
+                        setDesignerView("projects");
+                        setDesignerSubtab(s.key);
+                      }}
                       className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
                         active
                           ? "border-foreground bg-foreground text-background"
@@ -2883,7 +2906,10 @@ function App() {
         ) : activeModule === "designer" ? (
           <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
             <div className="max-w-5xl mx-auto">
-              {designerProjectId ? (
+              {designerView === "drawingTemplate" &&
+              sessionUser?.role === "principalDesigner" ? (
+                <DrawingTemplateMaster userId={sessionUser.id} />
+              ) : designerProjectId ? (
                 designerProjectView === "rooms" ? (
                   <RoomsUnitsForProject
                     project={designerActiveProject}
