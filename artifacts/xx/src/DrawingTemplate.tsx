@@ -83,6 +83,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
   } | null>(null);
   const draggingRef = useRef<{ startX: number; startY: number } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   // Load meta + fields
   async function loadMeta() {
@@ -460,6 +461,13 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background hover:opacity-90"
+              >
+                Edit Template
+              </button>
               <a
                 href={fileUrl}
                 target="_blank"
@@ -577,9 +585,22 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
         </div>
       )}
 
-      {meta && pdfDoc && (
-        <div className="grid grid-cols-[1fr_280px] gap-4">
-          <div className="border border-border rounded-md overflow-hidden bg-muted/30">
+      {meta && pdfDoc && editing && (
+        <div className="fixed inset-0 z-50 bg-background flex flex-col">
+          <div className="flex items-center justify-between px-4 py-2 border-b border-border bg-background shrink-0">
+            <div className="text-sm font-semibold">
+              Edit Drawing Template — {meta.fileName}
+            </div>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted"
+            >
+              Close
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 grid grid-cols-[1fr_280px] gap-4 p-4 overflow-hidden">
+          <div className="border border-border rounded-md overflow-hidden bg-muted/30 flex flex-col min-h-0">
             <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-background">
               <div className="flex items-center gap-2">
                 <button
@@ -891,6 +912,7 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
                 })}
               </div>
             </div>
+          </div>
           </div>
         </div>
       )}
