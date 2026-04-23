@@ -17,6 +17,7 @@ export type TemplateField = {
   hPct: number;
   fontSize: number;
   align: "left" | "center" | "right";
+  rotation?: 0 | 90 | 180 | 270;
   customText?: string;
 };
 
@@ -725,6 +726,25 @@ export function DrawingTemplateMaster({ userId }: { userId: string }) {
                         <option value="right">Right</option>
                       </select>
                     </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] mb-1">
+                      Rotation (degrees)
+                    </label>
+                    <select
+                      className="w-full border border-border rounded px-2 py-1"
+                      value={String(selectedField.rotation ?? 0)}
+                      onChange={(e) =>
+                        updateField(selectedField.id, {
+                          rotation: Number(e.target.value) as 0 | 90 | 180 | 270,
+                        })
+                      }
+                    >
+                      <option value="0">0° (horizontal)</option>
+                      <option value="90">90° (read top→bottom)</option>
+                      <option value="270">270° (read bottom→top)</option>
+                      <option value="180">180° (upside down)</option>
+                    </select>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>

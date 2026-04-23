@@ -831,6 +831,7 @@ router.get(
         hPct: number;
         fontSize: number;
         align: "left" | "center" | "right";
+        rotation?: 0 | 90 | 180 | 270;
         customText?: string;
       }> = [];
       let logoBuf: Buffer | null = null;
@@ -994,18 +995,39 @@ router.get(
           const fontSize = f.fontSize > 0 ? f.fontSize : 9;
           const font = f.key === "drawing_title" ? helvBold : helv;
           const tw = font.widthOfTextAtSize(text, fontSize);
+          const rot = (f.rotation ?? 0) as 0 | 90 | 180 | 270;
+          // For rotated text, the "available length" is the rect's height
+          const lengthAxis = rot === 0 || rot === 180 ? w : h;
+          const thicknessAxis = rot === 0 || rot === 180 ? h : w;
+          let offset = 0;
+          if (f.align === "center") offset = (lengthAxis - tw) / 2;
+          else if (f.align === "right") offset = lengthAxis - tw;
+          // baseline offset to vertically center within "thickness"
+          const baselineGap = (thicknessAxis - fontSize) / 2 + fontSize * 0.18;
           let tx = x;
-          if (f.align === "center") tx = x + (w - tw) / 2;
-          else if (f.align === "right") tx = x + (w - tw);
-          // vertically center text in the rect
-          const ty = y + (h - fontSize) / 2 + fontSize * 0.18;
+          let ty = y;
+          if (rot === 0) {
+            tx = x + offset;
+            ty = y + baselineGap;
+          } else if (rot === 90) {
+            // text reads top-to-bottom along the rect; baseline runs down the right edge
+            tx = x + thicknessAxis - baselineGap;
+            ty = y + h - offset;
+          } else if (rot === 270) {
+            // text reads bottom-to-top along the rect; baseline runs up the left edge
+            tx = x + baselineGap;
+            ty = y + offset;
+          } else if (rot === 180) {
+            tx = x + lengthAxis - offset;
+            ty = y + thicknessAxis - baselineGap;
+          }
           page.drawText(text, {
             x: tx,
             y: ty,
             size: fontSize,
             font,
             color: rgb(0, 0, 0),
-            maxWidth: w,
+            rotate: { type: "degrees", angle: rot },
           });
         }
       }
