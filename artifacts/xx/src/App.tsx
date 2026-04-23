@@ -459,7 +459,6 @@ const MODULES: ModuleDef[] = [
           { key: "employees", label: "Employee Master" },
           { key: "designations", label: "Designation" },
           { key: "designerCredentials", label: "Designer Credentials" },
-          { key: "siteEngineerCredentials", label: "Site Engineer Credentials" },
           { key: "drawingTemplate", label: "Drawing Template" },
         ],
       },
@@ -483,7 +482,6 @@ type MastersTab =
   | "employees"
   | "designations"
   | "designerCredentials"
-  | "siteEngineerCredentials"
   | "approvalFlow";
 
 type MastersGroup = {
@@ -2951,12 +2949,6 @@ function App() {
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
               <div className="max-w-5xl mx-auto">
                 <DesignerCredentialsTab />
-              </div>
-            </div>
-          ) : activeTab2 === "siteEngineerCredentials" ? (
-            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
-              <div className="max-w-5xl mx-auto">
-                <SiteEngineerCredentialsTab />
               </div>
             </div>
           ) : activeTab2 === "drawingTemplate" &&
@@ -6894,35 +6886,7 @@ function StatusPill({ tone }: { tone: "red" | "blue" }) {
   );
 }
 
-function SiteEngineerCredentialsTab() {
-  return (
-    <DesignerCredentialsTab
-      designationKeyword="site engineer"
-      title="Site Engineer Credentials"
-      description='Set a login username and password for each employee whose designation contains "Site Engineer". These credentials are used to access the Site Engineer app.'
-      roleNoun="site engineers"
-      columnLabel="Site Engineer"
-      moduleNoun="Site Engineer app"
-    />
-  );
-}
-
-function DesignerCredentialsTab({
-  designationKeyword = "designer",
-  title = "Designer Credentials",
-  description = 'Set a login username and password for each employee whose designation contains "Designer". These credentials are used to access the Designer module.',
-  roleNoun = "designers",
-  columnLabel = "Designer",
-  moduleNoun = "Designer module",
-}: {
-  designationKeyword?: string;
-  title?: string;
-  description?: string;
-  roleNoun?: string;
-  columnLabel?: string;
-  moduleNoun?: string;
-} = {}) {
-  void moduleNoun;
+function DesignerCredentialsTab() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [creds, setCreds] = useState<Record<string, EmpCred>>({});
   const [showPw, setShowPw] = useState<Record<string, boolean>>({});
