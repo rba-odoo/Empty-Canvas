@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/imwp/"
+title = "IMWP"
+version = "1.0.0"
+id = "artifacts/imwp"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/imwp/" ]
+localPort = 18627
+
+[services.development]
+run = "pnpm --filter @workspace/imwp run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/imwp", "run", "build" ]
+publicDir = "artifacts/imwp/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18627"
+BASE_PATH = "/imwp/"
