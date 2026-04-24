@@ -1,6 +1,100 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import Billings from "./Billings";
-import { AuthProvider, LoginScreen, useAuth } from "./auth";
+import { AuthProvider, LoginScreen, useAuth, type AuthUser } from "./auth";
+
+type Employee = { id: string; name: string; designation: string };
+
+const IS_DEV = import.meta.env.DEV;
+
+function DevUserSwitcher({
+  current,
+  onPick,
+}: {
+  current: AuthUser | null;
+  onPick: (e: Employee) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+
+  useEffect(() => {
+    if (!IS_DEV) return;
+    fetch("/api/employees")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: Employee[]) => setEmployees(list))
+      .catch(() => setEmployees([]));
+  }, []);
+
+  if (!IS_DEV) return null;
+
+  const grouped = employees.reduce<Record<string, Employee[]>>((acc, e) => {
+    const key = e.designation || "Other";
+    (acc[key] ||= []).push(e);
+    return acc;
+  }, {});
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="px-2 py-1 rounded-md bg-amber-100 border border-amber-300 text-[10px] font-semibold text-amber-800 uppercase tracking-wider"
+      >
+        Dev: Switch
+      </button>
+      {open && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute right-0 top-full mt-1 z-50 w-64 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+            <div className="px-3 py-2 border-b border-slate-100 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+              Quick switch user
+            </div>
+            {employees.length === 0 ? (
+              <div className="p-3 text-xs text-slate-400">
+                Loading employees…
+              </div>
+            ) : (
+              Object.entries(grouped).map(([designation, list]) => (
+                <div key={designation}>
+                  <div className="px-3 pt-2 pb-1 text-[10px] uppercase tracking-wider text-slate-400">
+                    {designation}
+                  </div>
+                  {list.map((e) => {
+                    const isMe = current?.employeeId === e.id;
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => {
+                          onPick(e);
+                          setOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 text-xs hover:bg-slate-50 ${
+                          isMe
+                            ? "bg-slate-50 font-semibold text-slate-900"
+                            : "text-slate-700"
+                        }`}
+                      >
+                        {e.name}
+                        {isMe && (
+                          <span className="ml-2 text-[10px] text-emerald-600">
+                            ● current
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 type TabKey = "billings" | "projects";
 
@@ -133,11 +227,22 @@ export default function App() {
 }
 
 function Shell() {
-  const { user, logout } = useAuth();
+  const { user, loginAs, logout } = useAuth();
   const [active, setActive] = useState<TabKey>("billings");
   const activeTab = TABS.find((t) => t.key === active)!;
 
-  if (!user) return <LoginScreen />;
+  if (!user) {
+    return (
+      <>
+        <LoginScreen />
+        {IS_DEV && (
+          <div className="fixed top-3 right-3 z-50">
+            <DevUserSwitcher current={null} onPick={loginAs} />
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-slate-50 flex justify-center">
@@ -151,19 +256,20 @@ function Shell() {
               {activeTab.label}
             </h1>
           </div>
-          <div className="text-right">
-            <div className="text-xs font-medium text-slate-700 truncate max-w-[140px]">
+          <div className="text-right flex flex-col items-end gap-1">
+            <DevUserSwitcher current={user} onPick={loginAs} />
+            <div className="text-xs font-medium text-slate-700 truncate max-w-[160px]">
               {user.employee?.name || user.label || user.username}
             </div>
             {user.employee?.designation && (
-              <div className="text-[10px] text-slate-400 truncate max-w-[140px]">
+              <div className="text-[10px] text-slate-400 truncate max-w-[160px]">
                 {user.employee.designation}
               </div>
             )}
             <button
               type="button"
               onClick={logout}
-              className="mt-1 text-[10px] text-slate-500 underline underline-offset-2"
+              className="text-[10px] text-slate-500 underline underline-offset-2"
             >
               Sign out
             </button>

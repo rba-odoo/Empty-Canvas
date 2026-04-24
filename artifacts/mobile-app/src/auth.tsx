@@ -22,6 +22,7 @@ export type AuthUser = {
 type AuthCtx = {
   user: AuthUser | null;
   login: (u: string, p: string) => Promise<{ ok: boolean; error?: string }>;
+  loginAs: (employee: { id: string; name: string; designation: string }) => void;
   logout: () => void;
 };
 
@@ -62,12 +63,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const loginAs = useCallback(
+    (employee: { id: string; name: string; designation: string }) => {
+      const fake: AuthUser = {
+        id: `dev_${employee.id}`,
+        username: employee.name,
+        label: employee.name,
+        employeeId: employee.id,
+        employee: {
+          id: employee.id,
+          name: employee.name,
+          designation: employee.designation,
+        },
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(fake));
+      setUser(fake);
+    },
+    [],
+  );
+
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, login, logout }), [user, login, logout]);
+  const value = useMemo(
+    () => ({ user, login, loginAs, logout }),
+    [user, login, loginAs, logout],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
