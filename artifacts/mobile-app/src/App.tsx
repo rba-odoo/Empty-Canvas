@@ -240,7 +240,22 @@ export default function App() {
 function Shell() {
   const { user, loginAs, logout } = useAuth();
   const [active, setActive] = useState<TabKey>("billings");
-  const activeTab = TABS.find((t) => t.key === active)!;
+
+  const designation = (user?.employee?.designation || "").trim().toLowerCase();
+  const isSiteEngineer = designation === "site engineer";
+
+  const visibleTabs = isSiteEngineer
+    ? TABS.filter((t) => t.key !== "billings")
+    : TABS;
+
+  useEffect(() => {
+    if (!visibleTabs.find((t) => t.key === active)) {
+      setActive(visibleTabs[0]?.key ?? "projects");
+    }
+  }, [visibleTabs, active]);
+
+  const activeTab =
+    visibleTabs.find((t) => t.key === active) ?? visibleTabs[0]!;
 
   if (!user) {
     return (
@@ -288,7 +303,7 @@ function Shell() {
         </header>
 
         <main className="flex-1 flex flex-col pb-24">
-          {active === "billings" ? (
+          {active === "billings" && !isSiteEngineer ? (
             <Billings user={user} />
           ) : (
             <EmptyTab title={activeTab.label} />
@@ -296,8 +311,13 @@ function Shell() {
         </main>
 
         <nav className="fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none">
-          <div className="w-full max-w-md pointer-events-auto bg-white border-t border-slate-200 grid grid-cols-2">
-            {TABS.map((tab) => {
+          <div
+            className="w-full max-w-md pointer-events-auto bg-white border-t border-slate-200 grid"
+            style={{
+              gridTemplateColumns: `repeat(${visibleTabs.length}, minmax(0, 1fr))`,
+            }}
+          >
+            {visibleTabs.map((tab) => {
               const isActive = tab.key === active;
               return (
                 <button
