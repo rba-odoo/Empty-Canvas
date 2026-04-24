@@ -4,6 +4,7 @@ import {
   mobileUsersTable,
   employeesTable,
   designationsTable,
+  labourTable,
 } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
@@ -64,6 +65,46 @@ router.delete("/designations/:id", async (req, res) => {
   await db
     .delete(designationsTable)
     .where(eq(designationsTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.get("/labour", async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(labourTable)
+    .orderBy(labourTable.createdAt);
+  res.json(rows.map((r) => ({ id: r.id, name: r.name })));
+});
+
+router.post("/labour", async (req, res) => {
+  const b = req.body ?? {};
+  if (!isNonEmpty(b.name)) {
+    return res.status(400).json({ error: "name required" });
+  }
+  const id =
+    typeof b.id === "string" && b.id
+      ? b.id
+      : `lab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  await db
+    .insert(labourTable)
+    .values({ id, name: (b.name as string).trim() });
+  res.json({ ok: true, id });
+});
+
+router.patch("/labour/:id", async (req, res) => {
+  const b = req.body ?? {};
+  if (!isNonEmpty(b.name)) {
+    return res.status(400).json({ error: "name required" });
+  }
+  await db
+    .update(labourTable)
+    .set({ name: (b.name as string).trim() })
+    .where(eq(labourTable.id, req.params.id));
+  res.json({ ok: true });
+});
+
+router.delete("/labour/:id", async (req, res) => {
+  await db.delete(labourTable).where(eq(labourTable.id, req.params.id));
   res.json({ ok: true });
 });
 

@@ -459,6 +459,7 @@ const MODULES: ModuleDef[] = [
           { key: "employees", label: "Employee Master" },
           { key: "designations", label: "Designation" },
           { key: "designerCredentials", label: "Designer Credentials" },
+          { key: "labourMaster", label: "Labour Master" },
           { key: "drawingTemplate", label: "Drawing Template" },
         ],
       },
@@ -482,6 +483,7 @@ type MastersTab =
   | "employees"
   | "designations"
   | "designerCredentials"
+  | "labourMaster"
   | "approvalFlow";
 
 type MastersGroup = {
@@ -2951,6 +2953,12 @@ function App() {
                 <DesignerCredentialsTab />
               </div>
             </div>
+          ) : activeTab2 === "labourMaster" ? (
+            <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+              <div className="max-w-5xl mx-auto">
+                <LabourMaster />
+              </div>
+            </div>
           ) : activeTab2 === "drawingTemplate" &&
             sessionUser?.role === "principalDesigner" ? (
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-6">
@@ -3450,6 +3458,176 @@ function DesignationsMaster() {
                   className="px-3 py-6 text-center text-muted-foreground"
                 >
                   No designations yet.
+                </td>
+              </tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.id} className="border-t border-border">
+                <td className="px-3 py-2">
+                  {editingId === r.id ? (
+                    <input
+                      autoFocus
+                      className={inputCls}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") void saveEdit();
+                        if (e.key === "Escape") {
+                          setEditingId(null);
+                          setEditName("");
+                        }
+                      }}
+                    />
+                  ) : (
+                    r.name
+                  )}
+                </td>
+                <td className="px-3 py-2 text-right whitespace-nowrap">
+                  {editingId === r.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void saveEdit()}
+                        className="text-[11px] px-2 py-1 rounded border border-foreground bg-foreground text-background mr-1"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditName("");
+                        }}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(r.id);
+                          setEditName(r.name);
+                        }}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted mr-1"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void remove(r.id)}
+                        className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-destructive"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type Labour = { id: string; name: string };
+
+function LabourMaster() {
+  const [rows, setRows] = useState<Labour[]>([]);
+  const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
+  async function load() {
+    const r = await fetch(`${API_BASE}labour`);
+    if (r.ok) setRows(await r.json());
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+
+  async function add() {
+    const n = name.trim();
+    if (!n) return;
+    await fetch(`${API_BASE}labour`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: n }),
+    });
+    setName("");
+    await load();
+  }
+
+  async function saveEdit() {
+    if (!editingId) return;
+    const n = editName.trim();
+    if (!n) return;
+    await fetch(`${API_BASE}labour/${editingId}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: n }),
+    });
+    setEditingId(null);
+    setEditName("");
+    await load();
+  }
+
+  async function remove(id: string) {
+    await fetch(`${API_BASE}labour/${id}`, { method: "DELETE" });
+    if (editingId === id) {
+      setEditingId(null);
+      setEditName("");
+    }
+    await load();
+  }
+
+  const inputCls =
+    "h-8 px-2 rounded border border-border bg-background text-xs w-full";
+
+  return (
+    <div className="space-y-4">
+      <div className="border border-border rounded p-4">
+        <div className="text-xs font-medium mb-3">Add Labour</div>
+        <div className="flex gap-2">
+          <input
+            className={inputCls}
+            placeholder="e.g. Ramesh, Suresh"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void add();
+            }}
+          />
+          <button
+            type="button"
+            onClick={() => void add()}
+            className="text-xs px-3 py-1.5 rounded-md border border-foreground bg-foreground text-background whitespace-nowrap"
+          >
+            Add
+          </button>
+        </div>
+      </div>
+
+      <div className="border border-border rounded overflow-hidden">
+        <table className="w-full text-xs">
+          <thead className="bg-muted">
+            <tr>
+              <th className="text-left px-3 py-2 font-medium">Name</th>
+              <th className="px-3 py-2 w-32"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td
+                  colSpan={2}
+                  className="px-3 py-6 text-center text-muted-foreground"
+                >
+                  No labour yet.
                 </td>
               </tr>
             )}

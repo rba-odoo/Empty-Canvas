@@ -29,6 +29,13 @@ export const designationsTable = pgTable("designations", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+export const labourTable = pgTable("labour", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
 export type MobileUserRow = typeof mobileUsersTable.$inferSelect;
 export type EmployeeRow = typeof employeesTable.$inferSelect;
 export type DesignationRow = typeof designationsTable.$inferSelect;
+export type LabourRow = typeof labourTable.$inferSelect;
