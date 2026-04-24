@@ -210,8 +210,121 @@ const PM_ITEMS: string[] = [
   "QC",
 ];
 
+function NMRScreen({ onBack }: { onBack: () => void }) {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<"completed" | "pending">("completed");
+  const [search, setSearch] = useState("");
+  const displayName =
+    user?.employee?.name || user?.label || user?.username || "";
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <div className="px-4 pt-3 pb-3 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="-ml-1 px-2 py-1 text-slate-700 active:text-slate-900 text-lg"
+        >
+          ←
+        </button>
+        <div className="flex-1 text-base font-semibold text-slate-900 truncate">
+          Welcome {displayName || "User"}
+        </div>
+        <div className="flex flex-col items-center">
+          <div className="h-9 w-9 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs font-semibold">
+            {initials || "U"}
+          </div>
+          <div className="mt-0.5 text-[10px] text-slate-500 flex items-center gap-0.5 max-w-[80px] truncate">
+            <span className="truncate">{displayName || "User"}</span>
+            <span>⌄</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-4 pb-2">
+        <div className="relative">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.35-4.35" />
+            </svg>
+          </span>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search Project"
+            className="w-full h-10 pl-9 pr-3 rounded-lg bg-slate-100 text-sm placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-slate-200"
+          />
+        </div>
+      </div>
+
+      <div className="px-4 pt-1 pb-2 flex justify-end">
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#2563eb] text-white text-xs font-semibold shadow-sm active:bg-[#1d4ed8]"
+        >
+          <span className="text-base leading-none">+</span>
+          <span className="uppercase tracking-wider">Add</span>
+        </button>
+      </div>
+
+      <div className="px-4 border-b border-slate-200">
+        <div className="flex gap-6 text-sm">
+          <button
+            type="button"
+            onClick={() => setTab("completed")}
+            className={`pb-2 -mb-px font-medium ${
+              tab === "completed"
+                ? "text-slate-900 border-b-2 border-slate-900"
+                : "text-slate-500"
+            }`}
+          >
+            Completed
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("pending")}
+            className={`pb-2 -mb-px font-medium ${
+              tab === "pending"
+                ? "text-slate-900 border-b-2 border-slate-900"
+                : "text-slate-500"
+            }`}
+          >
+            Pending
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-4">
+        <div className="text-xs text-slate-400 text-center py-6">
+          No {tab} entries yet.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProjectManagement() {
   const [openItem, setOpenItem] = useState<string | null>(null);
+
+  if (openItem === "NMR") {
+    return <NMRScreen onBack={() => setOpenItem(null)} />;
+  }
 
   if (openItem) {
     return (
