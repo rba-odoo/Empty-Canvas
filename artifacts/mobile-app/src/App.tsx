@@ -203,9 +203,9 @@ function HomeScreen() {
 }
 
 const PM_ITEMS: string[] = [
-  "Book DPR",
+  "Site Progress",
   "NMR",
-  "DLR",
+  "Daily Labour Report",
   "Material List",
   "QC",
 ];
