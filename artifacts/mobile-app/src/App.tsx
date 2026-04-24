@@ -202,6 +202,70 @@ function HomeScreen() {
   );
 }
 
+type PMSubTab = "progress" | "nmr" | "dlr";
+
+const PM_SUB_TABS: { key: PMSubTab; label: string }[] = [
+  { key: "progress", label: "Site Progress" },
+  { key: "nmr", label: "NMR" },
+  { key: "dlr", label: "Daily Labour Report" },
+];
+
+function ProjectManagement() {
+  const [sub, setSub] = useState<PMSubTab>("progress");
+  const activeSub = PM_SUB_TABS.find((t) => t.key === sub)!;
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <div className="px-3 pt-3">
+        <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-xs">
+          {PM_SUB_TABS.map((t) => {
+            const isActive = t.key === sub;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setSub(t.key)}
+                className={`flex-1 py-1.5 px-2 rounded-md font-medium transition-colors ${
+                  isActive
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-500"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
+        <div className="h-14 w-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-4">
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#94a3b8"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v4" />
+            <path d="M12 16h.01" />
+          </svg>
+        </div>
+        <div className="text-base font-semibold text-slate-800">
+          {activeSub.label}
+        </div>
+        <div className="text-xs text-slate-500 mt-1 max-w-[260px]">
+          This screen is empty for now. Content will be added here.
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function EmptyTab({ title }: { title: string }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
@@ -305,6 +369,8 @@ function Shell() {
         <main className="flex-1 flex flex-col pb-24">
           {active === "billings" && !isSiteEngineer ? (
             <Billings user={user} />
+          ) : active === "projects" ? (
+            <ProjectManagement />
           ) : (
             <EmptyTab title={activeTab.label} />
           )}
