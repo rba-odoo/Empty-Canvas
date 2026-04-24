@@ -210,10 +210,315 @@ const PM_ITEMS: string[] = [
   "QC",
 ];
 
+function NMRAddForm({ onBack }: { onBack: () => void }) {
+  const FIXED_LABOURS = ["Mason", "Male Coolie", "Female Coolie", "Carpenter"];
+  const [fixedRows, setFixedRows] = useState(
+    FIXED_LABOURS.map((name) => ({
+      name,
+      count: 0,
+      description: "",
+      qty: "",
+    })),
+  );
+  const [extraRows, setExtraRows] = useState([
+    { labourName: "", labour: "", faceviz: "", start: "", end: "", ot: "" },
+    { labourName: "", labour: "", faceviz: "", start: "", end: "", ot: "" },
+  ]);
+
+  function addRow() {
+    setExtraRows((rs) => [
+      ...rs,
+      { labourName: "", labour: "", faceviz: "", start: "", end: "", ot: "" },
+    ]);
+  }
+
+  return (
+    <div className="flex-1 flex flex-col bg-white">
+      <div className="bg-slate-100 rounded-b-3xl px-4 pt-3 pb-5 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="px-2 py-1 text-slate-700 active:text-slate-900 text-lg"
+        >
+          ←
+        </button>
+        <div className="flex-1 text-center pr-8 text-base font-semibold text-slate-900">
+          NMR Report
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 pt-4 pb-24 space-y-4">
+        <div className="space-y-3">
+          <div className="grid grid-cols-[110px_10px_1fr] items-center gap-2">
+            <label className="text-sm font-semibold text-slate-800">
+              Project
+            </label>
+            <span className="text-slate-700">:</span>
+            <select className="h-9 px-2 rounded bg-slate-100 text-sm outline-none">
+              <option value=""></option>
+            </select>
+          </div>
+          <div className="grid grid-cols-[110px_10px_1fr] items-center gap-2">
+            <label className="text-sm font-semibold text-slate-800">
+              Contractor Name
+            </label>
+            <span className="text-slate-700">:</span>
+            <select className="h-9 px-2 rounded bg-slate-100 text-sm outline-none">
+              <option value=""></option>
+            </select>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto -mx-4 px-4">
+          <table className="w-full text-xs min-w-[460px]">
+            <thead>
+              <tr className="text-slate-700 bg-slate-50 border-y border-slate-200">
+                <th className="text-left font-semibold px-2 py-2">Labour</th>
+                <th className="text-center font-semibold px-2 py-2">Count</th>
+                <th className="text-center font-semibold px-2 py-2">
+                  Description
+                </th>
+                <th className="text-center font-semibold px-2 py-2">
+                  Qty With Unit
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {fixedRows.map((r, idx) => (
+                <tr key={r.name} className="border-b border-slate-100">
+                  <td className="px-2 py-2 text-slate-800 whitespace-nowrap">
+                    {r.name}
+                  </td>
+                  <td className="px-1 py-1 w-20">
+                    <input
+                      type="number"
+                      value={r.count}
+                      onChange={(e) =>
+                        setFixedRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, count: Number(e.target.value) || 0 }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 text-center bg-slate-100 rounded text-sm outline-none"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.description}
+                      onChange={(e) =>
+                        setFixedRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, description: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-slate-100 rounded text-sm outline-none"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.qty}
+                      onChange={(e) =>
+                        setFixedRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, qty: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-slate-100 rounded text-sm outline-none"
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={addRow}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#2563eb] text-white text-xs font-semibold shadow-sm active:bg-[#1d4ed8]"
+          >
+            <span className="text-base leading-none">+</span>
+            <span className="uppercase tracking-wider">Add Row</span>
+          </button>
+        </div>
+
+        <div className="overflow-x-auto -mx-4 px-4">
+          <table className="w-full text-xs min-w-[640px]">
+            <thead>
+              <tr className="text-slate-800 border-b border-slate-200">
+                <th className="text-left font-semibold px-2 py-2 w-24">
+                  Labour
+                  <br />
+                  Name
+                </th>
+                <th className="text-left font-semibold px-2 py-2 w-28">
+                  Labour
+                </th>
+                <th className="text-left font-semibold px-2 py-2 w-24">
+                  Faceviz id
+                </th>
+                <th className="text-left font-semibold px-2 py-2 w-24">
+                  Start Time
+                </th>
+                <th className="text-left font-semibold px-2 py-2 w-24">
+                  End Time
+                </th>
+                <th className="text-left font-semibold px-2 py-2 w-24">
+                  OT(Hours)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {extraRows.map((r, idx) => (
+                <tr key={idx} className="border-b border-slate-100">
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.labourName}
+                      onChange={(e) =>
+                        setExtraRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, labourName: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-slate-100 rounded text-sm outline-none"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <select
+                      value={r.labour}
+                      onChange={(e) =>
+                        setExtraRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, labour: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-white border border-slate-200 rounded text-sm outline-none"
+                    >
+                      <option value=""></option>
+                    </select>
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      value={r.faceviz}
+                      onChange={(e) =>
+                        setExtraRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, faceviz: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-slate-100 rounded text-sm outline-none"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      type="time"
+                      value={r.start}
+                      onChange={(e) =>
+                        setExtraRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, start: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-white border border-slate-200 rounded text-sm outline-none"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <input
+                      type="time"
+                      value={r.end}
+                      onChange={(e) =>
+                        setExtraRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx
+                              ? { ...row, end: e.target.value }
+                              : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-white border border-slate-200 rounded text-sm outline-none"
+                    />
+                  </td>
+                  <td className="px-1 py-1">
+                    <select
+                      value={r.ot}
+                      onChange={(e) =>
+                        setExtraRows((rs) =>
+                          rs.map((row, i) =>
+                            i === idx ? { ...row, ot: e.target.value } : row,
+                          ),
+                        )
+                      }
+                      className="w-full h-8 px-2 bg-white border border-slate-200 rounded text-sm outline-none"
+                    >
+                      <option value=""></option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none">
+        <div className="w-full max-w-md pointer-events-auto px-6 py-3 bg-white border-t border-slate-100">
+          <button
+            type="button"
+            className="w-full h-11 rounded-md bg-[#16a34a] text-white text-sm font-semibold shadow-sm active:bg-[#15803d] inline-flex items-center justify-center gap-2"
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+              <polyline points="17 21 17 13 7 13 7 21" />
+              <polyline points="7 3 7 8 15 8" />
+            </svg>
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function NMRScreen({ onBack }: { onBack: () => void }) {
   const { user } = useAuth();
   const [tab, setTab] = useState<"completed" | "pending">("completed");
   const [search, setSearch] = useState("");
+  const [adding, setAdding] = useState(false);
+
+  if (adding) {
+    return <NMRAddForm onBack={() => setAdding(false)} />;
+  }
   const displayName =
     user?.employee?.name || user?.label || user?.username || "";
   const initials = displayName
@@ -276,6 +581,7 @@ function NMRScreen({ onBack }: { onBack: () => void }) {
       <div className="px-4 pt-1 pb-2 flex justify-end">
         <button
           type="button"
+          onClick={() => setAdding(true)}
           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#2563eb] text-white text-xs font-semibold shadow-sm active:bg-[#1d4ed8]"
         >
           <span className="text-base leading-none">+</span>
