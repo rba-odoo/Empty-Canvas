@@ -376,6 +376,7 @@ function NMRAddForm({ onBack }: { onBack: () => void }) {
                 <th className="text-left font-semibold px-2 py-2 w-24">
                   OT(Hours)
                 </th>
+                <th className="px-1 py-2 w-8"></th>
               </tr>
             </thead>
             <tbody>
@@ -474,6 +475,33 @@ function NMRAddForm({ onBack }: { onBack: () => void }) {
                     >
                       <option value=""></option>
                     </select>
+                  </td>
+                  <td className="px-1 py-1 text-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExtraRows((rs) => rs.filter((_, i) => i !== idx))
+                      }
+                      aria-label="Delete row"
+                      className="h-7 w-7 inline-flex items-center justify-center rounded-md text-rose-600 hover:bg-rose-50 active:bg-rose-100"
+                    >
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        <path d="M10 11v6" />
+                        <path d="M14 11v6" />
+                        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                      </svg>
+                    </button>
                   </td>
                 </tr>
               ))}
