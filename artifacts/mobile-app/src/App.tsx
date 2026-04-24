@@ -7,7 +7,7 @@ type TabKey = "billings" | "projects";
 const TABS: { key: TabKey; label: string; icon: ReactElement }[] = [
   {
     key: "billings",
-    label: "Billings",
+    label: "Billing",
     icon: (
       <svg
         width="22"
