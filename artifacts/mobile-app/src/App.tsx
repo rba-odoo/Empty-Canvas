@@ -203,13 +203,9 @@ function HomeScreen() {
 }
 
 const PM_ITEMS: string[] = [
-  "Material (0)",
   "Book DPR",
-  "Projects",
-  "Daily Dashboard",
   "NMR",
   "DLR",
-  "Raise Ticket",
   "Material List",
   "QC",
 ];
