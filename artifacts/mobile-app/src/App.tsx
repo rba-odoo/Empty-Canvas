@@ -211,15 +211,25 @@ const PM_ITEMS: string[] = [
 ];
 
 function NMRAddForm({ onBack }: { onBack: () => void }) {
-  const FIXED_LABOURS = ["Mason", "Male Coolie", "Female Coolie", "Carpenter"];
-  const [fixedRows, setFixedRows] = useState(
-    FIXED_LABOURS.map((name) => ({
-      name,
-      count: 0,
-      description: "",
-      qty: "",
-    })),
-  );
+  const [fixedRows, setFixedRows] = useState<
+    { name: string; count: number; description: string; qty: string }[]
+  >([]);
+
+  useEffect(() => {
+    fetch("/api/labour", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: { id: string; name: string }[]) => {
+        setFixedRows(
+          (Array.isArray(list) ? list : []).map((l) => ({
+            name: l.name,
+            count: 0,
+            description: "",
+            qty: "",
+          })),
+        );
+      })
+      .catch(() => setFixedRows([]));
+  }, []);
   const [extraRows, setExtraRows] = useState([
     { labourName: "", labour: "", faceviz: "", start: "", end: "", ot: "" },
     { labourName: "", labour: "", faceviz: "", start: "", end: "", ot: "" },
