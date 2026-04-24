@@ -15,14 +15,25 @@ function DevUserSwitcher({
 }) {
   const [open, setOpen] = useState(false);
   const [employees, setEmployees] = useState<Employee[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  const refetch = () => {
     if (!IS_DEV) return;
-    fetch("/api/employees")
+    setLoading(true);
+    fetch("/api/employees", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : []))
       .then((list: Employee[]) => setEmployees(list))
-      .catch(() => setEmployees([]));
+      .catch(() => setEmployees([]))
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    refetch();
   }, []);
+
+  useEffect(() => {
+    if (open) refetch();
+  }, [open]);
 
   if (!IS_DEV) return null;
 
