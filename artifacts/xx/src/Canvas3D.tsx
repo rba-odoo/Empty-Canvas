@@ -511,6 +511,11 @@ function addCarcasBox(
     // Back panel — outer face is +Y (idx 2), inner face is -Y (idx 3)
     addWall(dims.w, wallT, dims.h, cx, dims.d - wallT / 2, cz, "back", 2, 3);
   }
+
+  if (mode === "paneling") {
+    // Front panel — outer face is -Y (idx 3), inner face is +Y (idx 2)
+    addWall(dims.w, wallT, dims.h, cx, wallT / 2, cz, "front", 3, 2);
+  }
 }
 
 function addLabel(scene: THREE.Scene, s: Shape3D, scale: number) {
