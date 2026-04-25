@@ -2160,7 +2160,7 @@ function App() {
             </div>
             <div className="flex items-center gap-2">
               <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <span>No. of Finishes</span>
+                <span>No. of Laminates</span>
                 <input
                   type="text"
                   inputMode="numeric"
