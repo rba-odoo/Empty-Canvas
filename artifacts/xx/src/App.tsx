@@ -12,13 +12,14 @@ import Finance, {
   PaymentCertTemplateMaster,
 } from "./Finance";
 import Contractors from "./Contractors";
-import Canvas3D from "./Canvas3D";
+import Canvas3D, { type Shutter3D } from "./Canvas3D";
 import { DrawingTemplateMaster } from "./DrawingTemplate";
 
 type ShapeKind = "square" | "triangle" | "line" | "drawer";
 
 function Canvas3DPreview({
   shapes,
+  shutters,
   types,
   laminateTypes,
   numLaminates,
@@ -28,6 +29,7 @@ function Canvas3DPreview({
   onFaceLaminateChange,
 }: {
   shapes: PlacedShape[];
+  shutters: Shutter[];
   types: TypeItem[];
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
   numLaminates: number;
@@ -93,6 +95,19 @@ function Canvas3DPreview({
       };
     });
   }, [shapes, types, colorForLamId]);
+  const mappedShutters: Shutter3D[] = useMemo(
+    () =>
+      shutters.map((sh) => ({
+        id: sh.id,
+        boxIds: sh.boxIds,
+        doorCount: sh.doorCount,
+        hingeSide: sh.hingeSide,
+        outColor: colorForLamId(sh.laminateOut) ?? undefined,
+        inColor: colorForLamId(sh.laminateIn) ?? undefined,
+        thicknessM: Math.max(0.001, (sh.thicknessMm || 18) / 1000),
+      })),
+    [shutters, colorForLamId],
+  );
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [popup, setPopup] = useState<{
     shapeId: string;
@@ -136,6 +151,7 @@ function Canvas3DPreview({
     <div ref={wrapperRef} className="relative w-full h-full">
       <Canvas3D
         shapes={mapped}
+        shutters={mappedShutters}
         scalePxPerMeter={SCALE}
         onClose={onClose}
         onFaceClick={(shapeId, face, screen) => {
@@ -259,6 +275,16 @@ type PlacedShape = {
   rotation?: number; // line only — rotation in degrees (0-359, clockwise)
   plyMaterialId?: number | null; // square only — links to materials.id (PLY)
   faceLaminates?: FaceLaminates; // per-side laminate IDs (LaminateType.id)
+};
+
+type Shutter = {
+  id: string;
+  boxIds: string[]; // shape ids this shutter covers (square/drawer)
+  doorCount: number;
+  hingeSide: "left" | "right";
+  laminateOut: string | null; // synth:Lx / synth:Vy / master id
+  laminateIn: string | null;
+  thicknessMm: number;
 };
 
 type TypeItem = {
@@ -1675,6 +1701,49 @@ function App() {
   const [finishColors, setFinishColors] = useState<Record<string, string>>({});
   const [showFinishColors, setShowFinishColors] = useState(false);
   const [show3D, setShow3D] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [shutters, setShutters] = useState<Shutter[]>([]);
+  function toggleShapeSelection(id: string, additive: boolean) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (additive) {
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+      } else {
+        next.clear();
+        next.add(id);
+      }
+      return next;
+    });
+  }
+  function clearSelection() {
+    setSelectedIds(new Set());
+  }
+  function addShutter() {
+    const ids = Array.from(selectedIds).filter((id) =>
+      shapes.some((s) => s.id === id && (s.kind === "square" || s.kind === "drawer")),
+    );
+    if (ids.length === 0) return;
+    const sh: Shutter = {
+      id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      boxIds: ids,
+      doorCount: 1,
+      hingeSide: "left",
+      laminateOut: null,
+      laminateIn: null,
+      thicknessMm: 18,
+    };
+    setShutters((prev) => [...prev, sh]);
+    clearSelection();
+  }
+  function updateShutter(id: string, patch: Partial<Shutter>) {
+    setShutters((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    );
+  }
+  function removeShutter(id: string) {
+    setShutters((prev) => prev.filter((s) => s.id !== id));
+  }
   const colorForLamId = useCallback(
     (lamId: string | null | undefined): string | null => {
       if (!lamId) return null;
@@ -2485,6 +2554,15 @@ function App() {
               </span>
               <button
                 type="button"
+                onClick={addShutter}
+                disabled={selectedIds.size === 0}
+                title="Create a shutter covering the selected box(es). Shift-click boxes on the canvas to multi-select."
+                className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                + Shutter ({selectedIds.size})
+              </button>
+              <button
+                type="button"
                 onClick={() => setShow3D(true)}
                 disabled={shapes.length === 0}
                 className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
@@ -2503,11 +2581,15 @@ function App() {
           </div>
           <div
             ref={canvasRef}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) clearSelection();
+            }}
             className="relative w-full flex-1 rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
             {show3D ? (
               <Canvas3DPreview
                 shapes={shapes}
+                shutters={shutters}
                 types={types}
                 laminateTypes={laminateTypes}
                 numLaminates={Math.max(0, parseInt(numFinishes, 10) || 0)}
@@ -2561,10 +2643,15 @@ function App() {
               const isVertLine = isLine && (s.orientation ?? "h") === "v";
               const padX = isVertLine ? HIT_PAD : 0;
               const padY = isHorizLine ? HIT_PAD : 0;
+              const isSelected = selectedIds.has(s.id);
               return (
                 <div
                   key={s.id}
                   onPointerDown={(e) => startMoveDrag(e, s)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleShapeSelection(s.id, e.shiftKey);
+                  }}
                   style={{
                     position: "absolute",
                     left: s.x - padX,
@@ -2574,6 +2661,8 @@ function App() {
                     cursor: s.locked ? "not-allowed" : "grab",
                     touchAction: "none",
                     zIndex: 40,
+                    outline: isSelected ? "2px solid #2563eb" : undefined,
+                    outlineOffset: isSelected ? "2px" : undefined,
                     transition:
                       moveRef.current?.id === s.id
                         ? "none"
@@ -2783,6 +2872,28 @@ function App() {
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
               Dimensions (m)
             </div>
+            {shutters.length > 0 && (
+              <div className="mb-4">
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+                  Shutters ({shutters.length})
+                </div>
+                <div className="flex flex-col gap-2">
+                  {shutters.map((sh, i) => (
+                    <ShutterRow
+                      key={sh.id}
+                      label={`SH${i + 1}`}
+                      shutter={sh}
+                      shapes={shapes}
+                      laminateTypes={laminateTypes}
+                      numLaminates={Math.max(0, parseInt(numFinishes, 10) || 0)}
+                      numVeneers={Math.max(0, parseInt(numVeneers, 10) || 0)}
+                      onUpdate={(patch) => updateShutter(sh.id, patch)}
+                      onRemove={() => removeShutter(sh.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
             {shapes.length === 0 ? (
               <p className="text-[11px] text-muted-foreground leading-relaxed">
                 Drop shapes onto the canvas to set their X, Y and Z
@@ -3377,6 +3488,133 @@ function PaletteItem({
         <ShapeGlyph kind={kind} width={36} height={36} />
       </div>
       <span className="text-sm">{label}</span>
+    </div>
+  );
+}
+
+function ShutterRow({
+  label,
+  shutter,
+  shapes,
+  laminateTypes,
+  numLaminates,
+  numVeneers,
+  onUpdate,
+  onRemove,
+}: {
+  label: string;
+  shutter: Shutter;
+  shapes: PlacedShape[];
+  laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
+  numLaminates: number;
+  numVeneers: number;
+  onUpdate: (patch: Partial<Shutter>) => void;
+  onRemove: () => void;
+}) {
+  const boxLabels = (() => {
+    const counters: Record<ShapeKind, number> = { square: 0, line: 0, drawer: 0, triangle: 0 };
+    const map: Record<string, string> = {};
+    for (const s of shapes) {
+      counters[s.kind] += 1;
+      const prefix = s.kind === "square" ? "B" : s.kind === "drawer" ? "D" : s.kind === "line" ? "L" : "T";
+      map[s.id] = `${prefix}${counters[s.kind]}`;
+    }
+    return shutter.boxIds.map((id) => map[id] ?? id.slice(0, 4)).join(", ");
+  })();
+  function lamSelect(side: "out" | "in") {
+    const value = side === "out" ? shutter.laminateOut ?? "" : shutter.laminateIn ?? "";
+    return (
+      <select
+        value={value}
+        onChange={(e) =>
+          onUpdate(
+            side === "out"
+              ? { laminateOut: e.target.value || null }
+              : { laminateIn: e.target.value || null },
+          )
+        }
+        className="w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      >
+        <option value="">— None —</option>
+        {Array.from({ length: numLaminates }, (_, i) => i + 1).map((n) => (
+          <option key={`L${n}`} value={`synth:L${n}`}>L{n}</option>
+        ))}
+        {Array.from({ length: numVeneers }, (_, i) => i + 1).map((n) => (
+          <option key={`V${n}`} value={`synth:V${n}`}>V{n}</option>
+        ))}
+        {laminateTypes.length > 0 && (numLaminates > 0 || numVeneers > 0) && (
+          <option disabled value="__sep__">────────</option>
+        )}
+        {laminateTypes.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.code}{l.name ? ` — ${l.name}` : ""}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div className="rounded border border-border p-2">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold">{label}</span>
+          <span className="text-[10px] text-muted-foreground">{boxLabels}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="text-[10px] text-muted-foreground hover:text-foreground"
+          title="Remove shutter"
+        >
+          ✕
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mb-2">
+        <label className="text-[10px] text-muted-foreground">
+          Doors
+          <select
+            value={shutter.doorCount}
+            onChange={(e) => onUpdate({ doorCount: parseInt(e.target.value, 10) || 1 })}
+            className="mt-0.5 w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            {[1, 2, 3, 4].map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-[10px] text-muted-foreground">
+          Hinge
+          <select
+            value={shutter.hingeSide}
+            onChange={(e) => onUpdate({ hingeSide: e.target.value as "left" | "right" })}
+            className="mt-0.5 w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mb-2">
+        <label className="text-[10px] text-muted-foreground">
+          Outside
+          {lamSelect("out")}
+        </label>
+        <label className="text-[10px] text-muted-foreground">
+          Inside
+          {lamSelect("in")}
+        </label>
+      </div>
+      <label className="text-[10px] text-muted-foreground block">
+        Thickness (mm)
+        <input
+          type="number"
+          min={1}
+          step={1}
+          value={shutter.thicknessMm}
+          onChange={(e) => onUpdate({ thicknessMm: Math.max(1, parseInt(e.target.value, 10) || 18) })}
+          className="mt-0.5 w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+        />
+      </label>
     </div>
   );
 }

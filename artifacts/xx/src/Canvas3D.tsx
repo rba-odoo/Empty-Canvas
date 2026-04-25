@@ -37,8 +37,19 @@ function classifyCarcas(name: string | undefined): CarcasMode {
   return null;
 }
 
+export type Shutter3D = {
+  id: string;
+  boxIds: string[];
+  doorCount: number;
+  hingeSide: "left" | "right";
+  outColor?: string;
+  inColor?: string;
+  thicknessM: number;
+};
+
 type Props = {
   shapes: Shape3D[];
+  shutters?: Shutter3D[];
   scalePxPerMeter: number;
   onClose: () => void;
   onFaceClick?: (
@@ -55,6 +66,7 @@ const LINE_THICK = 0.04;
 
 export default function Canvas3D({
   shapes,
+  shutters,
   scalePxPerMeter,
   onClose,
   onFaceClick,
@@ -152,6 +164,9 @@ export default function Canvas3D({
 
     shapes.forEach((s) => addShape(scene, s, scalePxPerMeter));
     shapes.forEach((s) => addLabel(scene, s, scalePxPerMeter));
+    if (shutters && shutters.length > 0) {
+      addShutters(scene, shutters, shapes, scalePxPerMeter);
+    }
 
     // classic isometric: azimuth 45°, elevation ~35.264° (atan(1/√2))
     const isoElev = Math.atan(1 / Math.SQRT2);
@@ -515,6 +530,62 @@ function addCarcasBox(
   if (mode === "paneling") {
     // Front panel — outer face is -Y (idx 3), inner face is +Y (idx 2)
     addWall(dims.w, wallT, dims.h, cx, wallT / 2, cz, "front", 3, 2);
+  }
+}
+
+function addShutters(
+  scene: THREE.Scene,
+  shutters: Shutter3D[],
+  shapes: Shape3D[],
+  scale: number,
+) {
+  const byId: Record<string, Shape3D> = {};
+  for (const s of shapes) byId[s.id] = s;
+  for (const sh of shutters) {
+    const boxes = sh.boxIds.map((id) => byId[id]).filter(Boolean) as Shape3D[];
+    if (boxes.length === 0) continue;
+    let minX = Infinity,
+      maxX = -Infinity,
+      minZBot = Infinity,
+      maxZTop = -Infinity;
+    for (const b of boxes) {
+      const dims = worldDims(b);
+      const wx = b.x / scale;
+      const wzTop = -b.y / scale;
+      minX = Math.min(minX, wx);
+      maxX = Math.max(maxX, wx + dims.w);
+      minZBot = Math.min(minZBot, wzTop - dims.h);
+      maxZTop = Math.max(maxZTop, wzTop);
+    }
+    const totalW = maxX - minX;
+    const totalH = maxZTop - minZBot;
+    if (totalW <= 0 || totalH <= 0) continue;
+    const t = Math.max(0.001, sh.thicknessM);
+    const gap = 0.002;
+    const dc = Math.max(1, Math.floor(sh.doorCount));
+    const usableW = Math.max(0.001, totalW - gap * (dc - 1));
+    const doorW = usableW / dc;
+    const cz = (minZBot + maxZTop) / 2;
+    const cy = -t / 2; // sits in front of cabinet front face (y=0)
+    const outMatColor = sh.outColor ? new THREE.Color(sh.outColor) : new THREE.Color(BASE_COLOR);
+    const inMatColor = sh.inColor ? new THREE.Color(sh.inColor) : new THREE.Color(BASE_COLOR);
+    const baseMatColor = new THREE.Color(BASE_COLOR);
+    for (let i = 0; i < dc; i++) {
+      const cx = minX + i * (doorW + gap) + doorW / 2;
+      const geo = new THREE.BoxGeometry(doorW, t, totalH);
+      // BoxGeometry materialIndex: 0:+X right, 1:-X left, 2:+Y back (toward cabinet), 3:-Y front (outside), 4:+Z top, 5:-Z bottom
+      const mats = [0, 1, 2, 3, 4, 5].map((idx) => {
+        let c = baseMatColor;
+        if (idx === 3) c = outMatColor; // outside
+        else if (idx === 2) c = inMatColor; // inside (toward cabinet interior)
+        return new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 });
+      });
+      const m = new THREE.Mesh(geo, mats);
+      m.position.set(cx, cy, cz);
+      m.userData.shutterId = sh.id;
+      scene.add(m);
+      addEdges(m, geo);
+    }
   }
 }
 
