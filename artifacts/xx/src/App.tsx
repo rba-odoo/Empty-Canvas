@@ -21,12 +21,16 @@ function Canvas3DPreview({
   shapes,
   types,
   laminateTypes,
+  numLaminates,
+  numVeneers,
   onClose,
   onFaceLaminateChange,
 }: {
   shapes: PlacedShape[];
   types: TypeItem[];
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
+  numLaminates: number;
+  numVeneers: number;
   onClose: () => void;
   onFaceLaminateChange: (
     shapeId: string,
@@ -80,8 +84,37 @@ function Canvas3DPreview({
     y: number;
   } | null>(null);
   const popupShape = popup ? shapes.find((s) => s.id === popup.shapeId) : null;
-  const externals = laminateTypes.filter((l) => l.category === "external");
-  const internals = laminateTypes.filter((l) => l.category === "internal");
+  const synthLam = Array.from({ length: numLaminates }, (_, i) => ({
+    value: `synth:L${i + 1}`,
+    label: `L${i + 1}`,
+  }));
+  const synthVen = Array.from({ length: numVeneers }, (_, i) => ({
+    value: `synth:V${i + 1}`,
+    label: `V${i + 1}`,
+  }));
+  const renderOpts = () => (
+    <>
+      {synthLam.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+      {synthVen.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+      {laminateTypes.length > 0 && (synthLam.length > 0 || synthVen.length > 0) && (
+        <option disabled value="__sep__">────────</option>
+      )}
+      {laminateTypes.map((l) => (
+        <option key={l.id} value={l.id}>
+          {l.code}
+          {l.name ? ` — ${l.name}` : ""}
+        </option>
+      ))}
+    </>
+  );
   return (
     <div ref={wrapperRef} className="relative w-full h-full">
       <Canvas3D
@@ -140,12 +173,7 @@ function Canvas3DPreview({
               className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="">— None —</option>
-              {externals.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.code}
-                  {l.name ? ` — ${l.name}` : ""}
-                </option>
-              ))}
+              {renderOpts()}
             </select>
           </label>
           <label className="flex flex-col gap-1">
@@ -165,17 +193,12 @@ function Canvas3DPreview({
               className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="">— None —</option>
-              {internals.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.code}
-                  {l.name ? ` — ${l.name}` : ""}
-                </option>
-              ))}
+              {renderOpts()}
             </select>
           </label>
-          {laminateTypes.length === 0 && (
+          {synthLam.length === 0 && synthVen.length === 0 && laminateTypes.length === 0 && (
             <p className="mt-2 text-[10px] text-muted-foreground">
-              Add Finishing Types in the Estimation master to populate these.
+              Set No. of Laminates / No. of Veneer in the canvas header to populate these.
             </p>
           )}
         </div>
@@ -2379,6 +2402,8 @@ function App() {
                 shapes={shapes}
                 types={types}
                 laminateTypes={laminateTypes}
+                numLaminates={Math.max(0, parseInt(numFinishes, 10) || 0)}
+                numVeneers={Math.max(0, parseInt(numVeneers, 10) || 0)}
                 onClose={() => setShow3D(false)}
                 onFaceLaminateChange={updateFaceLaminate}
               />
@@ -2703,6 +2728,8 @@ function App() {
                           )
                         }
                         laminateTypes={laminateTypes}
+                        numLaminates={Math.max(0, parseInt(numFinishes, 10) || 0)}
+                        numVeneers={Math.max(0, parseInt(numVeneers, 10) || 0)}
                         onFaceLaminateChange={(face, side, lamId) =>
                           updateFaceLaminate(s.id, face, side, lamId)
                         }
@@ -3248,15 +3275,17 @@ function PaletteItem({
 function FaceLaminatePanel({
   shape,
   laminateTypes,
+  numLaminates,
+  numVeneers,
   onChange,
 }: {
   shape: PlacedShape;
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
+  numLaminates: number;
+  numVeneers: number;
   onChange: (face: FaceKey, side: "in" | "out", lamId: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const externals = laminateTypes.filter((l) => l.category === "external");
-  const internals = laminateTypes.filter((l) => l.category === "internal");
   const filled = (() => {
     const f = shape.faceLaminates ?? {};
     let n = 0;
@@ -3268,7 +3297,6 @@ function FaceLaminatePanel({
   })();
   function lamSelect(face: FaceKey, side: "in" | "out") {
     const value = shape.faceLaminates?.[face]?.[side] ?? "";
-    const opts = side === "out" ? externals : internals;
     return (
       <select
         value={value}
@@ -3276,7 +3304,20 @@ function FaceLaminatePanel({
         className="w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
       >
         <option value="">— None —</option>
-        {opts.map((l) => (
+        {Array.from({ length: numLaminates }, (_, i) => i + 1).map((n) => (
+          <option key={`L${n}`} value={`synth:L${n}`}>
+            L{n}
+          </option>
+        ))}
+        {Array.from({ length: numVeneers }, (_, i) => i + 1).map((n) => (
+          <option key={`V${n}`} value={`synth:V${n}`}>
+            V{n}
+          </option>
+        ))}
+        {laminateTypes.length > 0 && (numLaminates > 0 || numVeneers > 0) && (
+          <option disabled value="__sep__">────────</option>
+        )}
+        {laminateTypes.map((l) => (
           <option key={l.id} value={l.id}>
             {l.code}
             {l.name ? ` — ${l.name}` : ""}
@@ -3342,6 +3383,8 @@ function DimensionRow({
   onPlyMaterialChange,
   onRotationChange,
   laminateTypes,
+  numLaminates,
+  numVeneers,
   onFaceLaminateChange,
 }: {
   label: string;
@@ -3357,6 +3400,8 @@ function DimensionRow({
   onPlyMaterialChange: (id: number | null) => void;
   onRotationChange: (deg: number) => void;
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
+  numLaminates: number;
+  numVeneers: number;
   onFaceLaminateChange: (face: FaceKey, side: "in" | "out", lamId: string | null) => void;
 }) {
   const moveX = +Math.max(0, shape.x / SCALE).toFixed(2);
@@ -3445,6 +3490,8 @@ function DimensionRow({
         <FaceLaminatePanel
           shape={shape}
           laminateTypes={laminateTypes}
+          numLaminates={numLaminates}
+          numVeneers={numVeneers}
           onChange={onFaceLaminateChange}
         />
       )}
