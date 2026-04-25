@@ -3460,7 +3460,7 @@ function FaceLaminatePanel({
             <span className="text-[10px] uppercase tracking-wider text-muted-foreground text-center">
               Inside
             </span>
-            {FACE_KEYS.map((face) => (
+            {visibleFaces.map((face) => (
               <Fragment key={face}>
                 <span className="text-[10px] font-medium">
                   {FACE_LABELS[face]}
