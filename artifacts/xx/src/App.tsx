@@ -1704,9 +1704,9 @@ function App() {
         </button>
       </div>
       {estimationMasterTab === "laminate" ? (
-        <LaminateTypesPanelInner />
+        LaminateTypesPanelInner()
       ) : (
-        <TypePanelInner />
+        TypePanelInner()
       )}
     </>
   );
