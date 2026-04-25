@@ -1494,6 +1494,7 @@ function App() {
   const [baking, setBaking] = useState(false);
   const [bakeStatus, setBakeStatus] = useState("");
   const [numFinishes, setNumFinishes] = useState("");
+  const [numVeneers, setNumVeneers] = useState("");
   const [show3D, setShow3D] = useState(false);
   async function bakeShapes() {
     if (shapes.length === 0) return;
@@ -2159,6 +2160,21 @@ function App() {
               Canvas
             </div>
             <div className="flex items-center gap-2">
+              <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <span>No. of Veneer</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  value={numVeneers}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "" || /^[0-9]+$/.test(v)) setNumVeneers(v);
+                  }}
+                  placeholder="0"
+                  className="w-16 px-2 py-1 text-xs rounded border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring text-center"
+                />
+              </label>
               <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span>No. of Laminates</span>
                 <input
