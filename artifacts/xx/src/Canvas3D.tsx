@@ -43,11 +43,10 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
   const controlsRef = useRef<OrbitControls | null>(null);
   const isoPolarRef = useRef<number>(Math.PI / 2 - Math.atan(1 / Math.SQRT2));
   const [rotateMode, setRotateMode] = useState<"xy" | "tilt">("xy");
+  const rotateModeRef = useRef(rotateMode);
 
-  useEffect(() => {
-    const c = controlsRef.current;
-    if (!c) return;
-    if (rotateMode === "xy") {
+  function applyRotateMode(c: OrbitControls, mode: "xy" | "tilt") {
+    if (mode === "xy") {
       // azimuth only — lock polar at iso elevation
       c.minPolarAngle = isoPolarRef.current;
       c.maxPolarAngle = isoPolarRef.current;
@@ -62,6 +61,13 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
       c.maxPolarAngle = Math.PI - 0.05;
     }
     c.update();
+  }
+
+  useEffect(() => {
+    rotateModeRef.current = rotateMode;
+    const c = controlsRef.current;
+    if (!c) return;
+    applyRotateMode(c, rotateMode);
   }, [rotateMode]);
 
   useEffect(() => {
@@ -144,11 +150,12 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     controls.target.set(cx, cy, cz);
     const polar = Math.PI / 2 - isoElev;
     isoPolarRef.current = polar;
-    controls.minPolarAngle = polar;
-    controls.maxPolarAngle = polar;
     controls.enableDamping = true;
     controls.update();
     controlsRef.current = controls;
+    // re-apply current rotate mode (matters when controls are recreated
+    // after the user has already toggled to "tilt")
+    applyRotateMode(controls, rotateModeRef.current);
 
     let raf = 0;
     const animate = () => {

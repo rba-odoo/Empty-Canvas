@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, useEffect } from "react";
+import { Fragment, useRef, useState, useEffect, useMemo } from "react";
 import ProjectManagement from "./ProjectManagement";
 import Finance, {
   ApprovalFlowMaster,
@@ -16,6 +16,57 @@ import Canvas3D from "./Canvas3D";
 import { DrawingTemplateMaster } from "./DrawingTemplate";
 
 type ShapeKind = "square" | "triangle" | "line" | "drawer";
+
+function Canvas3DPreview({
+  shapes,
+  types,
+  onClose,
+}: {
+  shapes: PlacedShape[];
+  types: TypeItem[];
+  onClose: () => void;
+}) {
+  const mapped = useMemo(() => {
+    const counters: Record<ShapeKind, number> = {
+      square: 0,
+      triangle: 0,
+      line: 0,
+      drawer: 0,
+    };
+    return shapes.map((s) => {
+      counters[s.kind] += 1;
+      const prefix =
+        s.kind === "square"
+          ? "B"
+          : s.kind === "line"
+            ? "L"
+            : s.kind === "drawer"
+              ? "D"
+              : "T";
+      const baseLabel = `${prefix}${counters[s.kind]}`;
+      const type = types.find((t) => t.id === s.typeId);
+      const label = type?.short
+        ? `${baseLabel} · ${type.short}`
+        : baseLabel;
+      return {
+        id: s.id,
+        kind: s.kind,
+        x: s.x,
+        y: s.y,
+        dimX: s.dimX,
+        dimY: s.dimY,
+        dimZ: s.dimZ,
+        orientation: s.orientation,
+        rotation: s.rotation,
+        label,
+        typeName: type?.name,
+      };
+    });
+  }, [shapes, types]);
+  return (
+    <Canvas3D shapes={mapped} scalePxPerMeter={SCALE} onClose={onClose} />
+  );
+}
 
 type PlacedShape = {
   id: string;
@@ -2149,45 +2200,9 @@ function App() {
             className="relative w-full flex-1 rounded-lg border border-dashed border-border overflow-hidden select-none"
           >
             {show3D ? (
-              <Canvas3D
-                shapes={(() => {
-                  const counters: Record<ShapeKind, number> = {
-                    square: 0,
-                    triangle: 0,
-                    line: 0,
-                    drawer: 0,
-                  };
-                  return shapes.map((s) => {
-                    counters[s.kind] += 1;
-                    const prefix =
-                      s.kind === "square"
-                        ? "B"
-                        : s.kind === "line"
-                          ? "L"
-                          : s.kind === "drawer"
-                            ? "D"
-                            : "T";
-                    const baseLabel = `${prefix}${counters[s.kind]}`;
-                    const type = types.find((t) => t.id === s.typeId);
-                    const label = type?.short
-                      ? `${baseLabel} · ${type.short}`
-                      : baseLabel;
-                    return {
-                      id: s.id,
-                      kind: s.kind,
-                      x: s.x,
-                      y: s.y,
-                      dimX: s.dimX,
-                      dimY: s.dimY,
-                      dimZ: s.dimZ,
-                      orientation: s.orientation,
-                      rotation: s.rotation,
-                      label,
-                      typeName: type?.name,
-                    };
-                  });
-                })()}
-                scalePxPerMeter={SCALE}
+              <Canvas3DPreview
+                shapes={shapes}
+                types={types}
                 onClose={() => setShow3D(false)}
               />
             ) : (
