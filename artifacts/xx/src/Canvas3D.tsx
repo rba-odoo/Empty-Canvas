@@ -245,7 +245,10 @@ function worldDims(s: Shape3D) {
     const o = s.orientation ?? "h";
     const w = o === "h" ? length : LINE_THICK;
     const h = o === "v" ? length : LINE_THICK;
-    return { w, h, d: LINE_THICK };
+    // depth (into screen) comes from the user-entered "Depth" field (dimZ);
+    // fall back to LINE_THICK if not set
+    const depth = s.dimZ && s.dimZ > 0 ? s.dimZ : LINE_THICK;
+    return { w, h, d: depth };
   }
   return {
     w: Math.max(s.dimX, 0.1),
