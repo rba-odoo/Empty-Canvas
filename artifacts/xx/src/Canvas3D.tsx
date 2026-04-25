@@ -23,6 +23,7 @@ type Shape3D = {
   label?: string;
   typeName?: string; // resolved Type name from Estimation Master
   faceColors?: Partial<Record<FaceKey3D, string>>;
+  faceLamColors?: Partial<Record<FaceKey3D, { in?: string; out?: string }>>;
 };
 
 type CarcasMode = "paneling" | "carcasWithBack" | "carcasNoBack" | null;
@@ -424,7 +425,7 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   // square / drawer → standing wardrobe box
   const carcasMode = s.kind === "square" ? classifyCarcas(s.typeName) : null;
   if (carcasMode) {
-    addCarcasBox(scene, dims, wx, wzTop, carcasMode, s.id, s.faceColors);
+    addCarcasBox(scene, dims, wx, wzTop, carcasMode, s.id, s.faceLamColors);
     return;
   }
 
@@ -452,22 +453,22 @@ function addCarcasBox(
   wzTop: number,
   mode: Exclude<CarcasMode, null>,
   shapeId?: string,
-  faceColors?: Partial<Record<FaceKey3D, string>>,
+  faceLamColors?: Partial<Record<FaceKey3D, { in?: string; out?: string }>>,
 ) {
   const wallT = Math.max(
     0.012,
     Math.min(0.018, dims.w * 0.08, dims.h * 0.08, dims.d * 0.4),
   );
 
-  function matFor(face: FaceKey3D) {
-    const c = faceColors?.[face];
+  function makeMat(c?: string) {
     return new THREE.MeshStandardMaterial({
       color: c ? new THREE.Color(c) : BASE_COLOR,
       roughness: 0.55,
     });
   }
 
-  function addPart(
+  // For each wall, supply { outerIdx, innerIdx, face }; remaining sub-faces use base color
+  function addWall(
     sx: number,
     sy: number,
     sz: number,
@@ -475,9 +476,17 @@ function addCarcasBox(
     py: number,
     pz: number,
     face: FaceKey3D,
+    outerIdx: number,
+    innerIdx: number,
   ) {
     const g = new THREE.BoxGeometry(sx, sy, sz);
-    const m = new THREE.Mesh(g, matFor(face));
+    const lc = faceLamColors?.[face];
+    const mats = [0, 1, 2, 3, 4, 5].map((i) => {
+      if (i === outerIdx) return makeMat(lc?.out);
+      if (i === innerIdx) return makeMat(lc?.in);
+      return makeMat();
+    });
+    const m = new THREE.Mesh(g, mats);
     m.position.set(px, py, pz);
     if (shapeId) m.userData.shapeId = shapeId;
     scene.add(m);
@@ -488,18 +497,19 @@ function addCarcasBox(
   const cy = dims.d / 2;
   const cz = wzTop - dims.h / 2;
 
-  // Left wall — full depth, full height
-  addPart(wallT, dims.d, dims.h, wx + wallT / 2, cy, cz, "left");
-  // Right wall
-  addPart(wallT, dims.d, dims.h, wx + dims.w - wallT / 2, cy, cz, "right");
-  // Top wall — full width, full depth, thin height
-  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - wallT / 2, "top");
-  // Bottom wall
-  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - dims.h + wallT / 2, "bottom");
+  // BoxGeometry materialIndex map: 0:+X right, 1:-X left, 2:+Y back, 3:-Y front, 4:+Z top, 5:-Z bottom
+  // Left wall — outer face is -X (idx 1), inner face is +X (idx 0)
+  addWall(wallT, dims.d, dims.h, wx + wallT / 2, cy, cz, "left", 1, 0);
+  // Right wall — outer face is +X (idx 0), inner face is -X (idx 1)
+  addWall(wallT, dims.d, dims.h, wx + dims.w - wallT / 2, cy, cz, "right", 0, 1);
+  // Top wall — outer face is +Z (idx 4), inner face is -Z (idx 5)
+  addWall(dims.w, dims.d, wallT, cx, cy, wzTop - wallT / 2, "top", 4, 5);
+  // Bottom wall — outer face is -Z (idx 5), inner face is +Z (idx 4)
+  addWall(dims.w, dims.d, wallT, cx, cy, wzTop - dims.h + wallT / 2, "bottom", 5, 4);
 
   if (mode === "paneling" || mode === "carcasWithBack") {
-    // Back panel — thin depth, full inner area, sits at the back
-    addPart(dims.w, wallT, dims.h, cx, dims.d - wallT / 2, cz, "back");
+    // Back panel — outer face is +Y (idx 2), inner face is -Y (idx 3)
+    addWall(dims.w, wallT, dims.h, cx, dims.d - wallT / 2, cz, "back", 2, 3);
   }
 }
 

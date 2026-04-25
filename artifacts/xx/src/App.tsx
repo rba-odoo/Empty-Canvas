@@ -64,11 +64,15 @@ function Canvas3DPreview({
         ? `${baseLabel} · ${type.short}`
         : baseLabel;
       const faceColors: Partial<Record<FaceKey, string>> = {};
+      const faceLamColors: Partial<Record<FaceKey, { in?: string; out?: string }>> = {};
       if (s.faceLaminates) {
         for (const f of FACE_KEYS) {
           const fl = s.faceLaminates[f];
           if (!fl) continue;
-          const c = colorForLamId(fl.out) ?? colorForLamId(fl.in);
+          const outC = colorForLamId(fl.out) ?? undefined;
+          const inC = colorForLamId(fl.in) ?? undefined;
+          if (outC || inC) faceLamColors[f] = { in: inC, out: outC };
+          const c = outC ?? inC;
           if (c) faceColors[f] = c;
         }
       }
@@ -85,6 +89,7 @@ function Canvas3DPreview({
         label,
         typeName: type?.name,
         faceColors,
+        faceLamColors,
       };
     });
   }, [shapes, types, colorForLamId]);
