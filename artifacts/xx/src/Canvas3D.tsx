@@ -27,10 +27,23 @@ function classifyCarcas(name: string | undefined): CarcasMode {
   return null;
 }
 
+export type FaceKey3D =
+  | "top"
+  | "bottom"
+  | "front"
+  | "back"
+  | "left"
+  | "right";
+
 type Props = {
   shapes: Shape3D[];
   scalePxPerMeter: number;
   onClose: () => void;
+  onFaceClick?: (
+    shapeId: string,
+    face: FaceKey3D,
+    screen: { x: number; y: number },
+  ) => void;
 };
 
 const BASE_COLOR = 0x4f9cf9;
@@ -38,12 +51,21 @@ const EDGE_COLOR = 0x0b2545;
 const DEFAULT_DEPTH = 0.6; // wardrobe depth fallback (m)
 const LINE_THICK = 0.04;
 
-export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
+export default function Canvas3D({
+  shapes,
+  scalePxPerMeter,
+  onClose,
+  onFaceClick,
+}: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const isoPolarRef = useRef<number>(Math.PI / 2 - Math.atan(1 / Math.SQRT2));
   const [rotateMode, setRotateMode] = useState<"xy" | "tilt">("xy");
   const rotateModeRef = useRef(rotateMode);
+  const onFaceClickRef = useRef(onFaceClick);
+  useEffect(() => {
+    onFaceClickRef.current = onFaceClick;
+  }, [onFaceClick]);
 
   function applyRotateMode(c: OrbitControls, mode: "xy" | "tilt") {
     if (mode === "xy") {
@@ -165,6 +187,41 @@ export default function Canvas3D({ shapes, scalePxPerMeter, onClose }: Props) {
     };
     animate();
 
+    // click → face detection (distinguishes click from drag)
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const downPos = { x: 0, y: 0, t: 0 };
+    const onPointerDown = (e: PointerEvent) => {
+      downPos.x = e.clientX;
+      downPos.y = e.clientY;
+      downPos.t = performance.now();
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      const dx = e.clientX - downPos.x;
+      const dy = e.clientY - downPos.y;
+      const dt = performance.now() - downPos.t;
+      if (dx * dx + dy * dy > 9 || dt > 500) return; // moved/long-held → drag
+      const cb = onFaceClickRef.current;
+      if (!cb) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObjects(scene.children, true);
+      const hit = hits.find(
+        (h) => h.object.userData?.shapeId && (h.object as THREE.Mesh).isMesh,
+      );
+      if (!hit || !hit.face) return;
+      const face = worldNormalToFace(hit, camera);
+      if (!face) return;
+      cb(hit.object.userData.shapeId as string, face, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+    };
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+
     const onResize = () => {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
@@ -257,6 +314,26 @@ function worldDims(s: Shape3D) {
   };
 }
 
+function worldNormalToFace(
+  hit: THREE.Intersection,
+  camera: THREE.Camera,
+): FaceKey3D | null {
+  if (!hit.face) return null;
+  // transform face normal into world space
+  const n = hit.face.normal.clone();
+  const m = new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld);
+  n.applyMatrix3(m).normalize();
+  const ax = Math.abs(n.x);
+  const ay = Math.abs(n.y);
+  const az = Math.abs(n.z);
+  if (az >= ax && az >= ay) return n.z > 0 ? "top" : "bottom";
+  if (ax >= ay) return n.x > 0 ? "right" : "left";
+  // y axis: in our scene depth (y) increases toward back (away from default camera).
+  // The camera looks from -Y toward +Y, so +Y normal = back face, -Y = front.
+  void camera;
+  return n.y > 0 ? "back" : "front";
+}
+
 function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   const wx = s.x / scale;
   const wzTop = -s.y / scale;
@@ -282,6 +359,7 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(wx, 0, wzTop - h);
+    mesh.userData.shapeId = s.id;
     addEdges(mesh, geo);
     scene.add(mesh);
     return;
@@ -294,6 +372,7 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
       roughness: 0.6,
     });
     const mesh = new THREE.Mesh(geo, mat);
+    mesh.userData.shapeId = s.id;
     if (s.rotation) {
       const pivot = new THREE.Group();
       pivot.position.set(wx, 0, wzTop);
@@ -313,7 +392,7 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   // square / drawer → standing wardrobe box
   const carcasMode = s.kind === "square" ? classifyCarcas(s.typeName) : null;
   if (carcasMode) {
-    addCarcasBox(scene, dims, wx, wzTop, carcasMode);
+    addCarcasBox(scene, dims, wx, wzTop, carcasMode, s.id);
     return;
   }
 
@@ -326,6 +405,7 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.set(wx + dims.w / 2, dims.d / 2, wzTop - dims.h / 2);
+  mesh.userData.shapeId = s.id;
   scene.add(mesh);
   addEdges(mesh, geo);
 }
@@ -340,6 +420,7 @@ function addCarcasBox(
   wx: number,
   wzTop: number,
   mode: Exclude<CarcasMode, null>,
+  shapeId?: string,
 ) {
   const wallT = Math.max(
     0.012,
@@ -361,6 +442,7 @@ function addCarcasBox(
     const g = new THREE.BoxGeometry(sx, sy, sz);
     const m = new THREE.Mesh(g, mat);
     m.position.set(px, py, pz);
+    if (shapeId) m.userData.shapeId = shapeId;
     scene.add(m);
     addEdges(m, g);
   }

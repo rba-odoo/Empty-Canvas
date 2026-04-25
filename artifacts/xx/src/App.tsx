@@ -20,11 +20,20 @@ type ShapeKind = "square" | "triangle" | "line" | "drawer";
 function Canvas3DPreview({
   shapes,
   types,
+  laminateTypes,
   onClose,
+  onFaceLaminateChange,
 }: {
   shapes: PlacedShape[];
   types: TypeItem[];
+  laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
   onClose: () => void;
+  onFaceLaminateChange: (
+    shapeId: string,
+    face: FaceKey,
+    side: "in" | "out",
+    lamId: string | null,
+  ) => void;
 }) {
   const mapped = useMemo(() => {
     const counters: Record<ShapeKind, number> = {
@@ -63,10 +72,137 @@ function Canvas3DPreview({
       };
     });
   }, [shapes, types]);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const [popup, setPopup] = useState<{
+    shapeId: string;
+    face: FaceKey;
+    x: number;
+    y: number;
+  } | null>(null);
+  const popupShape = popup ? shapes.find((s) => s.id === popup.shapeId) : null;
+  const externals = laminateTypes.filter((l) => l.category === "external");
+  const internals = laminateTypes.filter((l) => l.category === "internal");
   return (
-    <Canvas3D shapes={mapped} scalePxPerMeter={SCALE} onClose={onClose} />
+    <div ref={wrapperRef} className="relative w-full h-full">
+      <Canvas3D
+        shapes={mapped}
+        scalePxPerMeter={SCALE}
+        onClose={onClose}
+        onFaceClick={(shapeId, face, screen) => {
+          const s = shapes.find((x) => x.id === shapeId);
+          if (!s || s.kind === "drawer") {
+            setPopup(null);
+            return;
+          }
+          const rect = wrapperRef.current?.getBoundingClientRect();
+          const px = rect ? screen.x - rect.left : screen.x;
+          const py = rect ? screen.y - rect.top : screen.y;
+          setPopup({ shapeId, face, x: px, y: py });
+        }}
+      />
+      {popup && popupShape && (
+        <div
+          className="absolute z-20 bg-card border border-border rounded shadow-lg p-3 text-xs"
+          style={{
+            left: Math.min(popup.x + 8, (wrapperRef.current?.clientWidth ?? 800) - 280),
+            top: Math.min(popup.y + 8, (wrapperRef.current?.clientHeight ?? 600) - 200),
+            width: 260,
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-medium">
+              {FACE_LABELS[popup.face]} face
+            </span>
+            <button
+              type="button"
+              onClick={() => setPopup(null)}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          </div>
+          <label className="flex flex-col gap-1 mb-2">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Outside
+            </span>
+            <select
+              value={popupShape.faceLaminates?.[popup.face]?.out ?? ""}
+              onChange={(e) =>
+                onFaceLaminateChange(
+                  popup.shapeId,
+                  popup.face,
+                  "out",
+                  e.target.value || null,
+                )
+              }
+              className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <option value="">— None —</option>
+              {externals.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code}
+                  {l.name ? ` — ${l.name}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Inside
+            </span>
+            <select
+              value={popupShape.faceLaminates?.[popup.face]?.in ?? ""}
+              onChange={(e) =>
+                onFaceLaminateChange(
+                  popup.shapeId,
+                  popup.face,
+                  "in",
+                  e.target.value || null,
+                )
+              }
+              className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+            >
+              <option value="">— None —</option>
+              {internals.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.code}
+                  {l.name ? ` — ${l.name}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          {laminateTypes.length === 0 && (
+            <p className="mt-2 text-[10px] text-muted-foreground">
+              Add Finishing Types in the Estimation master to populate these.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
+
+type FaceKey = "top" | "bottom" | "front" | "back" | "left" | "right";
+const FACE_KEYS: FaceKey[] = [
+  "top",
+  "bottom",
+  "front",
+  "back",
+  "left",
+  "right",
+];
+const FACE_LABELS: Record<FaceKey, string> = {
+  top: "Top",
+  bottom: "Bottom",
+  front: "Front",
+  back: "Back",
+  left: "Left",
+  right: "Right",
+};
+type FaceLaminate = { in?: string | null; out?: string | null };
+type FaceLaminates = Partial<Record<FaceKey, FaceLaminate>>;
 
 type PlacedShape = {
   id: string;
@@ -82,6 +218,7 @@ type PlacedShape = {
   orientation?: "h" | "v"; // line only — horizontal or vertical
   rotation?: number; // line only — rotation in degrees (0-359, clockwise)
   plyMaterialId?: number | null; // square only — links to materials.id (PLY)
+  faceLaminates?: FaceLaminates; // per-side laminate IDs (LaminateType.id)
 };
 
 type TypeItem = {
@@ -1715,6 +1852,28 @@ function App() {
     setShapes((prev) => prev.filter((s) => s.id !== id));
   }
 
+  function updateFaceLaminate(
+    id: string,
+    face: FaceKey,
+    side: "in" | "out",
+    lamId: string | null,
+  ) {
+    setShapes((prev) =>
+      prev.map((s) => {
+        if (s.id !== id) return s;
+        const cur = s.faceLaminates ?? {};
+        const curFace = cur[face] ?? {};
+        return {
+          ...s,
+          faceLaminates: {
+            ...cur,
+            [face]: { ...curFace, [side]: lamId },
+          },
+        };
+      }),
+    );
+  }
+
   const visibleModules: ModuleDef[] = (() => {
     if (accessMode === "designer") {
       return MODULES.filter((m) => m.key === "designer");
@@ -2219,7 +2378,9 @@ function App() {
               <Canvas3DPreview
                 shapes={shapes}
                 types={types}
+                laminateTypes={laminateTypes}
                 onClose={() => setShow3D(false)}
+                onFaceLaminateChange={updateFaceLaminate}
               />
             ) : (
               <>
@@ -2540,6 +2701,10 @@ function App() {
                               sh.id === s.id ? { ...sh, rotation: deg } : sh,
                             ),
                           )
+                        }
+                        laminateTypes={laminateTypes}
+                        onFaceLaminateChange={(face, side, lamId) =>
+                          updateFaceLaminate(s.id, face, side, lamId)
                         }
                       />
                     );
@@ -3080,6 +3245,89 @@ function PaletteItem({
   );
 }
 
+function FaceLaminatePanel({
+  shape,
+  laminateTypes,
+  onChange,
+}: {
+  shape: PlacedShape;
+  laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
+  onChange: (face: FaceKey, side: "in" | "out", lamId: string | null) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const externals = laminateTypes.filter((l) => l.category === "external");
+  const internals = laminateTypes.filter((l) => l.category === "internal");
+  const filled = (() => {
+    const f = shape.faceLaminates ?? {};
+    let n = 0;
+    for (const k of FACE_KEYS) {
+      if (f[k]?.in) n += 1;
+      if (f[k]?.out) n += 1;
+    }
+    return n;
+  })();
+  function lamSelect(face: FaceKey, side: "in" | "out") {
+    const value = shape.faceLaminates?.[face]?.[side] ?? "";
+    const opts = side === "out" ? externals : internals;
+    return (
+      <select
+        value={value}
+        onChange={(e) => onChange(face, side, e.target.value || null)}
+        className="w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+      >
+        <option value="">— None —</option>
+        {opts.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.code}
+            {l.name ? ` — ${l.name}` : ""}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <div className="mb-2 rounded border border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground hover:bg-muted"
+      >
+        <span>Per-side Laminates</span>
+        <span className="normal-case tracking-normal text-[10px]">
+          {filled}/12 set {open ? "▲" : "▼"}
+        </span>
+      </button>
+      {open && (
+        <div className="p-2 border-t border-border">
+          <div className="grid grid-cols-[auto_1fr_1fr] gap-1.5 items-center">
+            <span className="text-[10px] text-muted-foreground" />
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground text-center">
+              Outside
+            </span>
+            <span className="text-[10px] uppercase tracking-wider text-muted-foreground text-center">
+              Inside
+            </span>
+            {FACE_KEYS.map((face) => (
+              <Fragment key={face}>
+                <span className="text-[10px] font-medium">
+                  {FACE_LABELS[face]}
+                </span>
+                {lamSelect(face, "out")}
+                {lamSelect(face, "in")}
+              </Fragment>
+            ))}
+          </div>
+          {laminateTypes.length === 0 && (
+            <p className="mt-2 text-[10px] text-muted-foreground">
+              Add Finishing Types in the Estimation master to populate these dropdowns.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DimensionRow({
   label,
   shape,
@@ -3093,6 +3341,8 @@ function DimensionRow({
   plyMaterials,
   onPlyMaterialChange,
   onRotationChange,
+  laminateTypes,
+  onFaceLaminateChange,
 }: {
   label: string;
   shape: PlacedShape;
@@ -3106,6 +3356,8 @@ function DimensionRow({
   plyMaterials: MaterialRow[];
   onPlyMaterialChange: (id: number | null) => void;
   onRotationChange: (deg: number) => void;
+  laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
+  onFaceLaminateChange: (face: FaceKey, side: "in" | "out", lamId: string | null) => void;
 }) {
   const moveX = +Math.max(0, shape.x / SCALE).toFixed(2);
   const moveY = +Math.max(
@@ -3188,6 +3440,13 @@ function DimensionRow({
             ))}
           </select>
         </label>
+      )}
+      {shape.kind !== "drawer" && (
+        <FaceLaminatePanel
+          shape={shape}
+          laminateTypes={laminateTypes}
+          onChange={onFaceLaminateChange}
+        />
       )}
       {shape.kind === "line" ? (
         <>
