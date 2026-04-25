@@ -2183,6 +2183,7 @@ function App() {
                       orientation: s.orientation,
                       rotation: s.rotation,
                       label,
+                      typeName: type?.name,
                     };
                   });
                 })()}

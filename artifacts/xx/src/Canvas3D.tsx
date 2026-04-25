@@ -13,7 +13,19 @@ type Shape3D = {
   orientation?: "h" | "v";
   rotation?: number; // line only, deg
   label?: string;
+  typeName?: string; // resolved Type name from Estimation Master
 };
+
+type CarcasMode = "paneling" | "carcasWithBack" | "carcasNoBack" | null;
+function classifyCarcas(name: string | undefined): CarcasMode {
+  if (!name) return null;
+  const n = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (n === "paneling") return "paneling";
+  if (n === "carcas without back ply" || n === "carcas no back ply")
+    return "carcasNoBack";
+  if (n === "carcas" || n === "carcas with back ply") return "carcasWithBack";
+  return null;
+}
 
 type Props = {
   shapes: Shape3D[];
@@ -289,6 +301,12 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   }
 
   // square / drawer → standing wardrobe box
+  const carcasMode = s.kind === "square" ? classifyCarcas(s.typeName) : null;
+  if (carcasMode) {
+    addCarcasBox(scene, dims, wx, wzTop, carcasMode);
+    return;
+  }
+
   const geo = new THREE.BoxGeometry(dims.w, dims.d, dims.h);
   const mat = new THREE.MeshStandardMaterial({
     color: BASE_COLOR,
@@ -300,6 +318,60 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   mesh.position.set(wx + dims.w / 2, dims.d / 2, wzTop - dims.h / 2);
   scene.add(mesh);
   addEdges(mesh, geo);
+}
+
+// Build an open-front box: 4 perimeter walls and (optionally) a back panel.
+// World axes: x = width, y = depth (into screen, front=0 → back=d), z = height (up).
+// Origin convention matches the regular square box: front-bottom-left of the
+// box is at (wx, 0, wzTop - dims.h).
+function addCarcasBox(
+  scene: THREE.Scene,
+  dims: { w: number; h: number; d: number },
+  wx: number,
+  wzTop: number,
+  mode: Exclude<CarcasMode, null>,
+) {
+  const wallT = Math.max(
+    0.012,
+    Math.min(0.018, dims.w * 0.08, dims.h * 0.08, dims.d * 0.4),
+  );
+  const mat = new THREE.MeshStandardMaterial({
+    color: BASE_COLOR,
+    roughness: 0.55,
+  });
+
+  function addPart(
+    sx: number,
+    sy: number,
+    sz: number,
+    px: number,
+    py: number,
+    pz: number,
+  ) {
+    const g = new THREE.BoxGeometry(sx, sy, sz);
+    const m = new THREE.Mesh(g, mat);
+    m.position.set(px, py, pz);
+    scene.add(m);
+    addEdges(m, g);
+  }
+
+  const cx = wx + dims.w / 2;
+  const cy = dims.d / 2;
+  const cz = wzTop - dims.h / 2;
+
+  // Left wall — full depth, full height
+  addPart(wallT, dims.d, dims.h, wx + wallT / 2, cy, cz);
+  // Right wall
+  addPart(wallT, dims.d, dims.h, wx + dims.w - wallT / 2, cy, cz);
+  // Top wall — full width, full depth, thin height
+  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - wallT / 2);
+  // Bottom wall
+  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - dims.h + wallT / 2);
+
+  if (mode === "paneling" || mode === "carcasWithBack") {
+    // Back panel — thin depth, full inner area, sits at the back
+    addPart(dims.w, wallT, dims.h, cx, dims.d - wallT / 2, cz);
+  }
 }
 
 function addLabel(scene: THREE.Scene, s: Shape3D, scale: number) {
