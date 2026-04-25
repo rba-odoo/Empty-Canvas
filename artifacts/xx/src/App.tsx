@@ -1206,8 +1206,29 @@ function App() {
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
   const [estimationMasterTab, setEstimationMasterTab] = useState<
-    "type" | "laminate"
+    "type" | "laminate" | "shutter"
   >("type");
+
+  type ShutterType = { id: string; name: string; code: string };
+  const [shutterTypes, setShutterTypes] = useState<ShutterType[]>([]);
+  const [newShutterName, setNewShutterName] = useState("");
+  const [newShutterCode, setNewShutterCode] = useState("");
+  function addShutterType() {
+    const code = newShutterCode.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) return;
+    const id = `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setShutterTypes((prev) => [...prev, { id, name: newShutterName.trim(), code }]);
+    setNewShutterName("");
+    setNewShutterCode("");
+  }
+  function updateShutterType(id: string, patch: Partial<ShutterType>) {
+    setShutterTypes((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    );
+  }
+  function removeShutterType(id: string) {
+    setShutterTypes((prev) => prev.filter((s) => s.id !== id));
+  }
 
   type LaminateCategory = "external" | "internal";
   type LaminateType = {
@@ -2043,12 +2064,23 @@ function App() {
         >
           Finishing Types
         </button>
+        <button
+          type="button"
+          onClick={() => setEstimationMasterTab("shutter")}
+          className={`text-xs px-3 py-1.5 rounded-md border ${
+            estimationMasterTab === "shutter"
+              ? "border-foreground bg-foreground text-background"
+              : "border-border hover:bg-muted"
+          }`}
+        >
+          Shutter Types
+        </button>
       </div>
-      {estimationMasterTab === "laminate" ? (
-        LaminateTypesPanelInner()
-      ) : (
-        TypePanelInner()
-      )}
+      {estimationMasterTab === "laminate"
+        ? LaminateTypesPanelInner()
+        : estimationMasterTab === "shutter"
+          ? ShutterTypesPanelInner()
+          : TypePanelInner()}
     </>
   );
 
@@ -2292,6 +2324,98 @@ function App() {
         </ul>
       )}
     </>
+    );
+  }
+
+  function ShutterTypesPanelInner() {
+    return (
+      <>
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+          Shutter Types
+        </div>
+        <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newShutterName}
+              onChange={(e) => setNewShutterName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addShutterType();
+              }}
+              placeholder="Shutter name (optional)"
+              className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+            <input
+              type="text"
+              value={newShutterCode}
+              onChange={(e) =>
+                setNewShutterCode(e.target.value.slice(0, 2).toUpperCase())
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addShutterType();
+              }}
+              maxLength={2}
+              placeholder="SH"
+              className="w-16 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+            />
+            <button
+              type="button"
+              onClick={addShutterType}
+              disabled={!/^[A-Za-z]{2}$/.test(newShutterCode.trim())}
+              className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            >
+              Add
+            </button>
+          </div>
+          {!/^[A-Za-z]{2}$/.test(newShutterCode.trim()) && (
+            <p className="text-[11px] text-destructive">
+              Code is mandatory and must be exactly 2 letters.
+            </p>
+          )}
+        </div>
+        {shutterTypes.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No shutter types yet. Add one above.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {shutterTypes.map((s) => (
+              <li
+                key={s.id}
+                className="flex items-center gap-2 rounded-md border border-border bg-card p-3"
+              >
+                <input
+                  type="text"
+                  value={s.name}
+                  onChange={(e) =>
+                    updateShutterType(s.id, { name: e.target.value })
+                  }
+                  placeholder="Shutter name (optional)"
+                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  value={s.code}
+                  onChange={(e) =>
+                    updateShutterType(s.id, {
+                      code: e.target.value.slice(0, 2).toUpperCase(),
+                    })
+                  }
+                  maxLength={2}
+                  className="w-16 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeShutterType(s.id)}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
     );
   }
 
