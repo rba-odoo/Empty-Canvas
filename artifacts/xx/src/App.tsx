@@ -3395,10 +3395,13 @@ function FaceLaminatePanel({
   onChange: (face: FaceKey, side: "in" | "out", lamId: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const visibleFaces: FaceKey[] =
+    shape.kind === "line" ? ["top", "bottom"] : FACE_KEYS;
+  const totalSlots = visibleFaces.length * 2;
   const filled = (() => {
     const f = shape.faceLaminates ?? {};
     let n = 0;
-    for (const k of FACE_KEYS) {
+    for (const k of visibleFaces) {
       if (f[k]?.in) n += 1;
       if (f[k]?.out) n += 1;
     }
@@ -3444,7 +3447,7 @@ function FaceLaminatePanel({
       >
         <span>Per-side Laminates</span>
         <span className="normal-case tracking-normal text-[10px]">
-          {filled}/12 set {open ? "▲" : "▼"}
+          {filled}/{totalSlots} set {open ? "▲" : "▼"}
         </span>
       </button>
       {open && (
