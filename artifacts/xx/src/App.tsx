@@ -101,7 +101,7 @@ function Canvas3DPreview({
         id: sh.id,
         boxIds: sh.boxIds,
         doorCount: sh.doorCount,
-        hingeSide: sh.hingeSide,
+        hingeCount: sh.hingeCount,
         outColor: colorForLamId(sh.laminateOut) ?? undefined,
         inColor: colorForLamId(sh.laminateIn) ?? undefined,
         thicknessM: Math.max(0.001, (sh.thicknessMm || 18) / 1000),
@@ -281,7 +281,7 @@ type Shutter = {
   id: string;
   boxIds: string[]; // shape ids this shutter covers (square/drawer)
   doorCount: number;
-  hingeSide: "left" | "right";
+  hingeCount: number;
   laminateOut: string | null; // synth:Lx / synth:Vy / master id
   laminateIn: string | null;
   thicknessMm: number;
@@ -1728,7 +1728,7 @@ function App() {
       id: `sh_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       boxIds: ids,
       doorCount: 1,
-      hingeSide: "left",
+      hingeCount: 2,
       laminateOut: null,
       laminateIn: null,
       thicknessMm: 18,
@@ -3583,15 +3583,17 @@ function ShutterRow({
           </select>
         </label>
         <label className="text-[10px] text-muted-foreground">
-          Hinge
-          <select
-            value={shutter.hingeSide}
-            onChange={(e) => onUpdate({ hingeSide: e.target.value as "left" | "right" })}
+          Hinges
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={shutter.hingeCount}
+            onChange={(e) =>
+              onUpdate({ hingeCount: Math.max(0, parseInt(e.target.value, 10) || 0) })
+            }
             className="mt-0.5 w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            <option value="left">Left</option>
-            <option value="right">Right</option>
-          </select>
+          />
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2 mb-2">

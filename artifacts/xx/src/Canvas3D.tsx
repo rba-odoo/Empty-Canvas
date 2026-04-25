@@ -41,7 +41,7 @@ export type Shutter3D = {
   id: string;
   boxIds: string[];
   doorCount: number;
-  hingeSide: "left" | "right";
+  hingeCount: number;
   outColor?: string;
   inColor?: string;
   thicknessM: number;
