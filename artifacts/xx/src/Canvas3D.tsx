@@ -2,6 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+export type FaceKey3D =
+  | "top"
+  | "bottom"
+  | "front"
+  | "back"
+  | "left"
+  | "right";
+
 type Shape3D = {
   id: string;
   kind: "square" | "triangle" | "line" | "drawer";
@@ -14,6 +22,7 @@ type Shape3D = {
   rotation?: number; // line only, deg
   label?: string;
   typeName?: string; // resolved Type name from Estimation Master
+  faceColors?: Partial<Record<FaceKey3D, string>>;
 };
 
 type CarcasMode = "paneling" | "carcasWithBack" | "carcasNoBack" | null;
@@ -26,14 +35,6 @@ function classifyCarcas(name: string | undefined): CarcasMode {
   if (n === "carcas" || n === "carcas with back ply") return "carcasWithBack";
   return null;
 }
-
-export type FaceKey3D =
-  | "top"
-  | "bottom"
-  | "front"
-  | "back"
-  | "left"
-  | "right";
 
 type Props = {
   shapes: Shape3D[];
@@ -334,6 +335,32 @@ function worldNormalToFace(
   return n.y > 0 ? "back" : "front";
 }
 
+// BoxGeometry material index → world face (matches three.js convention)
+// 0:+X(right) 1:-X(left) 2:+Y(back) 3:-Y(front) 4:+Z(top) 5:-Z(bottom)
+const BOX_FACE_BY_INDEX: FaceKey3D[] = [
+  "right",
+  "left",
+  "back",
+  "front",
+  "top",
+  "bottom",
+];
+
+function makeBoxMaterials(
+  faceColors: Partial<Record<FaceKey3D, string>> | undefined,
+  opts: { roughness: number; transparent?: boolean; opacity?: number },
+): THREE.MeshStandardMaterial[] {
+  return BOX_FACE_BY_INDEX.map((face) => {
+    const c = faceColors?.[face];
+    return new THREE.MeshStandardMaterial({
+      color: c ? new THREE.Color(c) : BASE_COLOR,
+      roughness: opts.roughness,
+      transparent: opts.transparent,
+      opacity: opts.opacity,
+    });
+  });
+}
+
 function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   const wx = s.x / scale;
   const wzTop = -s.y / scale;
@@ -353,8 +380,16 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
       bevelEnabled: false,
     });
     geo.rotateX(Math.PI / 2); // lay extrude into Y depth
+    // pick the most-likely "visible" face color: front, then any
+    const triColor =
+      s.faceColors?.front ??
+      s.faceColors?.back ??
+      s.faceColors?.top ??
+      s.faceColors?.bottom ??
+      s.faceColors?.left ??
+      s.faceColors?.right;
     const mat = new THREE.MeshStandardMaterial({
-      color: BASE_COLOR,
+      color: triColor ? new THREE.Color(triColor) : BASE_COLOR,
       roughness: 0.6,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -367,11 +402,8 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
 
   if (s.kind === "line") {
     const geo = new THREE.BoxGeometry(dims.w, dims.d, dims.h);
-    const mat = new THREE.MeshStandardMaterial({
-      color: BASE_COLOR,
-      roughness: 0.6,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
+    const mats = makeBoxMaterials(s.faceColors, { roughness: 0.6 });
+    const mesh = new THREE.Mesh(geo, mats);
     mesh.userData.shapeId = s.id;
     if (s.rotation) {
       const pivot = new THREE.Group();
@@ -392,18 +424,17 @@ function addShape(scene: THREE.Scene, s: Shape3D, scale: number) {
   // square / drawer → standing wardrobe box
   const carcasMode = s.kind === "square" ? classifyCarcas(s.typeName) : null;
   if (carcasMode) {
-    addCarcasBox(scene, dims, wx, wzTop, carcasMode, s.id);
+    addCarcasBox(scene, dims, wx, wzTop, carcasMode, s.id, s.faceColors);
     return;
   }
 
   const geo = new THREE.BoxGeometry(dims.w, dims.d, dims.h);
-  const mat = new THREE.MeshStandardMaterial({
-    color: BASE_COLOR,
+  const mats = makeBoxMaterials(s.faceColors, {
     roughness: 0.55,
     transparent: s.kind === "drawer",
     opacity: s.kind === "drawer" ? 0.85 : 1,
   });
-  const mesh = new THREE.Mesh(geo, mat);
+  const mesh = new THREE.Mesh(geo, mats);
   mesh.position.set(wx + dims.w / 2, dims.d / 2, wzTop - dims.h / 2);
   mesh.userData.shapeId = s.id;
   scene.add(mesh);
@@ -421,15 +452,20 @@ function addCarcasBox(
   wzTop: number,
   mode: Exclude<CarcasMode, null>,
   shapeId?: string,
+  faceColors?: Partial<Record<FaceKey3D, string>>,
 ) {
   const wallT = Math.max(
     0.012,
     Math.min(0.018, dims.w * 0.08, dims.h * 0.08, dims.d * 0.4),
   );
-  const mat = new THREE.MeshStandardMaterial({
-    color: BASE_COLOR,
-    roughness: 0.55,
-  });
+
+  function matFor(face: FaceKey3D) {
+    const c = faceColors?.[face];
+    return new THREE.MeshStandardMaterial({
+      color: c ? new THREE.Color(c) : BASE_COLOR,
+      roughness: 0.55,
+    });
+  }
 
   function addPart(
     sx: number,
@@ -438,9 +474,10 @@ function addCarcasBox(
     px: number,
     py: number,
     pz: number,
+    face: FaceKey3D,
   ) {
     const g = new THREE.BoxGeometry(sx, sy, sz);
-    const m = new THREE.Mesh(g, mat);
+    const m = new THREE.Mesh(g, matFor(face));
     m.position.set(px, py, pz);
     if (shapeId) m.userData.shapeId = shapeId;
     scene.add(m);
@@ -452,17 +489,17 @@ function addCarcasBox(
   const cz = wzTop - dims.h / 2;
 
   // Left wall — full depth, full height
-  addPart(wallT, dims.d, dims.h, wx + wallT / 2, cy, cz);
+  addPart(wallT, dims.d, dims.h, wx + wallT / 2, cy, cz, "left");
   // Right wall
-  addPart(wallT, dims.d, dims.h, wx + dims.w - wallT / 2, cy, cz);
+  addPart(wallT, dims.d, dims.h, wx + dims.w - wallT / 2, cy, cz, "right");
   // Top wall — full width, full depth, thin height
-  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - wallT / 2);
+  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - wallT / 2, "top");
   // Bottom wall
-  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - dims.h + wallT / 2);
+  addPart(dims.w, dims.d, wallT, cx, cy, wzTop - dims.h + wallT / 2, "bottom");
 
   if (mode === "paneling" || mode === "carcasWithBack") {
     // Back panel — thin depth, full inner area, sits at the back
-    addPart(dims.w, wallT, dims.h, cx, dims.d - wallT / 2, cz);
+    addPart(dims.w, wallT, dims.h, cx, dims.d - wallT / 2, cz, "back");
   }
 }
 

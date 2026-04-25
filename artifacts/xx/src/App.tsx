@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState, useEffect, useMemo } from "react";
+import { Fragment, useRef, useState, useEffect, useMemo, useCallback } from "react";
 import ProjectManagement from "./ProjectManagement";
 import Finance, {
   ApprovalFlowMaster,
@@ -23,6 +23,7 @@ function Canvas3DPreview({
   laminateTypes,
   numLaminates,
   numVeneers,
+  colorForLamId,
   onClose,
   onFaceLaminateChange,
 }: {
@@ -31,6 +32,7 @@ function Canvas3DPreview({
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
   numLaminates: number;
   numVeneers: number;
+  colorForLamId: (lamId: string | null | undefined) => string | null;
   onClose: () => void;
   onFaceLaminateChange: (
     shapeId: string,
@@ -61,6 +63,15 @@ function Canvas3DPreview({
       const label = type?.short
         ? `${baseLabel} · ${type.short}`
         : baseLabel;
+      const faceColors: Partial<Record<FaceKey, string>> = {};
+      if (s.faceLaminates) {
+        for (const f of FACE_KEYS) {
+          const fl = s.faceLaminates[f];
+          if (!fl) continue;
+          const c = colorForLamId(fl.out) ?? colorForLamId(fl.in);
+          if (c) faceColors[f] = c;
+        }
+      }
       return {
         id: s.id,
         kind: s.kind,
@@ -73,9 +84,10 @@ function Canvas3DPreview({
         rotation: s.rotation,
         label,
         typeName: type?.name,
+        faceColors,
       };
     });
-  }, [shapes, types]);
+  }, [shapes, types, colorForLamId]);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const [popup, setPopup] = useState<{
     shapeId: string;
@@ -1655,7 +1667,28 @@ function App() {
   const [bakeStatus, setBakeStatus] = useState("");
   const [numFinishes, setNumFinishes] = useState("");
   const [numVeneers, setNumVeneers] = useState("");
+  const [finishColors, setFinishColors] = useState<Record<string, string>>({});
+  const [showFinishColors, setShowFinishColors] = useState(false);
   const [show3D, setShow3D] = useState(false);
+  const colorForLamId = useCallback(
+    (lamId: string | null | undefined): string | null => {
+      if (!lamId) return null;
+      if (!lamId.startsWith("synth:")) return null;
+      const slot = lamId.slice(6);
+      if (finishColors[slot]) return finishColors[slot];
+      // deterministic default
+      const m = slot.match(/^([LV])(\d+)$/);
+      if (!m) return "#4f9cf9";
+      const n = parseInt(m[2], 10);
+      const baseHue = m[1] === "L" ? 25 : 180;
+      const hue = (baseHue + (n - 1) * 47) % 360;
+      const sat = m[1] === "L" ? 65 : 45;
+      return `hsl(${hue}, ${sat}%, 55%)`;
+    },
+    [finishColors],
+  );
+  const colorForSlot = (slot: string): string =>
+    colorForLamId(`synth:${slot}`) ?? "#4f9cf9";
   async function bakeShapes() {
     if (shapes.length === 0) return;
     setBaking(true);
@@ -2372,6 +2405,76 @@ function App() {
                   className="w-16 px-2 py-1 text-xs rounded border border-border bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-ring text-center"
                 />
               </label>
+              {(() => {
+                const nL = Math.max(0, parseInt(numFinishes, 10) || 0);
+                const nV = Math.max(0, parseInt(numVeneers, 10) || 0);
+                if (nL === 0 && nV === 0) return null;
+                return (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowFinishColors((v) => !v)}
+                      className="text-[11px] px-2 py-1 rounded border border-border bg-background hover:bg-muted text-muted-foreground"
+                    >
+                      Colors {showFinishColors ? "▲" : "▼"}
+                    </button>
+                    {showFinishColors && (
+                      <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded shadow-lg p-3 w-64 max-h-72 overflow-auto">
+                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
+                          Finish Colors
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {Array.from({ length: nL }, (_, i) => `L${i + 1}`)
+                            .concat(Array.from({ length: nV }, (_, i) => `V${i + 1}`))
+                            .map((slot) => (
+                              <label
+                                key={slot}
+                                className="flex items-center gap-1.5 text-[11px]"
+                              >
+                                <input
+                                  type="color"
+                                  value={(() => {
+                                    const c = colorForSlot(slot);
+                                    if (c.startsWith("#")) return c;
+                                    // convert hsl default to hex via canvas
+                                    const ctx = document.createElement("canvas").getContext("2d");
+                                    if (!ctx) return "#4f9cf9";
+                                    ctx.fillStyle = c;
+                                    return ctx.fillStyle as string;
+                                  })()}
+                                  onChange={(e) =>
+                                    setFinishColors((prev) => ({
+                                      ...prev,
+                                      [slot]: e.target.value,
+                                    }))
+                                  }
+                                  className="w-7 h-7 p-0 border border-border rounded cursor-pointer"
+                                />
+                                <span className="font-medium">{slot}</span>
+                                {finishColors[slot] && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setFinishColors((prev) => {
+                                        const next = { ...prev };
+                                        delete next[slot];
+                                        return next;
+                                      })
+                                    }
+                                    title="Reset to default"
+                                    className="ml-auto text-[10px] text-muted-foreground hover:text-foreground"
+                                  >
+                                    ↺
+                                  </button>
+                                )}
+                              </label>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               <span className="text-[11px] text-muted-foreground">
                 {bakeStatus}
               </span>
@@ -2404,6 +2507,7 @@ function App() {
                 laminateTypes={laminateTypes}
                 numLaminates={Math.max(0, parseInt(numFinishes, 10) || 0)}
                 numVeneers={Math.max(0, parseInt(numVeneers, 10) || 0)}
+                colorForLamId={colorForLamId}
                 onClose={() => setShow3D(false)}
                 onFaceLaminateChange={updateFaceLaminate}
               />
