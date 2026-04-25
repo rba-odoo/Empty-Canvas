@@ -3383,20 +3383,38 @@ function PaletteItem({
 
 function FaceLaminatePanel({
   shape,
+  typeName,
   laminateTypes,
   numLaminates,
   numVeneers,
   onChange,
 }: {
   shape: PlacedShape;
+  typeName?: string;
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
   numLaminates: number;
   numVeneers: number;
   onChange: (face: FaceKey, side: "in" | "out", lamId: string | null) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const visibleFaces: FaceKey[] =
-    shape.kind === "line" ? ["top", "bottom"] : FACE_KEYS;
+  const carcasMode = (() => {
+    if (shape.kind !== "square" || !typeName) return null;
+    const n = typeName.trim().toLowerCase().replace(/\s+/g, " ");
+    if (n === "paneling") return "paneling" as const;
+    if (n === "carcas without back ply" || n === "carcas no back ply")
+      return "carcasNoBack" as const;
+    if (n === "carcas" || n === "carcas with back ply")
+      return "carcasWithBack" as const;
+    return null;
+  })();
+  const visibleFaces: FaceKey[] = (() => {
+    if (shape.kind === "line") return ["top", "bottom"];
+    if (carcasMode === "carcasNoBack")
+      return ["top", "bottom", "left", "right"];
+    if (carcasMode === "carcasWithBack" || carcasMode === "paneling")
+      return ["top", "bottom", "left", "right", "back"];
+    return FACE_KEYS;
+  })();
   const totalSlots = visibleFaces.length * 2;
   const filled = (() => {
     const f = shape.faceLaminates ?? {};
@@ -3601,6 +3619,7 @@ function DimensionRow({
       {shape.kind !== "drawer" && (
         <FaceLaminatePanel
           shape={shape}
+          typeName={types.find((t) => t.id === shape.typeId)?.name}
           laminateTypes={laminateTypes}
           numLaminates={numLaminates}
           numVeneers={numVeneers}
