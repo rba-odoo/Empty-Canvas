@@ -104,7 +104,7 @@ function Canvas3DPreview({
         hingeCount: sh.hingeCount,
         outColor: colorForLamId(sh.laminateOut) ?? undefined,
         inColor: colorForLamId(sh.laminateIn) ?? undefined,
-        thicknessM: Math.max(0.001, (sh.thicknessMm || 18) / 1000),
+        thicknessM: 0.018,
       })),
     [shutters, colorForLamId],
   );
@@ -284,7 +284,7 @@ type Shutter = {
   hingeCount: number;
   laminateOut: string | null; // synth:Lx / synth:Vy / master id
   laminateIn: string | null;
-  thicknessMm: number;
+  plyMaterialId: number | null; // links to materials.id (PLY)
 };
 
 type TypeItem = {
@@ -1752,7 +1752,7 @@ function App() {
       hingeCount: 2,
       laminateOut: null,
       laminateIn: null,
-      thicknessMm: 18,
+      plyMaterialId: null,
     };
     setShutters((prev) => [...prev, sh]);
     clearSelection();
@@ -3011,6 +3011,7 @@ function App() {
                       laminateTypes={laminateTypes}
                       numLaminates={Math.max(0, parseInt(numFinishes, 10) || 0)}
                       numVeneers={Math.max(0, parseInt(numVeneers, 10) || 0)}
+                      plyMaterials={plyMaterials}
                       onUpdate={(patch) => updateShutter(sh.id, patch)}
                       onRemove={() => removeShutter(sh.id)}
                     />
@@ -3623,6 +3624,7 @@ function ShutterRow({
   laminateTypes,
   numLaminates,
   numVeneers,
+  plyMaterials,
   onUpdate,
   onRemove,
 }: {
@@ -3632,6 +3634,7 @@ function ShutterRow({
   laminateTypes: { id: string; name: string; code: string; category: "external" | "internal" }[];
   numLaminates: number;
   numVeneers: number;
+  plyMaterials: MaterialRow[];
   onUpdate: (patch: Partial<Shutter>) => void;
   onRemove: () => void;
 }) {
@@ -3731,15 +3734,26 @@ function ShutterRow({
         </label>
       </div>
       <label className="text-[10px] text-muted-foreground block">
-        Thickness (mm)
-        <input
-          type="number"
-          min={1}
-          step={1}
-          value={shutter.thicknessMm}
-          onChange={(e) => onUpdate({ thicknessMm: Math.max(1, parseInt(e.target.value, 10) || 18) })}
+        PLY Material
+        <select
+          value={shutter.plyMaterialId ?? ""}
+          onChange={(e) =>
+            onUpdate({
+              plyMaterialId: e.target.value === "" ? null : Number(e.target.value),
+            })
+          }
           className="mt-0.5 w-full px-1.5 py-0.5 text-[10px] rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-        />
+        >
+          <option value="">
+            {plyMaterials.length === 0 ? "— No PLY materials —" : "— None —"}
+          </option>
+          {plyMaterials.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.subCategory} — {m.material}
+              {m.brand ? ` (${m.brand})` : ""}
+            </option>
+          ))}
+        </select>
       </label>
     </div>
   );
