@@ -974,6 +974,7 @@ function App() {
     setActiveTab2(null);
   }
   const [activeModule, setActiveModule] = useState<ModuleKey | null>(null);
+  const [sidebarsCollapsed, setSidebarsCollapsed] = useState(false);
   const [activeTab1, setActiveTab1] = useState<string | null>(null);
   const [activeTab2, setActiveTab2] = useState<string | null>(null);
   const [designerProjects, setDesignerProjects] = useState<DesignerProject[]>(
@@ -3280,6 +3281,20 @@ function App() {
 
   return (
     <div className="h-screen w-full bg-background text-foreground flex overflow-hidden">
+      {/* Collapse rail */}
+      <div className="w-7 shrink-0 border-r border-border bg-sidebar flex flex-col items-center pt-2">
+        <button
+          type="button"
+          onClick={() => setSidebarsCollapsed((v) => !v)}
+          title={sidebarsCollapsed ? "Expand sidebars" : "Collapse sidebars"}
+          aria-label={sidebarsCollapsed ? "Expand sidebars" : "Collapse sidebars"}
+          className="h-7 w-7 rounded-md border border-border bg-background hover:bg-muted flex items-center justify-center text-xs"
+        >
+          {sidebarsCollapsed ? "»" : "«"}
+        </button>
+      </div>
+      {!sidebarsCollapsed && (
+      <>
       {/* Modules column */}
       <aside className="w-44 shrink-0 border-r border-border flex flex-col">
         <div className="px-3 py-3 border-b border-border">
@@ -3527,6 +3542,8 @@ function App() {
             )}
           </div>
         </aside>
+      )}
+      </>
       )}
 
       {/* Tabs column 2 */}
