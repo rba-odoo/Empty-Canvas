@@ -1185,9 +1185,6 @@ function App() {
   // Materials list — used to populate the PLY material picker in the
   // Shapes palette. Loaded on mount so the dropdown is ready immediately.
   const [plyMaterials, setPlyMaterials] = useState<MaterialRow[]>([]);
-  const [selectedPlyMaterialId, setSelectedPlyMaterialId] = useState<
-    number | null
-  >(null);
   useEffect(() => {
     fetch(`${API_BASE}materials`)
       .then((r) => (r.ok ? r.json() : []))
@@ -1678,15 +1675,9 @@ function App() {
 
   function startCreateDrag(e: React.PointerEvent, kind: ShapeKind) {
     e.preventDefault();
-    if (selectedPlyMaterialId == null) {
-      alert(
-        "Please select a PLY material in the Shapes palette before dragging any shape.",
-      );
-      return;
-    }
     createRef.current = {
       kind,
-      plyMaterialId: selectedPlyMaterialId,
+      plyMaterialId: null,
     };
     setGhost({ kind, x: e.clientX, y: e.clientY });
   }
@@ -3183,42 +3174,6 @@ function App() {
               Shapes
             </div>
             <div className="flex flex-col gap-2">
-              <div className="rounded-md border border-border bg-card p-2 flex flex-col gap-1">
-                <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                  PLY Material{" "}
-                  <span className="text-red-500 normal-case">(required)</span>
-                </span>
-                <select
-                  value={selectedPlyMaterialId ?? ""}
-                  onChange={(e) =>
-                    setSelectedPlyMaterialId(
-                      e.target.value === "" ? null : Number(e.target.value),
-                    )
-                  }
-                  className={`w-full px-2 py-1 text-xs rounded border bg-background focus:outline-none focus:ring-1 focus:ring-ring ${
-                    selectedPlyMaterialId == null
-                      ? "border-red-500"
-                      : "border-border"
-                  }`}
-                >
-                  <option value="">
-                    {plyMaterials.length === 0
-                      ? "— No PLY materials —"
-                      : "— Select PLY material —"}
-                  </option>
-                  {plyMaterials.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.subCategory} — {m.material}
-                      {m.brand ? ` (${m.brand})` : ""}
-                    </option>
-                  ))}
-                </select>
-                {selectedPlyMaterialId == null && (
-                  <span className="text-[10px] text-red-500">
-                    Pick a PLY before dragging any shape.
-                  </span>
-                )}
-              </div>
               <PaletteItem
                 label="Square"
                 kind="square"
