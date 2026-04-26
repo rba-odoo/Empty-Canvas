@@ -1143,7 +1143,7 @@ function ContractorBillEntries() {
   const [newBillFor, setNewBillFor] = useState<string | null>(null);
   const [editingBillId, setEditingBillId] = useState<string | null>(null);
   const [newBillTab, setNewBillTab] = useState<
-    "paymentCert" | "bill" | "measurements" | "workOrder"
+    "service" | "paymentCert" | "bill" | "measurements" | "workOrder"
   >("paymentCert");
   const [billData, setBillData] = useState<BillData>(() => makeEmptyBillData());
   const [measurementsData, setMeasurementsData] = useState<MeasurementsData>(
@@ -1695,6 +1695,7 @@ function ContractorBillEntries() {
             <div className="flex gap-1 px-4 pt-3 border-b border-border">
               {(
                 [
+                  ["service", "Service Form"],
                   ["paymentCert", "Payment Certificate"],
                   ["bill", "Bill"],
                   ["measurements", "Measurements"],
@@ -1716,7 +1717,11 @@ function ContractorBillEntries() {
               ))}
             </div>
             <div className="flex-1 overflow-auto min-h-[300px]">
-              {newBillTab === "paymentCert" ? (
+              {newBillTab === "service" ? (
+                <div className="p-6 text-xs text-muted-foreground">
+                  Service form — to be defined.
+                </div>
+              ) : newBillTab === "paymentCert" ? (
                 <div className="p-6 flex flex-col gap-4">
                   <div className="flex justify-end gap-2">
                     <button
