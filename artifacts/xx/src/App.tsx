@@ -14,6 +14,7 @@ import Finance, {
 import Contractors from "./Contractors";
 import Canvas3D, { type Shutter3D } from "./Canvas3D";
 import { DrawingTemplateMaster } from "./DrawingTemplate";
+import { downloadCutSheetPdf } from "./cutSheetPdf";
 
 type ShapeKind = "square" | "triangle" | "line" | "drawer";
 
@@ -1697,6 +1698,7 @@ function App() {
 
   const [baking, setBaking] = useState(false);
   const [bakeStatus, setBakeStatus] = useState("");
+  const [cutPdfBusy, setCutPdfBusy] = useState(false);
   const [numFinishes, setNumFinishes] = useState("");
   const [numVeneers, setNumVeneers] = useState("");
   const [finishColors, setFinishColors] = useState<Record<string, string>>({});
@@ -2791,6 +2793,55 @@ function App() {
                 className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Save Preset
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (cutPdfBusy || shapes.length === 0) return;
+                  setCutPdfBusy(true);
+                  try {
+                    await downloadCutSheetPdf(
+                      {
+                        bakeName: `Cut Sheet @ ${new Date().toLocaleString()}`,
+                        shapes: shapes.map((s) => ({
+                          id: s.id,
+                          kind: s.kind,
+                          dimX: s.dimX,
+                          dimY: s.dimY,
+                          dimZ: s.dimZ,
+                          typeId: s.typeId,
+                          plyMaterialId: s.plyMaterialId ?? null,
+                          orientation: s.orientation,
+                        })),
+                        types: types.map((t) => ({
+                          id: t.id,
+                          name: t.name,
+                          short: t.short,
+                        })),
+                        materials: plyMaterials.map((m) => ({
+                          id: m.id,
+                          category: m.category,
+                          subCategory: m.subCategory,
+                          material: m.material,
+                          uom: m.uom,
+                          brand: m.brand,
+                          rate: m.rate,
+                        })),
+                      },
+                      `cut-sheet-${Date.now()}.pdf`,
+                    );
+                  } catch (e) {
+                    setBakeStatus(`PDF failed: ${(e as Error).message}`);
+                    setTimeout(() => setBakeStatus(""), 4000);
+                  } finally {
+                    setCutPdfBusy(false);
+                  }
+                }}
+                disabled={cutPdfBusy || shapes.length === 0}
+                title="Download cutting drawings (per panel + per sheet) as PDF"
+                className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {cutPdfBusy ? "Building…" : "Cut PDF"}
               </button>
               <button
                 type="button"
