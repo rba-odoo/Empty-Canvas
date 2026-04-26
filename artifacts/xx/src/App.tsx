@@ -2001,6 +2001,11 @@ function App() {
 
   function removeShape(id: string) {
     setShapes((prev) => prev.filter((s) => s.id !== id));
+    setShutters((prev) =>
+      prev
+        .map((sh) => ({ ...sh, boxIds: sh.boxIds.filter((b) => b !== id) }))
+        .filter((sh) => sh.boxIds.length > 0),
+    );
   }
 
   function updateFaceLaminate(
