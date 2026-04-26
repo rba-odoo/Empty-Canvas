@@ -1784,6 +1784,85 @@ function App() {
   );
   const colorForSlot = (slot: string): string =>
     colorForLamId(`synth:${slot}`) ?? "#4f9cf9";
+  type PresetRow = {
+    id: number;
+    name: string;
+    shapes: PlacedShape[];
+    shutters: Shutter[];
+    createdAt: string;
+  };
+  const [presets, setPresets] = useState<PresetRow[]>([]);
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  async function loadPresets() {
+    try {
+      const r = await fetch(`${API_BASE}presets`);
+      if (r.ok) setPresets(await r.json());
+    } catch {
+      /* ignore */
+    }
+  }
+  useEffect(() => {
+    void loadPresets();
+  }, []);
+  async function savePreset() {
+    if (shapes.length === 0) return;
+    const name = window.prompt(
+      "Preset name",
+      `Preset @ ${new Date().toLocaleString()}`,
+    );
+    if (!name || !name.trim()) return;
+    try {
+      const r = await fetch(`${API_BASE}presets`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim(), shapes, shutters }),
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      void loadPresets();
+    } catch (e) {
+      alert(`Save preset failed: ${(e as Error).message}`);
+    }
+  }
+  async function deletePreset(id: number) {
+    if (!window.confirm("Delete this preset?")) return;
+    try {
+      await fetch(`${API_BASE}presets/${id}`, { method: "DELETE" });
+      void loadPresets();
+    } catch {
+      /* ignore */
+    }
+  }
+  function loadPreset(p: PresetRow) {
+    const presetShapes = Array.isArray(p.shapes) ? p.shapes : [];
+    const presetShutters = Array.isArray(p.shutters) ? p.shutters : [];
+    if (presetShapes.length === 0) return;
+    const widthOf = (s: PlacedShape) =>
+      Math.max(20, (s.dimX || 0.5) * SCALE);
+    const maxCurrentX =
+      shapes.length === 0
+        ? 0
+        : Math.max(...shapes.map((s) => s.x + widthOf(s)));
+    const minPresetX = Math.min(...presetShapes.map((s) => s.x));
+    const offsetX =
+      shapes.length === 0 ? 0 : maxCurrentX - minPresetX + 50;
+    const idMap: Record<string, string> = {};
+    const now = Date.now();
+    const newShapes: PlacedShape[] = presetShapes.map((s, i) => {
+      const newId = `s_${now}_${i}_${Math.random().toString(36).slice(2, 6)}`;
+      idMap[s.id] = newId;
+      return { ...s, id: newId, x: s.x + offsetX };
+    });
+    const newShutters: Shutter[] = presetShutters
+      .map((sh, i) => ({
+        ...sh,
+        id: `sh_${now}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+        boxIds: sh.boxIds.map((b) => idMap[b]).filter(Boolean) as string[],
+      }))
+      .filter((sh) => sh.boxIds.length > 0);
+    setShapes((prev) => [...prev, ...newShapes]);
+    setShutters((prev) => [...prev, ...newShutters]);
+    setPresetsOpen(false);
+  }
   async function bakeShapes() {
     if (shapes.length === 0) return;
     setBaking(true);
@@ -2700,6 +2779,23 @@ function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setPresetsOpen(true)}
+                title="Browse and load saved presets"
+                className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted"
+              >
+                Presets ({presets.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => void savePreset()}
+                disabled={shapes.length === 0}
+                title="Save the current shapes + shutters as a reusable preset"
+                className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Save Preset
+              </button>
+              <button
+                type="button"
                 onClick={() => void bakeShapes()}
                 disabled={baking || shapes.length === 0}
                 className="text-xs px-3 py-1 rounded border border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -2708,6 +2804,82 @@ function App() {
               </button>
             </div>
           </div>
+          {presetsOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => setPresetsOpen(false)}
+            >
+              <div
+                className="bg-card border border-border rounded-lg shadow-lg w-full max-w-md max-h-[80vh] flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-border p-3">
+                  <h2 className="text-sm font-semibold">Presets</h2>
+                  <button
+                    type="button"
+                    onClick={() => setPresetsOpen(false)}
+                    className="text-muted-foreground hover:text-foreground text-sm"
+                    aria-label="Close"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-3">
+                  {presets.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      No presets saved yet. Use “Save Preset” to store the
+                      current canvas.
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col gap-2">
+                      {presets.map((p) => {
+                        const sCount = Array.isArray(p.shapes)
+                          ? p.shapes.length
+                          : 0;
+                        const shCount = Array.isArray(p.shutters)
+                          ? p.shutters.length
+                          : 0;
+                        return (
+                          <li
+                            key={p.id}
+                            className="flex items-center gap-2 rounded border border-border p-2"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="text-xs font-medium truncate">
+                                {p.name}
+                              </div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {sCount} shape{sCount === 1 ? "" : "s"}
+                                {shCount > 0
+                                  ? ` · ${shCount} shutter${shCount === 1 ? "" : "s"}`
+                                  : ""}
+                                {" · "}
+                                {new Date(p.createdAt).toLocaleString()}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => loadPreset(p)}
+                              className="text-[11px] px-2 py-1 rounded border border-foreground bg-foreground text-background hover:opacity-90"
+                            >
+                              Load
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deletePreset(p.id)}
+                              className="text-[11px] px-2 py-1 rounded border border-border hover:bg-muted text-muted-foreground"
+                            >
+                              Delete
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           <div
             ref={canvasRef}
             onClick={(e) => {
