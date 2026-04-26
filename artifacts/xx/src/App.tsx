@@ -4143,34 +4143,32 @@ function DimensionRow({
           </select>
         </label>
       )}
-      {(shape.kind === "square" || shape.kind === "line") && (
-        <label className="flex flex-col gap-1 mb-2">
-          <span className="text-[10px] text-muted-foreground">
-            PLY Material
-          </span>
-          <select
-            value={shape.plyMaterialId ?? ""}
-            onChange={(e) =>
-              onPlyMaterialChange(
-                e.target.value === "" ? null : Number(e.target.value),
-              )
-            }
-            className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
-          >
-            <option value="">
-              {plyMaterials.length === 0
-                ? "— No PLY materials —"
-                : "— None —"}
+      <label className="flex flex-col gap-1 mb-2">
+        <span className="text-[10px] text-muted-foreground">
+          PLY Material
+        </span>
+        <select
+          value={shape.plyMaterialId ?? ""}
+          onChange={(e) =>
+            onPlyMaterialChange(
+              e.target.value === "" ? null : Number(e.target.value),
+            )
+          }
+          className="w-full px-2 py-1 text-xs rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+        >
+          <option value="">
+            {plyMaterials.length === 0
+              ? "— No PLY materials —"
+              : "— None —"}
+          </option>
+          {plyMaterials.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.subCategory} — {m.material}
+              {m.brand ? ` (${m.brand})` : ""}
             </option>
-            {plyMaterials.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.subCategory} — {m.material}
-                {m.brand ? ` (${m.brand})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+          ))}
+        </select>
+      </label>
       {shape.kind !== "drawer" && (
         <FaceLaminatePanel
           shape={shape}
