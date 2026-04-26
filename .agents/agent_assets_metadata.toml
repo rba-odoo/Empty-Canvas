@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "454r0QPiuP666RmJ9TY1I"
+uri = "file://attached_assets/cutting_drawing_bake10.svg"
+type = "image"
+title = "Cutting Drawing — Bake #10 (Carcas, 12 mm PLY)"

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 900" font-family="Arial, sans-serif">
+  <style>
+    .panel { fill: #fef3c7; stroke: #92400e; stroke-width: 2; }
+    .label { font-size: 18px; font-weight: bold; fill: #1f2937; text-anchor: middle; }
+    .dim   { font-size: 14px; fill: #1f2937; text-anchor: middle; }
+    .dimline { stroke: #475569; stroke-width: 1; }
+    .arrow { fill: #475569; }
+    .title { font-size: 22px; font-weight: bold; fill: #111827; }
+    .sub   { font-size: 14px; fill: #374151; }
+    .note  { font-size: 12px; fill: #6b7280; font-style: italic; }
+  </style>
+
+  <text class="title" x="40" y="32">Cutting Drawing — Bake #10</text>
+  <text class="sub"   x="40" y="54">Carcas (CA)  •  W 2.0 m × H 3.0 m × D 0.8 m  •  12 mm PLY 8'×4' (BWP, Austin)  •  Scale: 1 m = 100 px</text>
+
+  <!-- TOP -->
+  <g transform="translate(60,110)">
+    <rect class="panel" x="0" y="0" width="200" height="80"/>
+    <text class="label" x="100" y="46">TOP</text>
+    <text class="dim"   x="100" y="105">2.000 m</text>
+    <text class="dim"   x="-30" y="44" transform="rotate(-90 -30 44)">0.800 m</text>
+  </g>
+
+  <!-- BOTTOM -->
+  <g transform="translate(360,110)">
+    <rect class="panel" x="0" y="0" width="200" height="80"/>
+    <text class="label" x="100" y="46">BOTTOM</text>
+    <text class="dim"   x="100" y="105">2.000 m</text>
+    <text class="dim"   x="-30" y="44" transform="rotate(-90 -30 44)">0.800 m</text>
+  </g>
+
+  <!-- SIDE LEFT -->
+  <g transform="translate(60,260)">
+    <rect class="panel" x="0" y="0" width="300" height="80"/>
+    <text class="label" x="150" y="46">SIDE — LEFT</text>
+    <text class="dim"   x="150" y="105">3.000 m</text>
+    <text class="dim"   x="-30" y="44" transform="rotate(-90 -30 44)">0.800 m</text>
+  </g>
+
+  <!-- SIDE RIGHT -->
+  <g transform="translate(460,260)">
+    <rect class="panel" x="0" y="0" width="300" height="80"/>
+    <text class="label" x="150" y="46">SIDE — RIGHT</text>
+    <text class="dim"   x="150" y="105">3.000 m</text>
+    <text class="dim"   x="-30" y="44" transform="rotate(-90 -30 44)">0.800 m</text>
+  </g>
+
+  <!-- BACK -->
+  <g transform="translate(60,420)">
+    <rect class="panel" x="0" y="0" width="200" height="300"/>
+    <text class="label" x="100" y="156">BACK</text>
+    <text class="dim"   x="100" y="325">2.000 m</text>
+    <text class="dim"   x="-30" y="154" transform="rotate(-90 -30 154)">3.000 m</text>
+  </g>
+
+  <!-- Sheet reference -->
+  <g transform="translate(420,420)">
+    <text class="title" x="0" y="0" font-size="16">Standard sheet (8'×4')</text>
+    <text class="sub"   x="0" y="22">2.440 m × 1.220 m</text>
+    <rect x="0" y="40" width="244" height="122" fill="none" stroke="#0ea5e9" stroke-width="2" stroke-dasharray="6,4"/>
+    <text class="dim"   x="122" y="180">2.440 m</text>
+    <text class="dim"   x="-30" y="100" transform="rotate(-90 -30 100)">1.220 m</text>
+
+    <text class="note"  x="0" y="220">Note: Side panels (3.000 m) and Back (3.000 m tall) exceed</text>
+    <text class="note"  x="0" y="238">a single 8'×4' sheet — they will need a join or a longer sheet.</text>
+    <text class="note"  x="0" y="256">Top, Bottom, and Back width fit within one sheet.</text>
+  </g>
+
+  <!-- Summary -->
+  <g transform="translate(420,720)">
+    <text class="title" x="0" y="0" font-size="16">Panel summary (12 mm PLY)</text>
+    <text class="sub"   x="0" y="24">Top         1 pc  —  2.000 × 0.800 m</text>
+    <text class="sub"   x="0" y="44">Bottom      1 pc  —  2.000 × 0.800 m</text>
+    <text class="sub"   x="0" y="64">Side L      1 pc  —  3.000 × 0.800 m</text>
+    <text class="sub"   x="0" y="84">Side R      1 pc  —  3.000 × 0.800 m</text>
+    <text class="sub"   x="0" y="104">Back        1 pc  —  2.000 × 3.000 m</text>
+    <text class="sub"   x="0" y="128" font-weight="bold">Total: 5 panels</text>
+  </g>
+</svg>
