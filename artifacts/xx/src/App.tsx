@@ -1,4 +1,5 @@
 import { Fragment, useRef, useState, useEffect, useMemo, useCallback } from "react";
+import { createPortal } from "react-dom";
 import ProjectManagement from "./ProjectManagement";
 import Finance, {
   ApprovalFlowMaster,
@@ -921,6 +922,84 @@ function AccessGate({
         )}
       </div>
     </div>
+  );
+}
+
+// Anchor-button + body-portal popover. Used for the toolbar "Colors" dropdown
+// so the panel never gets clipped or hidden behind sibling panels (3D canvas,
+// dimension panel, etc).
+function ColorsPopover({
+  open,
+  onToggle,
+  onClose,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const updatePos = () => {
+      const r = btnRef.current?.getBoundingClientRect();
+      if (!r) return;
+      setPos({
+        top: r.bottom + 4,
+        right: Math.max(8, window.innerWidth - r.right),
+      });
+    };
+    updatePos();
+    window.addEventListener("resize", updatePos);
+    window.addEventListener("scroll", updatePos, true);
+    return () => {
+      window.removeEventListener("resize", updatePos);
+      window.removeEventListener("scroll", updatePos, true);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (btnRef.current?.contains(t)) return;
+      if (panelRef.current?.contains(t)) return;
+      onClose();
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, [open, onClose]);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        onClick={onToggle}
+        className="text-[11px] px-2 py-1 rounded border border-border bg-background hover:bg-muted text-muted-foreground"
+      >
+        Colors {open ? "▲" : "▼"}
+      </button>
+      {open && pos &&
+        createPortal(
+          <div
+            ref={panelRef}
+            style={{
+              position: "fixed",
+              top: pos.top,
+              right: pos.right,
+              zIndex: 9999,
+            }}
+          >
+            {children}
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -2702,16 +2781,12 @@ function App() {
                 const nV = Math.max(0, parseInt(numVeneers, 10) || 0);
                 if (nL === 0 && nV === 0) return null;
                 return (
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowFinishColors((v) => !v)}
-                      className="text-[11px] px-2 py-1 rounded border border-border bg-background hover:bg-muted text-muted-foreground"
-                    >
-                      Colors {showFinishColors ? "▲" : "▼"}
-                    </button>
-                    {showFinishColors && (
-                      <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded shadow-lg p-3 w-80 max-h-96 overflow-auto">
+                  <ColorsPopover
+                    open={showFinishColors}
+                    onToggle={() => setShowFinishColors((v) => !v)}
+                    onClose={() => setShowFinishColors(false)}
+                  >
+                    <div className="bg-card border border-border rounded shadow-lg p-3 w-80 max-h-96 overflow-auto">
                         <div className="flex items-baseline justify-between mb-2">
                           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
                             Finishes
@@ -2817,8 +2892,7 @@ function App() {
                           sheets are grouped.
                         </div>
                       </div>
-                    )}
-                  </div>
+                  </ColorsPopover>
                 );
               })()}
               <span className="text-[11px] text-muted-foreground">
