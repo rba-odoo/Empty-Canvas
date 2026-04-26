@@ -1702,6 +1702,16 @@ function App() {
   const [numFinishes, setNumFinishes] = useState("");
   const [numVeneers, setNumVeneers] = useState("");
   const [finishColors, setFinishColors] = useState<Record<string, string>>({});
+  // Per-laminate "apply timing" — "before" = laminate the whole 8'x4' ply sheet
+  // before cutting (sheet-shared); "after" = paste laminate on individual cut
+  // pieces. Drives the cutting-PDF nesting logic. Default = "before".
+  const [finishApply, setFinishApply] = useState<
+    Record<string, "before" | "after">
+  >({});
+  const finishApplyFor = useCallback(
+    (slot: string): "before" | "after" => finishApply[slot] ?? "before",
+    [finishApply],
+  );
   const [showFinishColors, setShowFinishColors] = useState(false);
   const [show3D, setShow3D] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -2701,56 +2711,110 @@ function App() {
                       Colors {showFinishColors ? "▲" : "▼"}
                     </button>
                     {showFinishColors && (
-                      <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded shadow-lg p-3 w-64 max-h-72 overflow-auto">
-                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
-                          Finish Colors
+                      <div className="absolute right-0 top-full mt-1 z-30 bg-card border border-border rounded shadow-lg p-3 w-80 max-h-96 overflow-auto">
+                        <div className="flex items-baseline justify-between mb-2">
+                          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                            Finishes
+                          </div>
+                          <div className="text-[10px] text-muted-foreground">
+                            colour · apply
+                          </div>
                         </div>
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="flex flex-col gap-1">
                           {Array.from({ length: nL }, (_, i) => `L${i + 1}`)
                             .concat(Array.from({ length: nV }, (_, i) => `V${i + 1}`))
-                            .map((slot) => (
-                              <label
-                                key={slot}
-                                className="flex items-center gap-1.5 text-[11px]"
-                              >
-                                <input
-                                  type="color"
-                                  value={(() => {
-                                    const c = colorForSlot(slot);
-                                    if (c.startsWith("#")) return c;
-                                    // convert hsl default to hex via canvas
-                                    const ctx = document.createElement("canvas").getContext("2d");
-                                    if (!ctx) return "#4f9cf9";
-                                    ctx.fillStyle = c;
-                                    return ctx.fillStyle as string;
-                                  })()}
-                                  onChange={(e) =>
-                                    setFinishColors((prev) => ({
-                                      ...prev,
-                                      [slot]: e.target.value,
-                                    }))
-                                  }
-                                  className="w-7 h-7 p-0 border border-border rounded cursor-pointer"
-                                />
-                                <span className="font-medium">{slot}</span>
-                                {finishColors[slot] && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setFinishColors((prev) => {
-                                        const next = { ...prev };
-                                        delete next[slot];
-                                        return next;
-                                      })
+                            .map((slot) => {
+                              const apply = finishApplyFor(slot);
+                              return (
+                                <div
+                                  key={slot}
+                                  className="flex items-center gap-2 text-[11px]"
+                                >
+                                  <input
+                                    type="color"
+                                    value={(() => {
+                                      const c = colorForSlot(slot);
+                                      if (c.startsWith("#")) return c;
+                                      const ctx = document
+                                        .createElement("canvas")
+                                        .getContext("2d");
+                                      if (!ctx) return "#4f9cf9";
+                                      ctx.fillStyle = c;
+                                      return ctx.fillStyle as string;
+                                    })()}
+                                    onChange={(e) =>
+                                      setFinishColors((prev) => ({
+                                        ...prev,
+                                        [slot]: e.target.value,
+                                      }))
                                     }
-                                    title="Reset to default"
-                                    className="ml-auto text-[10px] text-muted-foreground hover:text-foreground"
+                                    className="w-6 h-6 p-0 border border-border rounded cursor-pointer flex-none"
+                                  />
+                                  <span className="font-medium w-7">{slot}</span>
+                                  {finishColors[slot] && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFinishColors((prev) => {
+                                          const next = { ...prev };
+                                          delete next[slot];
+                                          return next;
+                                        })
+                                      }
+                                      title="Reset colour to default"
+                                      className="text-[10px] text-muted-foreground hover:text-foreground"
+                                    >
+                                      ↺
+                                    </button>
+                                  )}
+                                  <div
+                                    className="ml-auto inline-flex rounded border border-border overflow-hidden"
+                                    title="When is this laminate applied? Before cut = the whole 8'×4' ply sheet is laminated, then cut. After cut = laminate is pasted onto each cut piece individually."
                                   >
-                                    ↺
-                                  </button>
-                                )}
-                              </label>
-                            ))}
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFinishApply((prev) => ({
+                                          ...prev,
+                                          [slot]: "before",
+                                        }))
+                                      }
+                                      className={
+                                        "px-2 py-0.5 text-[10px] " +
+                                        (apply === "before"
+                                          ? "bg-primary text-primary-foreground"
+                                          : "bg-background hover:bg-muted")
+                                      }
+                                    >
+                                      Before
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setFinishApply((prev) => ({
+                                          ...prev,
+                                          [slot]: "after",
+                                        }))
+                                      }
+                                      className={
+                                        "px-2 py-0.5 text-[10px] border-l border-border " +
+                                        (apply === "after"
+                                          ? "bg-primary text-primary-foreground"
+                                          : "bg-background hover:bg-muted")
+                                      }
+                                    >
+                                      After
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                        </div>
+                        <div className="mt-3 pt-2 border-t border-border text-[10px] text-muted-foreground leading-snug">
+                          <b>Before cut</b>: glued to the full ply sheet first,
+                          then cut along with the ply. <b>After cut</b>: pasted
+                          on individual cut panels later. Affects how cutting
+                          sheets are grouped.
                         </div>
                       </div>
                     )}
