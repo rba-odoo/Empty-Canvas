@@ -566,7 +566,8 @@ function addShutters(
     const usableW = Math.max(0.001, totalW - gap * (dc - 1));
     const doorW = usableW / dc;
     const cz = (minZBot + maxZTop) / 2;
-    const cy = -t / 2; // sits in front of cabinet front face (y=0)
+    const standoff = 0.02; // 20mm gap between cabinet front and shutter back
+    const cy = -standoff - t / 2;
     const outMatColor = sh.outColor ? new THREE.Color(sh.outColor) : new THREE.Color(BASE_COLOR);
     const inMatColor = sh.inColor ? new THREE.Color(sh.inColor) : new THREE.Color(BASE_COLOR);
     const baseMatColor = new THREE.Color(BASE_COLOR);
