@@ -229,7 +229,12 @@ export default function Canvas3D({
         (h) => h.object.userData?.shapeId && (h.object as THREE.Mesh).isMesh,
       );
       if (!hit || !hit.face) return;
-      const face = worldNormalToFace(hit, camera);
+      // For carcas wall meshes we tag the wall's identity in userData.face so
+      // clicks on inner surfaces don't get misattributed to the opposite wall.
+      // Single-mesh boxes (line, drawer, plain square) fall back to the surface
+      // normal.
+      const taggedFace = hit.object.userData?.face as FaceKey3D | undefined;
+      const face = taggedFace ?? worldNormalToFace(hit, camera);
       if (!face) return;
       cb(hit.object.userData.shapeId as string, face, {
         x: e.clientX,
@@ -504,6 +509,11 @@ function addCarcasBox(
     const m = new THREE.Mesh(g, mats);
     m.position.set(px, py, pz);
     if (shapeId) m.userData.shapeId = shapeId;
+    // Record the wall's identity so face clicks resolve to this wall regardless of
+    // whether the user clicks the outer or inner surface. Without this, clicking
+    // the inside of (e.g.) the left wall returns "right" via the surface normal,
+    // and the laminate is applied to the wrong wall.
+    m.userData.face = face;
     scene.add(m);
     addEdges(m, g);
   }
