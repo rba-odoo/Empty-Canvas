@@ -1788,12 +1788,17 @@ function App() {
   type PresetRow = {
     id: number;
     name: string;
+    description: string;
     shapes: PlacedShape[];
     shutters: Shutter[];
     createdAt: string;
   };
   const [presets, setPresets] = useState<PresetRow[]>([]);
   const [presetsOpen, setPresetsOpen] = useState(false);
+  const [savePresetOpen, setSavePresetOpen] = useState(false);
+  const [savePresetName, setSavePresetName] = useState("");
+  const [savePresetDesc, setSavePresetDesc] = useState("");
+  const [savingPreset, setSavingPreset] = useState(false);
   async function loadPresets() {
     try {
       const r = await fetch(`${API_BASE}presets`);
@@ -1805,23 +1810,36 @@ function App() {
   useEffect(() => {
     void loadPresets();
   }, []);
-  async function savePreset() {
+  function openSavePreset() {
     if (shapes.length === 0) return;
-    const name = window.prompt(
-      "Preset name",
-      `Preset @ ${new Date().toLocaleString()}`,
-    );
-    if (!name || !name.trim()) return;
+    setSavePresetName("");
+    setSavePresetDesc("");
+    setSavePresetOpen(true);
+  }
+  async function savePreset() {
+    const name = savePresetName.trim();
+    if (!name) return;
+    setSavingPreset(true);
     try {
       const r = await fetch(`${API_BASE}presets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), shapes, shutters }),
+        body: JSON.stringify({
+          name,
+          description: savePresetDesc.trim(),
+          shapes,
+          shutters,
+        }),
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      setSavePresetOpen(false);
+      setSavePresetName("");
+      setSavePresetDesc("");
       void loadPresets();
     } catch (e) {
       alert(`Save preset failed: ${(e as Error).message}`);
+    } finally {
+      setSavingPreset(false);
     }
   }
   async function deletePreset(id: number) {
@@ -2788,7 +2806,7 @@ function App() {
               </button>
               <button
                 type="button"
-                onClick={() => void savePreset()}
+                onClick={openSavePreset}
                 disabled={shapes.length === 0}
                 title="Save the current shapes + shutters as a reusable preset"
                 className="text-xs px-3 py-1 rounded border border-border bg-background hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
@@ -2849,7 +2867,12 @@ function App() {
                               <div className="text-xs font-medium truncate">
                                 {p.name}
                               </div>
-                              <div className="text-[10px] text-muted-foreground">
+                              {p.description ? (
+                                <div className="text-[11px] text-foreground/80 mt-0.5 whitespace-pre-wrap break-words">
+                                  {p.description}
+                                </div>
+                              ) : null}
+                              <div className="text-[10px] text-muted-foreground mt-0.5">
                                 {sCount} shape{sCount === 1 ? "" : "s"}
                                 {shCount > 0
                                   ? ` · ${shCount} shutter${shCount === 1 ? "" : "s"}`
@@ -2879,6 +2902,82 @@ function App() {
                   )}
                 </div>
               </div>
+            </div>
+          )}
+          {savePresetOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+              onClick={() => !savingPreset && setSavePresetOpen(false)}
+            >
+              <form
+                className="bg-card border border-border rounded-lg shadow-lg w-full max-w-md flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void savePreset();
+                }}
+              >
+                <div className="flex items-center justify-between border-b border-border p-3">
+                  <h2 className="text-sm font-semibold">Save Preset</h2>
+                  <button
+                    type="button"
+                    onClick={() => setSavePresetOpen(false)}
+                    disabled={savingPreset}
+                    className="text-muted-foreground hover:text-foreground text-sm disabled:opacity-40"
+                    aria-label="Close"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="p-3 flex flex-col gap-3">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-medium">Unit name</span>
+                    <input
+                      type="text"
+                      value={savePresetName}
+                      onChange={(e) => setSavePresetName(e.target.value)}
+                      autoFocus
+                      placeholder="e.g. Tall Wardrobe Unit"
+                      className="w-full px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-medium">Description</span>
+                    <textarea
+                      value={savePresetDesc}
+                      onChange={(e) => setSavePresetDesc(e.target.value)}
+                      rows={4}
+                      placeholder="Notes about this preset (optional)"
+                      className="w-full px-2 py-1.5 text-sm rounded border border-border bg-background focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+                    />
+                  </label>
+                  <div className="text-[10px] text-muted-foreground">
+                    Saving {shapes.length} shape
+                    {shapes.length === 1 ? "" : "s"}
+                    {shutters.length > 0
+                      ? ` and ${shutters.length} shutter${shutters.length === 1 ? "" : "s"}`
+                      : ""}
+                    .
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 border-t border-border p-3">
+                  <button
+                    type="button"
+                    onClick={() => setSavePresetOpen(false)}
+                    disabled={savingPreset}
+                    className="text-xs px-3 py-1 rounded border border-border hover:bg-muted disabled:opacity-40"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingPreset || !savePresetName.trim()}
+                    className="text-xs px-3 py-1 rounded border border-foreground bg-foreground text-background hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {savingPreset ? "Saving…" : "Save"}
+                  </button>
+                </div>
+              </form>
             </div>
           )}
           <div

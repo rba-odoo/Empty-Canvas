@@ -47,6 +47,7 @@ router.get("/presets", async (_req, res) => {
 router.post("/presets", async (req, res) => {
   const body = req.body as {
     name?: string;
+    description?: string;
     shapes?: unknown[];
     shutters?: unknown[];
   };
@@ -56,9 +57,11 @@ router.post("/presets", async (req, res) => {
     typeof body?.name === "string" && body.name.trim()
       ? body.name.trim()
       : new Date().toISOString();
+  const description =
+    typeof body?.description === "string" ? body.description.trim() : "";
   const [row] = await db
     .insert(presetsTable)
-    .values({ name, shapes, shutters })
+    .values({ name, description, shapes, shutters })
     .returning();
   res.json(row);
 });
