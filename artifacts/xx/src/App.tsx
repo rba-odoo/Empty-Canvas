@@ -4347,8 +4347,8 @@ function DimInput({
   return (
     <label className="flex flex-col gap-1">
       <span
-        className={`text-[10px] ${
-          danger ? "text-red-500" : "text-muted-foreground"
+        className={`text-xs font-medium ${
+          danger ? "text-red-500" : "text-foreground"
         }`}
       >
         {label}
@@ -4363,10 +4363,10 @@ function DimInput({
           const n = Number(e.target.value);
           onChange(Number.isFinite(n) && n >= 0 ? n : 0);
         }}
-        className={`w-full px-2 py-1 text-xs rounded border bg-background focus:outline-none focus:ring-1 ${
+        className={`w-full px-2 py-1.5 text-sm rounded border bg-background text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 ${
           danger
             ? "border-red-500 text-red-600 dark:text-red-400 focus:ring-red-500"
-            : "border-border focus:ring-ring"
+            : "border-border focus:ring-ring focus:border-ring"
         }`}
       />
     </label>
