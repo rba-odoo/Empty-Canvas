@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" font-family="Arial, sans-serif">
+  <style>
+    .panel16 { fill: #fef3c7; stroke: #92400e; stroke-width: 2; }
+    .panel12 { fill: #dbeafe; stroke: #1e40af; stroke-width: 2; }
+    .label { font-size: 16px; font-weight: bold; fill: #1f2937; text-anchor: middle; }
+    .dim   { font-size: 13px; fill: #1f2937; text-anchor: middle; }
+    .title { font-size: 22px; font-weight: bold; fill: #111827; }
+    .sect  { font-size: 18px; font-weight: bold; fill: #111827; }
+    .sub   { font-size: 14px; fill: #374151; }
+    .note  { font-size: 12px; fill: #6b7280; font-style: italic; }
+    .divider { stroke: #cbd5e1; stroke-width: 1; stroke-dasharray: 4,4; }
+  </style>
+
+  <text class="title" x="40" y="34">Cutting Drawing — Bake #11</text>
+  <text class="sub"   x="40" y="56">5 shapes  •  4 carcas + 1 paneling  •  Scale: 1 m = 100 px</text>
+
+  <!-- ============== UNIT A ============== -->
+  <text class="sect" x="40" y="100">Unit A  ×2  —  Carcas (CA)  •  W 1.2 × H 2.1 × D 0.6 m  •  16 mm PLY 8'×4' (BWP, Austin)</text>
+
+  <!-- Top -->
+  <g transform="translate(60,130)">
+    <rect class="panel16" width="120" height="60"/>
+    <text class="label" x="60" y="36">TOP</text>
+    <text class="dim"   x="60" y="80">1.200 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Bottom -->
+  <g transform="translate(260,130)">
+    <rect class="panel16" width="120" height="60"/>
+    <text class="label" x="60" y="36">BOTTOM</text>
+    <text class="dim"   x="60" y="80">1.200 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Side L -->
+  <g transform="translate(460,130)">
+    <rect class="panel16" width="210" height="60"/>
+    <text class="label" x="105" y="36">SIDE L</text>
+    <text class="dim"   x="105" y="80">2.100 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Side R -->
+  <g transform="translate(750,130)">
+    <rect class="panel16" width="210" height="60"/>
+    <text class="label" x="105" y="36">SIDE R</text>
+    <text class="dim"   x="105" y="80">2.100 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Back -->
+  <g transform="translate(60,230)">
+    <rect class="panel16" width="120" height="210"/>
+    <text class="label" x="60" y="112">BACK</text>
+    <text class="dim"   x="60" y="230">1.200 m</text>
+    <text class="dim"   x="-22" y="110" transform="rotate(-90 -22 110)">2.100 m</text>
+  </g>
+  <text class="sub" x="240" y="260">Per unit: 5 panels  →  Unit A total (×2): 10 panels</text>
+
+  <line class="divider" x1="40" y1="475" x2="1160" y2="475"/>
+
+  <!-- ============== UNIT B ============== -->
+  <text class="sect" x="40" y="510">Unit B  ×2  —  Carcas (CA)  •  W 1.2 × H 1.0 × D 0.6 m  •  16 mm PLY 8'×4' (BWP, Austin)</text>
+
+  <!-- Top -->
+  <g transform="translate(60,540)">
+    <rect class="panel16" width="120" height="60"/>
+    <text class="label" x="60" y="36">TOP</text>
+    <text class="dim"   x="60" y="80">1.200 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Bottom -->
+  <g transform="translate(260,540)">
+    <rect class="panel16" width="120" height="60"/>
+    <text class="label" x="60" y="36">BOTTOM</text>
+    <text class="dim"   x="60" y="80">1.200 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Side L -->
+  <g transform="translate(460,540)">
+    <rect class="panel16" width="100" height="60"/>
+    <text class="label" x="50" y="36">SIDE L</text>
+    <text class="dim"   x="50" y="80">1.000 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Side R -->
+  <g transform="translate(640,540)">
+    <rect class="panel16" width="100" height="60"/>
+    <text class="label" x="50" y="36">SIDE R</text>
+    <text class="dim"   x="50" y="80">1.000 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+  <!-- Back -->
+  <g transform="translate(60,640)">
+    <rect class="panel16" width="120" height="100"/>
+    <text class="label" x="60" y="58">BACK</text>
+    <text class="dim"   x="60" y="120">1.200 m</text>
+    <text class="dim"   x="-22" y="58" transform="rotate(-90 -22 58)">1.000 m</text>
+  </g>
+  <text class="sub" x="240" y="670">Per unit: 5 panels  →  Unit B total (×2): 10 panels</text>
+
+  <line class="divider" x1="40" y1="780" x2="1160" y2="780"/>
+
+  <!-- ============== UNIT C — Line ============== -->
+  <text class="sect" x="40" y="815">Unit C  ×1  —  Paneling (Line, vertical)  •  2.0 × 0.6 m  •  12 mm PLY 8'×4' (BWP, Austin)</text>
+  <g transform="translate(60,845)">
+    <rect class="panel12" width="200" height="60"/>
+    <text class="label" x="100" y="36">PANEL</text>
+    <text class="dim"   x="100" y="80">2.000 m</text>
+    <text class="dim"   x="-22" y="34" transform="rotate(-90 -22 34)">0.600 m</text>
+  </g>
+
+  <line class="divider" x1="40" y1="950" x2="1160" y2="950"/>
+
+  <!-- ============== Summary ============== -->
+  <text class="sect" x="40" y="985">Material Summary</text>
+
+  <g transform="translate(60,1010)">
+    <rect class="panel16" width="20" height="20"/>
+    <text class="sub" x="32" y="16">16 mm PLY 8'×4' (BWP, Austin)  —  20 panels  (10 from Unit A + 10 from Unit B)</text>
+  </g>
+  <g transform="translate(60,1042)">
+    <rect class="panel12" width="20" height="20"/>
+    <text class="sub" x="32" y="16">12 mm PLY 8'×4' (BWP, Austin)  —  1 panel  (Unit C)</text>
+  </g>
+
+  <text class="note" x="60" y="1095">Standard sheet: 2.440 m × 1.220 m (8'×4'). All Unit A &amp; B panels fit within one sheet each.</text>
+  <text class="note" x="60" y="1115">No edge banding, kerf, or joinery deductions are applied — these are net finished sizes.</text>
+</svg>

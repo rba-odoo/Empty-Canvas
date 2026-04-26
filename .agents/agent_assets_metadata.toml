@@ -6,3 +6,9 @@ id = "454r0QPiuP666RmJ9TY1I"
 uri = "file://attached_assets/cutting_drawing_bake10.svg"
 type = "image"
 title = "Cutting Drawing — Bake #10 (Carcas, 12 mm PLY)"
+
+[[outputs]]
+id = "8wa1Ya8O7EJPLFficIS45"
+uri = "file://attached_assets/cutting_drawing_bake11.svg"
+type = "image"
+title = "Cutting Drawing — Bake #11 (4 Carcas + 1 Panel)"
