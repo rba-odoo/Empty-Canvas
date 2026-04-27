@@ -721,7 +721,7 @@ type PCConfig = {
 };
 
 const DEFAULT_PC_CONFIG: PCConfig = {
-  title: "Payment Certificate - RA01",
+  title: "Payment Certificate",
   headerInfo: [
     { id: "h1", label: "Name of the Contractor", value: "" },
     { id: "h2", label: "Name of the Project", value: "" },
@@ -1088,9 +1088,9 @@ export function PaymentCertEditor({
 
   return (
     <div className="bg-white text-black border border-black mx-auto max-w-[1024px] p-4 text-[11px] leading-tight font-sans">
-      <div className="text-right text-[11px] font-semibold mb-1">
+      <div className="text-center text-lg font-bold mb-2">
         <input
-          className="text-right bg-transparent outline-none focus:bg-yellow-50 px-1 font-semibold"
+          className="text-center bg-transparent outline-none focus:bg-yellow-50 px-1 font-bold text-lg"
           value={config.title}
           onChange={(e) => setConfig({ ...config, title: e.target.value })}
           style={{ width: "100%" }}
