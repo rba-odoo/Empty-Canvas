@@ -10,7 +10,6 @@ import Finance, {
   CompaniesMaster,
   GstStatesMaster,
   MiscPayments,
-  PaymentCertTemplateMaster,
 } from "./Finance";
 import Contractors from "./Contractors";
 import Canvas3D, { type Shutter3D } from "./Canvas3D";
@@ -653,7 +652,6 @@ const MODULES: ModuleDef[] = [
           { key: "activities", label: "Activity" },
           { key: "contractorBillTypes", label: "Bill Types" },
           { key: "contractorBill", label: "Bill" },
-          { key: "paymentCert", label: "Payment Certificate" },
           { key: "contractorWorkOrder", label: "Work Order" },
           { key: "contractorGst", label: "GST" },
           { key: "companies", label: "Entities" },
@@ -726,7 +724,6 @@ type MastersTab =
   | "contractorWorkOrder"
   | "contractorGst"
   | "companies"
-  | "paymentCert"
   | "clientPaymentTypes"
   | "mobileCredentials"
   | "employees"
@@ -3433,7 +3430,6 @@ function App() {
               )}
               {activeTab2 === "contractorGst" && <GstStatesMaster />}
               {activeTab2 === "companies" && <CompaniesMaster />}
-              {activeTab2 === "paymentCert" && <PaymentCertTemplateMaster />}
               {activeTab2 === "approvalFlow" && <ApprovalFlowMaster />}
               {activeTab2 === null && (
                 <div className="text-xs text-muted-foreground">
