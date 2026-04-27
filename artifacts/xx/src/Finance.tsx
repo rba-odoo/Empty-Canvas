@@ -2253,6 +2253,7 @@ function ContractorBillEntries() {
                 <BillFormTab
                   billTypes={billTypes}
                   contractors={contractors}
+                  activities={activities}
                   draft={draft}
                   setDraft={setDraft}
                   billData={billData}
@@ -2286,6 +2287,7 @@ function ContractorBillEntries() {
 function BillFormTab({
   billTypes,
   contractors,
+  activities,
   draft,
   setDraft,
   billData,
@@ -2294,6 +2296,7 @@ function BillFormTab({
 }: {
   billTypes: { id: string; name: string }[];
   contractors: ContractorLite[];
+  activities: ActivityLite[];
   draft: {
     date: string;
     amount: string;
@@ -2394,6 +2397,38 @@ function BillFormTab({
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 flex-1 min-w-[180px]">
+          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
+            Contractor Activity
+          </span>
+          <select
+            value={draft.activityName}
+            onChange={(e) => {
+              const name = e.target.value;
+              setDraft((d) => {
+                const stillMatches =
+                  !d.contractorId ||
+                  !name ||
+                  contractors.some(
+                    (c) => c.id === d.contractorId && c.activity === name,
+                  );
+                return {
+                  ...d,
+                  activityName: name,
+                  contractorId: stillMatches ? d.contractorId : "",
+                };
+              });
+            }}
+            className={fieldCls}
+          >
+            <option value="">All activities</option>
+            {activities.map((a) => (
+              <option key={a.id} value={a.name}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
             Contractor
@@ -2437,11 +2472,15 @@ function BillFormTab({
             className={fieldCls}
           >
             <option value="">Select contractor…</option>
-            {contractors.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+            {contractors
+              .filter(
+                (c) => !draft.activityName || c.activity === draft.activityName,
+              )
+              .map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
           </select>
         </label>
         <label className="flex flex-col gap-1 w-[180px]">
