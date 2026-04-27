@@ -2339,7 +2339,7 @@ function BillFormTab({
       <div className="flex flex-wrap gap-4">
         <label className="flex flex-col gap-1 flex-1 min-w-[200px]">
           <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Bill to Party
+            Ship to Party
           </span>
           <select
             value={selectedBillToId}
@@ -2840,13 +2840,13 @@ function BillInvoiceForm({
 
       <div className="grid grid-cols-2 border-b border-border">
         <PartyBlock
-          title="Bill to Party"
+          title="Ship to Party"
           value={billTo}
           onChange={setBillTo}
         />
         <div className="border-l border-border">
           <PartyBlock
-            title="Ship to Party"
+            title="Bill to Party"
             value={shipTo}
             onChange={setShipTo}
           />
