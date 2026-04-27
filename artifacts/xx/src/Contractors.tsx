@@ -6,6 +6,8 @@ import {
   EntityGstField,
   parseGstSegments,
   composeGstFromSegments,
+  useGstStates,
+  lookupStateByGst,
 } from "./gst";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
@@ -114,6 +116,15 @@ export default function Contractors({
   const [gstSegs, setGstSegs] = useState<
     Record<string, { state: string; suffix: string }>
   >({});
+  const gstStates = useGstStates();
+
+  // Auto-fill the new contractor's State from the GSTIN's first 2 digits.
+  useEffect(() => {
+    const matched = lookupStateByGst(newGstState, gstStates);
+    if (matched && newContractor.state !== matched.name) {
+      setNewContractor((c) => ({ ...c, state: matched.name }));
+    }
+  }, [newGstState, gstStates, newContractor.state]);
 
   const patchTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
