@@ -1682,6 +1682,9 @@ function ContractorBillEntries() {
     const entityValue = billData.billTo.name?.trim()
       ? billData.billTo.name.trim()
       : null;
+    const claimDateValue = billData.header.invoiceDate?.trim()
+      ? billData.header.invoiceDate.trim()
+      : null;
 
     // Compute Payment Certificate Number = <projectCode>-<ADV|RA><nn>.
     // ADV when bill type = Advance; RA otherwise. Sequence per project +
@@ -1717,7 +1720,8 @@ function ContractorBillEntries() {
       projectValue == null &&
       contractorValue == null &&
       entityValue == null &&
-      pcNumber == null
+      pcNumber == null &&
+      claimDateValue == null
     ) {
       return;
     }
@@ -1761,6 +1765,14 @@ function ContractorBillEntries() {
           changed = true;
           return { ...row, value: pcNumber };
         }
+        if (
+          claimDateValue != null &&
+          lbl === "date of claim" &&
+          row.value !== claimDateValue
+        ) {
+          changed = true;
+          return { ...row, value: claimDateValue };
+        }
         return row;
       });
       return changed ? { ...prev, headerInfo, billIdentifiers } : prev;
@@ -1776,6 +1788,7 @@ function ContractorBillEntries() {
     bills,
     editingBillId,
     billData.billTo.name,
+    billData.header.invoiceDate,
   ]);
 
   function totalFor(projectId: string) {
