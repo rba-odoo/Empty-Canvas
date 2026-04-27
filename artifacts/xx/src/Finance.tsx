@@ -1660,6 +1660,52 @@ function ContractorBillEntries() {
     return (m?.code ?? "").trim();
   }
 
+  // Auto-link "Name of the Project" and "Name of the Contractor" on the
+  // Payment Certificate to the project + contractor selected for this bill.
+  useEffect(() => {
+    if (!newBillFor) return;
+    const proj = projects.find((p) => p.id === newBillFor);
+    let projectValue: string | null = null;
+    if (proj) {
+      const code = buildProjectCode(
+        proj,
+        codeFor("type", proj.type),
+        codeFor("location", proj.location),
+        codeFor("phase", proj.phase),
+      );
+      const fullName =
+        `${proj.clientFirstName} ${proj.clientLastName}`.trim();
+      projectValue = [code, fullName].filter((s) => s.length > 0).join(" ");
+    }
+    const contractor = contractors.find((c) => c.id === draft.contractorId);
+    const contractorValue = contractor?.name ?? null;
+    if (projectValue == null && contractorValue == null) return;
+    setPaymentCertConfig((prev) => {
+      let changed = false;
+      const headerInfo = prev.headerInfo.map((row) => {
+        const lbl = row.label.trim().toLowerCase();
+        if (
+          projectValue != null &&
+          lbl === "name of the project" &&
+          row.value !== projectValue
+        ) {
+          changed = true;
+          return { ...row, value: projectValue };
+        }
+        if (
+          contractorValue != null &&
+          lbl === "name of the contractor" &&
+          row.value !== contractorValue
+        ) {
+          changed = true;
+          return { ...row, value: contractorValue };
+        }
+        return row;
+      });
+      return changed ? { ...prev, headerInfo } : prev;
+    });
+  }, [newBillFor, draft.contractorId, projects, contractors, pmMasters]);
+
   function totalFor(projectId: string) {
     return bills
       .filter((b) => b.projectId === projectId)
