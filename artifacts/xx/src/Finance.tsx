@@ -1679,7 +1679,16 @@ function ContractorBillEntries() {
     }
     const contractor = contractors.find((c) => c.id === draft.contractorId);
     const contractorValue = contractor?.name ?? null;
-    if (projectValue == null && contractorValue == null) return;
+    const entityValue = billData.billTo.name?.trim()
+      ? billData.billTo.name.trim()
+      : null;
+    if (
+      projectValue == null &&
+      contractorValue == null &&
+      entityValue == null
+    ) {
+      return;
+    }
     setPaymentCertConfig((prev) => {
       let changed = false;
       const headerInfo = prev.headerInfo.map((row) => {
@@ -1700,11 +1709,26 @@ function ContractorBillEntries() {
           changed = true;
           return { ...row, value: contractorValue };
         }
+        if (
+          entityValue != null &&
+          lbl === "entity" &&
+          row.value !== entityValue
+        ) {
+          changed = true;
+          return { ...row, value: entityValue };
+        }
         return row;
       });
       return changed ? { ...prev, headerInfo } : prev;
     });
-  }, [newBillFor, draft.contractorId, projects, contractors, pmMasters]);
+  }, [
+    newBillFor,
+    draft.contractorId,
+    projects,
+    contractors,
+    pmMasters,
+    billData.billTo.name,
+  ]);
 
   function totalFor(projectId: string) {
     return bills
