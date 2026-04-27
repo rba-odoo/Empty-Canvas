@@ -1682,10 +1682,41 @@ function ContractorBillEntries() {
     const entityValue = billData.billTo.name?.trim()
       ? billData.billTo.name.trim()
       : null;
+
+    // Compute Payment Certificate Number = <projectCode>-<ADV|RA><nn>.
+    // ADV when bill type = Advance; RA otherwise. Sequence per project +
+    // per kind, counting existing bills (excluding the one being edited).
+    const classifyKind = (billTypeId: string): "ADV" | "RA" | null => {
+      const t = billTypes.find((x) => x.id === billTypeId);
+      if (!t) return null;
+      return t.name.trim().toLowerCase() === "advance" ? "ADV" : "RA";
+    };
+    let pcNumber: string | null = null;
+    const projCode = proj
+      ? buildProjectCode(
+          proj,
+          codeFor("type", proj.type),
+          codeFor("location", proj.location),
+          codeFor("phase", proj.phase),
+        )
+      : "";
+    const kind = classifyKind(draft.billTypeId);
+    if (projCode && kind) {
+      const sameKindCount = bills.filter(
+        (b) =>
+          b.projectId === newBillFor &&
+          b.id !== editingBillId &&
+          classifyKind(b.billTypeId) === kind,
+      ).length;
+      const seq = sameKindCount + 1;
+      pcNumber = `${projCode}-${kind}${String(seq).padStart(2, "0")}`;
+    }
+
     if (
       projectValue == null &&
       contractorValue == null &&
-      entityValue == null
+      entityValue == null &&
+      pcNumber == null
     ) {
       return;
     }
@@ -1719,14 +1750,30 @@ function ContractorBillEntries() {
         }
         return row;
       });
-      return changed ? { ...prev, headerInfo } : prev;
+      const billIdentifiers = prev.billIdentifiers.map((row) => {
+        const lbl = row.label.trim().toLowerCase();
+        if (
+          pcNumber != null &&
+          lbl === "payment certificate number" &&
+          row.value !== pcNumber
+        ) {
+          changed = true;
+          return { ...row, value: pcNumber };
+        }
+        return row;
+      });
+      return changed ? { ...prev, headerInfo, billIdentifiers } : prev;
     });
   }, [
     newBillFor,
     draft.contractorId,
+    draft.billTypeId,
     projects,
     contractors,
     pmMasters,
+    billTypes,
+    bills,
+    editingBillId,
     billData.billTo.name,
   ]);
 
