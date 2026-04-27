@@ -686,71 +686,360 @@ type ContractorMastersTab =
   | "entities"
   | "paymentCert";
 
+type PCInfoRow = { id: string; label: string; value: string };
+type PCBgRow = {
+  id: string;
+  label: string;
+  reference: string;
+  paid: string;
+  recovered: string;
+  balance: string;
+  remarks: string;
+};
+type PCBillLine = {
+  id: string;
+  code: string;
+  label: string;
+  pct: string;
+  previous: string;
+  current: string;
+  cumulative: string;
+  remarks: string;
+};
+type PCSignature = { id: string; label: string };
+
 type PCConfig = {
   title: string;
-  headerFields: { id: string; label: string }[];
-  billRows: { id: string; code: string; label: string }[];
+  headerInfo: PCInfoRow[];
+  bgSectionLabel: string;
+  bankGuarantees: PCBgRow[];
+  billIdentifiers: PCInfoRow[];
+  billLines: PCBillLine[];
+  amountInWords: string;
   noteText: string;
-  signatures: { id: string; label: string }[];
+  signatures: PCSignature[];
 };
 
 const DEFAULT_PC_CONFIG: PCConfig = {
-  title: "Payment certificate - RA01",
-  headerFields: [
-    { id: "h1", label: "Name of the Contractor" },
-    { id: "h2", label: "Name of the Project" },
-    { id: "h3", label: "Nature of work" },
-    { id: "h4", label: "Entity" },
-    { id: "h5", label: "Wo reference No" },
-    { id: "h6", label: "Wo Amendment Number" },
-    { id: "h7", label: "Contract Commencement Date" },
-    { id: "h8", label: "Contract Agreement Date" },
-    { id: "h9", label: "Contract Scheduled Completion Date" },
-    { id: "h10", label: "Extension of Time Granted" },
-    { id: "h11", label: "Revised Completion Date" },
-    { id: "h12", label: "Actual Contract Completion Date" },
-    { id: "h13", label: "Contract Package" },
-    { id: "h14", label: "Contract Value" },
-    { id: "h15", label: "Approved Variations" },
-    { id: "h16", label: "Revised Contract Value" },
-    { id: "h17", label: "Percentage Of Value of Work Complete" },
-    { id: "h18", label: "Bank Guarantees" },
-    { id: "h19", label: "Mobilization Advance" },
-    { id: "h20", label: "Material Advance" },
-    { id: "h21", label: "Total Advance" },
-    { id: "h22", label: "Performance Bond" },
-    { id: "h23", label: "Contractor Bill reference Number" },
-    { id: "h24", label: "Payment Certificate Number" },
-    { id: "h25", label: "Date of Claim" },
-    { id: "h26", label: "Date of Payment Certificate" },
+  title: "Payment Certificate - RA01",
+  headerInfo: [
+    { id: "h1", label: "Name of the Contractor", value: "M/s Shailesh Sharma" },
+    {
+      id: "h2",
+      label: "Name of the Project",
+      value: "Phase2-RH304B1 Ram Pandiri",
+    },
+    { id: "h3", label: "Work", value: "Painting, Polishing and Duco Works" },
+    { id: "h4", label: "Entity", value: "Shanti Kunj Infrastructure LLP" },
+    { id: "h5", label: "Wo reference No", value: "" },
+    { id: "h6", label: "Wo Amendment Number", value: "" },
+    { id: "h7", label: "Contract Commencement Date", value: "4" },
+    { id: "h8", label: "Contract Agreement Date", value: "" },
+    { id: "h9", label: "Contract Scheduled Completion Date", value: "" },
+    {
+      id: "h10",
+      label: "Extension of Time Granted",
+      value: "Not Applicable days",
+    },
+    { id: "h11", label: "Revised Completion Date", value: "Not Applicable" },
+    { id: "h12", label: "Actual Contract Completion Date", value: "" },
+    { id: "h13", label: "Contract Package", value: "" },
+    { id: "h14", label: "Contract Value", value: "Rs.  -" },
+    { id: "h15", label: "Approved Variations", value: "" },
+    { id: "h16", label: "Revised Contract Value", value: "Rs.  -" },
+    { id: "h17", label: "Percentage Of Value of Work Complete", value: "" },
   ],
-  billRows: [
-    { id: "r1", code: "A", label: "Gross Value of Work done Certified (A)" },
-    { id: "r2", code: "", label: "TOTAL OF (A)" },
-    { id: "r3", code: "B", label: "Discount Offered as agreed ( C x_____)" },
-    { id: "r4", code: "C", label: "Gross Amount Certified for this Bill (A -B)" },
-    { id: "r5", code: "D", label: "Add Taxes" },
-    { id: "r6", code: "i", label: "IGST" },
-    { id: "r7", code: "ii", label: "" },
-    { id: "r8", code: "", label: "Sub Total D" },
-    { id: "r9", code: "", label: "Sub Total E (C+D)" },
-    { id: "r10", code: "F", label: "Recoveries" },
-    { id: "r11", code: "1", label: "Mobilization Advance as per Clause" },
-    { id: "r12", code: "2", label: "Retention amount For Gross Amount" },
-    { id: "r13", code: "3", label: "Weekly Advance from site" },
-    { id: "r14", code: "4", label: "Debit Register" },
-    { id: "r15", code: "5", label: "Any other advances" },
-    { id: "r16", code: "6", label: "Recovery for power charges" },
-    { id: "r17", code: "7", label: "Recovery of De watering pumps" },
-    { id: "r18", code: "8", label: "TDS on (E) For Gross Amount." },
-    { id: "r19", code: "9", label: "WCT" },
-    { id: "r20", code: "", label: "Sub Total F" },
-    { id: "r21", code: "G", label: "Payable Amount (C+D-E)" },
-    { id: "r22", code: "H", label: "Paid Amount" },
-    { id: "r23", code: "", label: "NET AMOUNT CERTIFIED (G -H)" },
+  bgSectionLabel: "Bank Guarantees",
+  bankGuarantees: [
+    {
+      id: "bg1",
+      label: "Mobilization Advance",
+      reference: "",
+      paid: "",
+      recovered: "",
+      balance: "Rs.  -",
+      remarks: "",
+    },
+    {
+      id: "bg2",
+      label: "Material Advance",
+      reference: "",
+      paid: "Rs.  -",
+      recovered: "Rs.  -",
+      balance: "Rs.  -",
+      remarks: "",
+    },
+    {
+      id: "bg3",
+      label: "Total Advance",
+      reference: "",
+      paid: "Rs.  -",
+      recovered: "Rs.  -",
+      balance: "Rs.  -",
+      remarks: "",
+    },
+    {
+      id: "bg4",
+      label: "Performance Bond",
+      reference: "",
+      paid: "",
+      recovered: "",
+      balance: "",
+      remarks: "",
+    },
   ],
+  billIdentifiers: [
+    { id: "i1", label: "Contractor Bill reference Number", value: "1" },
+    { id: "i2", label: "Payment Certificate Number", value: "PH2-RH304B1-PAI-RA01" },
+    { id: "i3", label: "Date of Claim", value: "29-Mar-23" },
+    { id: "i4", label: "Date of Payment Certificate", value: "" },
+  ],
+  billLines: [
+    {
+      id: "r1",
+      code: "A",
+      label: "Gross Value of Work done Certified (A)",
+      pct: "",
+      previous: "-",
+      current: "1,87,437",
+      cumulative: "1,87,437",
+      remarks: "",
+    },
+    {
+      id: "r2",
+      code: "ii",
+      label: "",
+      pct: "",
+      previous: "",
+      current: "",
+      cumulative: "",
+      remarks: "",
+    },
+    {
+      id: "r3",
+      code: "",
+      label: "TOTAL OF (A)",
+      pct: "",
+      previous: "-",
+      current: "1,87,437",
+      cumulative: "1,87,437",
+      remarks: "",
+    },
+    {
+      id: "r4",
+      code: "B",
+      label: "Discount Offered as agreed ( C x_____)",
+      pct: "",
+      previous: "",
+      current: "",
+      cumulative: "",
+      remarks: "",
+    },
+    {
+      id: "r5",
+      code: "C",
+      label: "Gross Amount Certified for this Bill (A -B)",
+      pct: "",
+      previous: "-",
+      current: "1,87,437",
+      cumulative: "1,87,437",
+      remarks: "",
+    },
+    {
+      id: "r6",
+      code: "D",
+      label: "Add Taxes",
+      pct: "",
+      previous: "",
+      current: "",
+      cumulative: "",
+      remarks: "",
+    },
+    {
+      id: "r7",
+      code: "i",
+      label: "IGST",
+      pct: "0%",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r8",
+      code: "ii",
+      label: "",
+      pct: "0%",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r9",
+      code: "",
+      label: "Sub Total D",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r10",
+      code: "",
+      label: "Sub Total E    (C+D)",
+      pct: "",
+      previous: "-",
+      current: "1,87,437",
+      cumulative: "1,87,437",
+      remarks: "",
+    },
+    {
+      id: "r11",
+      code: "F",
+      label: "Recoveries",
+      pct: "",
+      previous: "",
+      current: "",
+      cumulative: "",
+      remarks: "",
+    },
+    {
+      id: "r12",
+      code: "1",
+      label: "Mobilization Advance as per Clause",
+      pct: "",
+      previous: "-",
+      current: "",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r13",
+      code: "2",
+      label: "Retention amount For Gross Amount",
+      pct: "5%",
+      previous: "-",
+      current: "9,372",
+      cumulative: "9,372",
+      remarks: "",
+    },
+    {
+      id: "r14",
+      code: "3",
+      label: "Weekly Advance from site",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r15",
+      code: "4",
+      label: "Debit Register",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r16",
+      code: "5",
+      label: "Any other advances",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r17",
+      code: "6",
+      label: "Recovery for power charges",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r18",
+      code: "7",
+      label: "Recovery of De watering pumps",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r19",
+      code: "8",
+      label: "TDS on (E) For Gross Amount.",
+      pct: "2%",
+      previous: "-",
+      current: "3,749",
+      cumulative: "3,749",
+      remarks: "",
+    },
+    {
+      id: "r20",
+      code: "9",
+      label: "WCT",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r21",
+      code: "",
+      label: "Sub Total F",
+      pct: "",
+      previous: "-",
+      current: "13,121",
+      cumulative: "13,121",
+      remarks: "",
+    },
+    {
+      id: "r22",
+      code: "G",
+      label: "Payable Amount      (C+D-E)",
+      pct: "",
+      previous: "-",
+      current: "1,74,316",
+      cumulative: "1,74,316",
+      remarks: "",
+    },
+    {
+      id: "r23",
+      code: "H",
+      label: "Paid Amount",
+      pct: "",
+      previous: "-",
+      current: "-",
+      cumulative: "-",
+      remarks: "",
+    },
+    {
+      id: "r24",
+      code: "",
+      label: "NET AMOUNT CERTIFIED (G -H)",
+      pct: "",
+      previous: "-",
+      current: "1,74,316",
+      cumulative: "1,74,316",
+      remarks: "",
+    },
+  ],
+  amountInWords:
+    "Rupees One Lakh Seventy Four Thousand Three Hundred Sixteen Only",
   noteText:
-    "Payments are Authorized subject to deductions of taxes as per statutory norms by Accounts Department. Net Payment to be made after TDS & WCT",
+    "Payments are Authorized subject to deductions of taxes as per statutory norms by Accounts Department\nNet Payment to be made after TDS & WCT",
   signatures: [
     { id: "s1", label: "Contractor" },
     { id: "s2", label: "Certified By QS" },
@@ -804,20 +1093,49 @@ export function PaymentCertTemplateMaster() {
     }
   }
 
-  const inp =
-    "h-7 px-2 rounded border border-border bg-background text-xs w-full";
-
   if (!loaded) {
     return (
       <div className="text-xs text-muted-foreground">Loading template…</div>
     );
   }
 
+  const cellInp =
+    "w-full bg-transparent outline-none focus:bg-yellow-50 px-1 py-0.5 text-[11px]";
+  const cellInpRight = `${cellInp} text-right`;
+  const cellInpCenter = `${cellInp} text-center`;
+  const tdBase = "border border-black px-1 py-1 align-top";
+
+  function updateHeaderInfo(i: number, patch: Partial<PCInfoRow>) {
+    const next = [...config.headerInfo];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, headerInfo: next });
+  }
+  function updateBg(i: number, patch: Partial<PCBgRow>) {
+    const next = [...config.bankGuarantees];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, bankGuarantees: next });
+  }
+  function updateIdent(i: number, patch: Partial<PCInfoRow>) {
+    const next = [...config.billIdentifiers];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, billIdentifiers: next });
+  }
+  function updateBill(i: number, patch: Partial<PCBillLine>) {
+    const next = [...config.billLines];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, billLines: next });
+  }
+  function updateSig(i: number, patch: Partial<PCSignature>) {
+    const next = [...config.signatures];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, signatures: next });
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-          Payment Certificate — Format
+          Payment Certificate
         </div>
         <div className="flex items-center gap-2">
           {savedAt && (
@@ -827,147 +1145,279 @@ export function PaymentCertTemplateMaster() {
           )}
           <button
             type="button"
+            onClick={() =>
+              setConfig(JSON.parse(JSON.stringify(DEFAULT_PC_CONFIG)))
+            }
+            className="text-xs px-3 py-1 rounded-md border border-border bg-background hover:bg-muted"
+          >
+            Reset to sample
+          </button>
+          <button
+            type="button"
             onClick={() => void save()}
             disabled={saving}
             className="text-xs px-3 py-1 rounded-md border border-foreground bg-foreground text-background disabled:opacity-40"
           >
-            {saving ? "Saving…" : "Save Format"}
+            {saving ? "Saving…" : "Save"}
           </button>
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">
-        Edit the labels and rows below. Values inside the boxes are filled when
-        creating a bill.
-      </p>
 
-      <div className="border border-border rounded-md p-4 space-y-5 bg-card">
-        <input
-          className="w-full text-sm font-semibold h-8 px-2 rounded border border-border bg-background text-center"
-          value={config.title}
-          onChange={(e) => setConfig({ ...config, title: e.target.value })}
-        />
-
-        <div className="space-y-1">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Header Fields
-          </div>
-          {config.headerFields.map((f, i) => (
-            <div key={f.id} className="grid grid-cols-12 gap-2 items-center">
-              <input
-                className={`${inp} col-span-5`}
-                value={f.label}
-                onChange={(e) => {
-                  const next = [...config.headerFields];
-                  next[i] = { ...f, label: e.target.value };
-                  setConfig({ ...config, headerFields: next });
-                }}
-              />
-              <div className="col-span-6 h-7 rounded border border-dashed border-border bg-muted/30 text-[10px] text-muted-foreground px-2 flex items-center">
-                value (filled at bill time)
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setConfig({
-                    ...config,
-                    headerFields: config.headerFields.filter(
-                      (x) => x.id !== f.id,
-                    ),
-                  })
-                }
-                className="col-span-1 text-[11px] text-destructive border border-border rounded px-1"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              setConfig({
-                ...config,
-                headerFields: [
-                  ...config.headerFields,
-                  { id: pcId("h"), label: "New field" },
-                ],
-              })
-            }
-            className="text-[11px] mt-1 px-2 py-1 rounded border border-border hover:bg-muted"
-          >
-            + Add field
-          </button>
+      <div className="bg-white text-black border border-black mx-auto max-w-[1024px] p-4 text-[11px] leading-tight font-sans">
+        <div className="text-right text-[11px] font-semibold mb-1">
+          <input
+            className="text-right bg-transparent outline-none focus:bg-yellow-50 px-1 font-semibold"
+            value={config.title}
+            onChange={(e) => setConfig({ ...config, title: e.target.value })}
+            style={{ width: "100%" }}
+          />
         </div>
 
-        <div className="space-y-1">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Bill Computation Rows
-          </div>
-          <div className="grid grid-cols-12 gap-2 text-[10px] uppercase tracking-wider text-muted-foreground px-1">
-            <div className="col-span-1">Code</div>
-            <div className="col-span-7">Label</div>
-            <div className="col-span-3">Columns: Prev / Curr / Cumul / Remarks</div>
-            <div className="col-span-1"></div>
-          </div>
-          {config.billRows.map((r, i) => (
-            <div key={r.id} className="grid grid-cols-12 gap-2 items-center">
-              <input
-                className={`${inp} col-span-1`}
-                value={r.code}
-                onChange={(e) => {
-                  const next = [...config.billRows];
-                  next[i] = { ...r, code: e.target.value };
-                  setConfig({ ...config, billRows: next });
-                }}
-              />
-              <input
-                className={`${inp} col-span-7`}
-                value={r.label}
-                onChange={(e) => {
-                  const next = [...config.billRows];
-                  next[i] = { ...r, label: e.target.value };
-                  setConfig({ ...config, billRows: next });
-                }}
-              />
-              <div className="col-span-3 h-7 rounded border border-dashed border-border bg-muted/30 text-[10px] text-muted-foreground px-2 flex items-center">
-                values at bill time
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setConfig({
-                    ...config,
-                    billRows: config.billRows.filter((x) => x.id !== r.id),
-                  })
-                }
-                className="col-span-1 text-[11px] text-destructive border border-border rounded px-1"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              setConfig({
-                ...config,
-                billRows: [
-                  ...config.billRows,
-                  { id: pcId("r"), code: "", label: "New row" },
-                ],
-              })
+        {/* Top header info — label + value */}
+        <table className="w-full border-collapse border border-black">
+          <tbody>
+            {config.headerInfo.map((f, i) => (
+              <tr key={f.id}>
+                <td className={`${tdBase} w-[40%]`}>
+                  <input
+                    className={cellInp}
+                    value={f.label}
+                    onChange={(e) =>
+                      updateHeaderInfo(i, { label: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInp}
+                    value={f.value}
+                    onChange={(e) =>
+                      updateHeaderInfo(i, { value: e.target.value })
+                    }
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Bank Guarantees sub-table */}
+        <table className="w-full border-collapse border border-black border-t-0">
+          <thead>
+            <tr className="bg-gray-50">
+              <th className={`${tdBase} w-[28%] text-left font-normal`}>
+                <input
+                  className={cellInp}
+                  value={config.bgSectionLabel}
+                  onChange={(e) =>
+                    setConfig({ ...config, bgSectionLabel: e.target.value })
+                  }
+                />
+              </th>
+              <th className={`${tdBase} text-center font-semibold`}>
+                Reference
+              </th>
+              <th className={`${tdBase} text-center font-semibold`}>Paid</th>
+              <th className={`${tdBase} text-center font-semibold`}>
+                Recovered
+              </th>
+              <th className={`${tdBase} text-center font-semibold`}>
+                Balance to be Recovered
+              </th>
+              <th className={`${tdBase} text-center font-semibold`}>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {config.bankGuarantees.map((bg, i) => (
+              <tr key={bg.id}>
+                <td className={`${tdBase} pl-4`}>
+                  <input
+                    className={cellInp}
+                    value={bg.label}
+                    onChange={(e) => updateBg(i, { label: e.target.value })}
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpCenter}
+                    value={bg.reference}
+                    onChange={(e) =>
+                      updateBg(i, { reference: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpRight}
+                    value={bg.paid}
+                    onChange={(e) => updateBg(i, { paid: e.target.value })}
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpRight}
+                    value={bg.recovered}
+                    onChange={(e) =>
+                      updateBg(i, { recovered: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpRight}
+                    value={bg.balance}
+                    onChange={(e) => updateBg(i, { balance: e.target.value })}
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInp}
+                    value={bg.remarks}
+                    onChange={(e) => updateBg(i, { remarks: e.target.value })}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Bill identifiers (Contractor Bill ref / Payment Cert No / Dates) */}
+        <table className="w-full border-collapse border border-black border-t-0">
+          <tbody>
+            {config.billIdentifiers.map((f, i) => (
+              <tr key={f.id}>
+                <td className={`${tdBase} w-[40%]`}>
+                  <input
+                    className={cellInp}
+                    value={f.label}
+                    onChange={(e) =>
+                      updateIdent(i, { label: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={`${tdBase} text-center`}>
+                  <input
+                    className={cellInpCenter}
+                    value={f.value}
+                    onChange={(e) =>
+                      updateIdent(i, { value: e.target.value })
+                    }
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Bill computation table */}
+        <table className="w-full border-collapse border border-black border-t-0 mt-3">
+          <thead>
+            <tr className="bg-gray-50">
+              <th className={`${tdBase} w-[3%] font-semibold`}></th>
+              <th className={`${tdBase} text-left font-semibold`}></th>
+              <th className={`${tdBase} w-[5%] text-center font-semibold`}></th>
+              <th className={`${tdBase} w-[12%] text-center font-semibold`}>
+                Previous Bill
+              </th>
+              <th className={`${tdBase} w-[12%] text-center font-semibold`}>
+                Current Bill
+              </th>
+              <th className={`${tdBase} w-[14%] text-center font-semibold`}>
+                Cummulative Bill
+              </th>
+              <th className={`${tdBase} w-[12%] text-center font-semibold`}>
+                Remarks
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {config.billLines.map((r, i) => (
+              <tr key={r.id}>
+                <td className={`${tdBase} text-center font-semibold`}>
+                  <input
+                    className={cellInpCenter}
+                    value={r.code}
+                    onChange={(e) =>
+                      updateBill(i, { code: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInp}
+                    value={r.label}
+                    onChange={(e) =>
+                      updateBill(i, { label: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpCenter}
+                    value={r.pct}
+                    onChange={(e) => updateBill(i, { pct: e.target.value })}
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpRight}
+                    value={r.previous}
+                    onChange={(e) =>
+                      updateBill(i, { previous: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpRight}
+                    value={r.current}
+                    onChange={(e) =>
+                      updateBill(i, { current: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInpRight}
+                    value={r.cumulative}
+                    onChange={(e) =>
+                      updateBill(i, { cumulative: e.target.value })
+                    }
+                  />
+                </td>
+                <td className={tdBase}>
+                  <input
+                    className={cellInp}
+                    value={r.remarks}
+                    onChange={(e) =>
+                      updateBill(i, { remarks: e.target.value })
+                    }
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Amount in words */}
+        <div className="border border-black border-t-0 px-2 py-1 flex items-center gap-2">
+          <span className="font-semibold whitespace-nowrap">
+            This Bill Amount In Words :-
+          </span>
+          <input
+            className="flex-1 bg-transparent outline-none focus:bg-yellow-50 px-1 italic"
+            value={config.amountInWords}
+            onChange={(e) =>
+              setConfig({ ...config, amountInWords: e.target.value })
             }
-            className="text-[11px] mt-1 px-2 py-1 rounded border border-border hover:bg-muted"
-          >
-            + Add row
-          </button>
+          />
         </div>
 
-        <div className="space-y-1">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Note
-          </div>
+        {/* Note */}
+        <div className="mt-3 px-2 py-1">
+          <div className="font-semibold mb-1">Note:</div>
           <textarea
-            className="w-full text-xs px-2 py-1 rounded border border-border bg-background min-h-[60px]"
+            className="w-full bg-transparent outline-none focus:bg-yellow-50 px-1 text-[11px] resize-y min-h-[44px]"
             value={config.noteText}
             onChange={(e) =>
               setConfig({ ...config, noteText: e.target.value })
@@ -975,52 +1425,18 @@ export function PaymentCertTemplateMaster() {
           />
         </div>
 
-        <div className="space-y-1">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
-            Signatures
-          </div>
+        {/* Signatures */}
+        <div className="mt-6 grid grid-cols-2 gap-x-12 gap-y-10">
           {config.signatures.map((s, i) => (
-            <div key={s.id} className="grid grid-cols-12 gap-2 items-center">
+            <div key={s.id} className="flex flex-col gap-1">
+              <div className="border-b border-black h-12" />
               <input
-                className={`${inp} col-span-11`}
+                className="bg-transparent outline-none focus:bg-yellow-50 px-1 text-[11px]"
                 value={s.label}
-                onChange={(e) => {
-                  const next = [...config.signatures];
-                  next[i] = { ...s, label: e.target.value };
-                  setConfig({ ...config, signatures: next });
-                }}
+                onChange={(e) => updateSig(i, { label: e.target.value })}
               />
-              <button
-                type="button"
-                onClick={() =>
-                  setConfig({
-                    ...config,
-                    signatures: config.signatures.filter(
-                      (x) => x.id !== s.id,
-                    ),
-                  })
-                }
-                className="col-span-1 text-[11px] text-destructive border border-border rounded px-1"
-              >
-                ✕
-              </button>
             </div>
           ))}
-          <button
-            type="button"
-            onClick={() =>
-              setConfig({
-                ...config,
-                signatures: [
-                  ...config.signatures,
-                  { id: pcId("s"), label: "New signatory" },
-                ],
-              })
-            }
-            className="text-[11px] mt-1 px-2 py-1 rounded border border-border hover:bg-muted"
-          >
-            + Add signatory
-          </button>
         </div>
       </div>
     </div>
