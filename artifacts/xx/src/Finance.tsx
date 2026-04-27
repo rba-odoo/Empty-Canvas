@@ -1701,10 +1701,11 @@ function ContractorBillEntries() {
         )
       : "";
     const kind = classifyKind(draft.billTypeId);
-    if (projCode && kind) {
+    if (projCode && kind && draft.contractorId) {
       const sameKindCount = bills.filter(
         (b) =>
           b.projectId === newBillFor &&
+          b.contractorId === draft.contractorId &&
           b.id !== editingBillId &&
           classifyKind(b.billTypeId) === kind,
       ).length;
