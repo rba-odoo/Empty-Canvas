@@ -723,14 +723,10 @@ type PCConfig = {
 const DEFAULT_PC_CONFIG: PCConfig = {
   title: "Payment Certificate - RA01",
   headerInfo: [
-    { id: "h1", label: "Name of the Contractor", value: "M/s Shailesh Sharma" },
-    {
-      id: "h2",
-      label: "Name of the Project",
-      value: "Phase2-RH304B1 Ram Pandiri",
-    },
-    { id: "h3", label: "Work", value: "Painting, Polishing and Duco Works" },
-    { id: "h4", label: "Entity", value: "Shanti Kunj Infrastructure LLP" },
+    { id: "h1", label: "Name of the Contractor", value: "" },
+    { id: "h2", label: "Name of the Project", value: "" },
+    { id: "h3", label: "Work", value: "" },
+    { id: "h4", label: "Entity", value: "" },
     { id: "h5", label: "Wo reference No", value: "" },
     { id: "h6", label: "Wo Amendment Number", value: "" },
     { id: "h7", label: "Contract Commencement Date", value: "" },
@@ -789,9 +785,9 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
   ],
   billIdentifiers: [
-    { id: "i1", label: "Contractor Bill reference Number", value: "1" },
-    { id: "i2", label: "Payment Certificate Number", value: "PH2-RH304B1-PAI-RA01" },
-    { id: "i3", label: "Date of Claim", value: "29-Mar-23" },
+    { id: "i1", label: "Contractor Bill reference Number", value: "" },
+    { id: "i2", label: "Payment Certificate Number", value: "" },
+    { id: "i3", label: "Date of Claim", value: "" },
     { id: "i4", label: "Date of Payment Certificate", value: "" },
   ],
   billLines: [
