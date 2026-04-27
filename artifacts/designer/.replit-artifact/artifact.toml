@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/designer/"
+title = "Designer"
+version = "1.0.0"
+id = "artifacts/designer"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/designer/" ]
+localPort = 22115
+
+[services.development]
+run = "pnpm --filter @workspace/designer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/designer", "run", "build" ]
+publicDir = "artifacts/designer/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22115"
+BASE_PATH = "/designer/"
