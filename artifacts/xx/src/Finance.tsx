@@ -1048,8 +1048,302 @@ const DEFAULT_PC_CONFIG: PCConfig = {
   ],
 };
 
-function pcId(prefix: string) {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+export function PaymentCertEditor({
+  value,
+  onChange,
+}: {
+  value: PCConfig;
+  onChange: (next: PCConfig) => void;
+}) {
+  const config = value;
+  const setConfig = onChange;
+
+  const cellInp =
+    "w-full bg-transparent outline-none focus:bg-yellow-50 px-1 py-0.5 text-[11px]";
+  const cellInpRight = `${cellInp} text-right`;
+  const cellInpCenter = `${cellInp} text-center`;
+  const tdBase = "border border-black px-1 py-1 align-top";
+
+  function updateHeaderInfo(i: number, patch: Partial<PCInfoRow>) {
+    const next = [...config.headerInfo];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, headerInfo: next });
+  }
+  function updateBg(i: number, patch: Partial<PCBgRow>) {
+    const next = [...config.bankGuarantees];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, bankGuarantees: next });
+  }
+  function updateIdent(i: number, patch: Partial<PCInfoRow>) {
+    const next = [...config.billIdentifiers];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, billIdentifiers: next });
+  }
+  function updateBill(i: number, patch: Partial<PCBillLine>) {
+    const next = [...config.billLines];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, billLines: next });
+  }
+  function updateSig(i: number, patch: Partial<PCSignature>) {
+    const next = [...config.signatures];
+    next[i] = { ...next[i], ...patch };
+    setConfig({ ...config, signatures: next });
+  }
+
+  return (
+    <div className="bg-white text-black border border-black mx-auto max-w-[1024px] p-4 text-[11px] leading-tight font-sans">
+      <div className="text-right text-[11px] font-semibold mb-1">
+        <input
+          className="text-right bg-transparent outline-none focus:bg-yellow-50 px-1 font-semibold"
+          value={config.title}
+          onChange={(e) => setConfig({ ...config, title: e.target.value })}
+          style={{ width: "100%" }}
+        />
+      </div>
+
+      {/* Top header info — label + value */}
+      <table className="w-full border-collapse border border-black">
+        <tbody>
+          {config.headerInfo.map((f, i) => (
+            <tr key={f.id}>
+              <td className={`${tdBase} w-[40%]`}>
+                <input
+                  className={cellInp}
+                  value={f.label}
+                  onChange={(e) =>
+                    updateHeaderInfo(i, { label: e.target.value })
+                  }
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInp}
+                  value={f.value}
+                  onChange={(e) =>
+                    updateHeaderInfo(i, { value: e.target.value })
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Bank Guarantees sub-table */}
+      <table className="w-full border-collapse border border-black border-t-0">
+        <thead>
+          <tr className="bg-gray-50">
+            <th className={`${tdBase} w-[28%] text-left font-normal`}>
+              <input
+                className={cellInp}
+                value={config.bgSectionLabel}
+                onChange={(e) =>
+                  setConfig({ ...config, bgSectionLabel: e.target.value })
+                }
+              />
+            </th>
+            <th className={`${tdBase} text-center font-semibold`}>Reference</th>
+            <th className={`${tdBase} text-center font-semibold`}>Paid</th>
+            <th className={`${tdBase} text-center font-semibold`}>Recovered</th>
+            <th className={`${tdBase} text-center font-semibold`}>
+              Balance to be Recovered
+            </th>
+            <th className={`${tdBase} text-center font-semibold`}>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {config.bankGuarantees.map((bg, i) => (
+            <tr key={bg.id}>
+              <td className={`${tdBase} pl-4`}>
+                <input
+                  className={cellInp}
+                  value={bg.label}
+                  onChange={(e) => updateBg(i, { label: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpCenter}
+                  value={bg.reference}
+                  onChange={(e) => updateBg(i, { reference: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpRight}
+                  value={bg.paid}
+                  onChange={(e) => updateBg(i, { paid: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpRight}
+                  value={bg.recovered}
+                  onChange={(e) => updateBg(i, { recovered: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpRight}
+                  value={bg.balance}
+                  onChange={(e) => updateBg(i, { balance: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInp}
+                  value={bg.remarks}
+                  onChange={(e) => updateBg(i, { remarks: e.target.value })}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Bill identifiers (Contractor Bill ref / Payment Cert No / Dates) */}
+      <table className="w-full border-collapse border border-black border-t-0">
+        <tbody>
+          {config.billIdentifiers.map((f, i) => (
+            <tr key={f.id}>
+              <td className={`${tdBase} w-[40%]`}>
+                <input
+                  className={cellInp}
+                  value={f.label}
+                  onChange={(e) => updateIdent(i, { label: e.target.value })}
+                />
+              </td>
+              <td className={`${tdBase} text-center`}>
+                <input
+                  className={cellInpCenter}
+                  value={f.value}
+                  onChange={(e) => updateIdent(i, { value: e.target.value })}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Bill computation table */}
+      <table className="w-full border-collapse border border-black border-t-0 mt-3">
+        <thead>
+          <tr className="bg-gray-50">
+            <th className={`${tdBase} w-[3%] font-semibold`}></th>
+            <th className={`${tdBase} text-left font-semibold`}></th>
+            <th className={`${tdBase} w-[5%] text-center font-semibold`}></th>
+            <th className={`${tdBase} w-[12%] text-center font-semibold`}>
+              Previous Bill
+            </th>
+            <th className={`${tdBase} w-[12%] text-center font-semibold`}>
+              Current Bill
+            </th>
+            <th className={`${tdBase} w-[14%] text-center font-semibold`}>
+              Cummulative Bill
+            </th>
+            <th className={`${tdBase} w-[12%] text-center font-semibold`}>
+              Remarks
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {config.billLines.map((r, i) => (
+            <tr key={r.id}>
+              <td className={`${tdBase} text-center font-semibold`}>
+                <input
+                  className={cellInpCenter}
+                  value={r.code}
+                  onChange={(e) => updateBill(i, { code: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInp}
+                  value={r.label}
+                  onChange={(e) => updateBill(i, { label: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpCenter}
+                  value={r.pct}
+                  onChange={(e) => updateBill(i, { pct: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpRight}
+                  value={r.previous}
+                  onChange={(e) => updateBill(i, { previous: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpRight}
+                  value={r.current}
+                  onChange={(e) => updateBill(i, { current: e.target.value })}
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInpRight}
+                  value={r.cumulative}
+                  onChange={(e) =>
+                    updateBill(i, { cumulative: e.target.value })
+                  }
+                />
+              </td>
+              <td className={tdBase}>
+                <input
+                  className={cellInp}
+                  value={r.remarks}
+                  onChange={(e) => updateBill(i, { remarks: e.target.value })}
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Amount in words */}
+      <div className="border border-black border-t-0 px-2 py-1 flex items-center gap-2">
+        <span className="font-semibold whitespace-nowrap">
+          This Bill Amount In Words :-
+        </span>
+        <input
+          className="flex-1 bg-transparent outline-none focus:bg-yellow-50 px-1 italic"
+          value={config.amountInWords}
+          onChange={(e) =>
+            setConfig({ ...config, amountInWords: e.target.value })
+          }
+        />
+      </div>
+
+      {/* Note */}
+      <div className="mt-3 px-2 py-1">
+        <div className="font-semibold mb-1">Note:</div>
+        <textarea
+          className="w-full bg-transparent outline-none focus:bg-yellow-50 px-1 text-[11px] resize-y min-h-[44px]"
+          value={config.noteText}
+          onChange={(e) => setConfig({ ...config, noteText: e.target.value })}
+        />
+      </div>
+
+      {/* Signatures */}
+      <div className="mt-6 grid grid-cols-2 gap-x-12 gap-y-10">
+        {config.signatures.map((s, i) => (
+          <div key={s.id} className="flex flex-col gap-1">
+            <div className="border-b border-black h-12" />
+            <input
+              className="bg-transparent outline-none focus:bg-yellow-50 px-1 text-[11px]"
+              value={s.label}
+              onChange={(e) => updateSig(i, { label: e.target.value })}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function PaymentCertTemplateMaster() {
@@ -1099,38 +1393,6 @@ export function PaymentCertTemplateMaster() {
     );
   }
 
-  const cellInp =
-    "w-full bg-transparent outline-none focus:bg-yellow-50 px-1 py-0.5 text-[11px]";
-  const cellInpRight = `${cellInp} text-right`;
-  const cellInpCenter = `${cellInp} text-center`;
-  const tdBase = "border border-black px-1 py-1 align-top";
-
-  function updateHeaderInfo(i: number, patch: Partial<PCInfoRow>) {
-    const next = [...config.headerInfo];
-    next[i] = { ...next[i], ...patch };
-    setConfig({ ...config, headerInfo: next });
-  }
-  function updateBg(i: number, patch: Partial<PCBgRow>) {
-    const next = [...config.bankGuarantees];
-    next[i] = { ...next[i], ...patch };
-    setConfig({ ...config, bankGuarantees: next });
-  }
-  function updateIdent(i: number, patch: Partial<PCInfoRow>) {
-    const next = [...config.billIdentifiers];
-    next[i] = { ...next[i], ...patch };
-    setConfig({ ...config, billIdentifiers: next });
-  }
-  function updateBill(i: number, patch: Partial<PCBillLine>) {
-    const next = [...config.billLines];
-    next[i] = { ...next[i], ...patch };
-    setConfig({ ...config, billLines: next });
-  }
-  function updateSig(i: number, patch: Partial<PCSignature>) {
-    const next = [...config.signatures];
-    next[i] = { ...next[i], ...patch };
-    setConfig({ ...config, signatures: next });
-  }
-
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
@@ -1163,282 +1425,7 @@ export function PaymentCertTemplateMaster() {
         </div>
       </div>
 
-      <div className="bg-white text-black border border-black mx-auto max-w-[1024px] p-4 text-[11px] leading-tight font-sans">
-        <div className="text-right text-[11px] font-semibold mb-1">
-          <input
-            className="text-right bg-transparent outline-none focus:bg-yellow-50 px-1 font-semibold"
-            value={config.title}
-            onChange={(e) => setConfig({ ...config, title: e.target.value })}
-            style={{ width: "100%" }}
-          />
-        </div>
-
-        {/* Top header info — label + value */}
-        <table className="w-full border-collapse border border-black">
-          <tbody>
-            {config.headerInfo.map((f, i) => (
-              <tr key={f.id}>
-                <td className={`${tdBase} w-[40%]`}>
-                  <input
-                    className={cellInp}
-                    value={f.label}
-                    onChange={(e) =>
-                      updateHeaderInfo(i, { label: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInp}
-                    value={f.value}
-                    onChange={(e) =>
-                      updateHeaderInfo(i, { value: e.target.value })
-                    }
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {/* Bank Guarantees sub-table */}
-        <table className="w-full border-collapse border border-black border-t-0">
-          <thead>
-            <tr className="bg-gray-50">
-              <th className={`${tdBase} w-[28%] text-left font-normal`}>
-                <input
-                  className={cellInp}
-                  value={config.bgSectionLabel}
-                  onChange={(e) =>
-                    setConfig({ ...config, bgSectionLabel: e.target.value })
-                  }
-                />
-              </th>
-              <th className={`${tdBase} text-center font-semibold`}>
-                Reference
-              </th>
-              <th className={`${tdBase} text-center font-semibold`}>Paid</th>
-              <th className={`${tdBase} text-center font-semibold`}>
-                Recovered
-              </th>
-              <th className={`${tdBase} text-center font-semibold`}>
-                Balance to be Recovered
-              </th>
-              <th className={`${tdBase} text-center font-semibold`}>Remarks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {config.bankGuarantees.map((bg, i) => (
-              <tr key={bg.id}>
-                <td className={`${tdBase} pl-4`}>
-                  <input
-                    className={cellInp}
-                    value={bg.label}
-                    onChange={(e) => updateBg(i, { label: e.target.value })}
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpCenter}
-                    value={bg.reference}
-                    onChange={(e) =>
-                      updateBg(i, { reference: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpRight}
-                    value={bg.paid}
-                    onChange={(e) => updateBg(i, { paid: e.target.value })}
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpRight}
-                    value={bg.recovered}
-                    onChange={(e) =>
-                      updateBg(i, { recovered: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpRight}
-                    value={bg.balance}
-                    onChange={(e) => updateBg(i, { balance: e.target.value })}
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInp}
-                    value={bg.remarks}
-                    onChange={(e) => updateBg(i, { remarks: e.target.value })}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {/* Bill identifiers (Contractor Bill ref / Payment Cert No / Dates) */}
-        <table className="w-full border-collapse border border-black border-t-0">
-          <tbody>
-            {config.billIdentifiers.map((f, i) => (
-              <tr key={f.id}>
-                <td className={`${tdBase} w-[40%]`}>
-                  <input
-                    className={cellInp}
-                    value={f.label}
-                    onChange={(e) =>
-                      updateIdent(i, { label: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={`${tdBase} text-center`}>
-                  <input
-                    className={cellInpCenter}
-                    value={f.value}
-                    onChange={(e) =>
-                      updateIdent(i, { value: e.target.value })
-                    }
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {/* Bill computation table */}
-        <table className="w-full border-collapse border border-black border-t-0 mt-3">
-          <thead>
-            <tr className="bg-gray-50">
-              <th className={`${tdBase} w-[3%] font-semibold`}></th>
-              <th className={`${tdBase} text-left font-semibold`}></th>
-              <th className={`${tdBase} w-[5%] text-center font-semibold`}></th>
-              <th className={`${tdBase} w-[12%] text-center font-semibold`}>
-                Previous Bill
-              </th>
-              <th className={`${tdBase} w-[12%] text-center font-semibold`}>
-                Current Bill
-              </th>
-              <th className={`${tdBase} w-[14%] text-center font-semibold`}>
-                Cummulative Bill
-              </th>
-              <th className={`${tdBase} w-[12%] text-center font-semibold`}>
-                Remarks
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {config.billLines.map((r, i) => (
-              <tr key={r.id}>
-                <td className={`${tdBase} text-center font-semibold`}>
-                  <input
-                    className={cellInpCenter}
-                    value={r.code}
-                    onChange={(e) =>
-                      updateBill(i, { code: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInp}
-                    value={r.label}
-                    onChange={(e) =>
-                      updateBill(i, { label: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpCenter}
-                    value={r.pct}
-                    onChange={(e) => updateBill(i, { pct: e.target.value })}
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpRight}
-                    value={r.previous}
-                    onChange={(e) =>
-                      updateBill(i, { previous: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpRight}
-                    value={r.current}
-                    onChange={(e) =>
-                      updateBill(i, { current: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInpRight}
-                    value={r.cumulative}
-                    onChange={(e) =>
-                      updateBill(i, { cumulative: e.target.value })
-                    }
-                  />
-                </td>
-                <td className={tdBase}>
-                  <input
-                    className={cellInp}
-                    value={r.remarks}
-                    onChange={(e) =>
-                      updateBill(i, { remarks: e.target.value })
-                    }
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        {/* Amount in words */}
-        <div className="border border-black border-t-0 px-2 py-1 flex items-center gap-2">
-          <span className="font-semibold whitespace-nowrap">
-            This Bill Amount In Words :-
-          </span>
-          <input
-            className="flex-1 bg-transparent outline-none focus:bg-yellow-50 px-1 italic"
-            value={config.amountInWords}
-            onChange={(e) =>
-              setConfig({ ...config, amountInWords: e.target.value })
-            }
-          />
-        </div>
-
-        {/* Note */}
-        <div className="mt-3 px-2 py-1">
-          <div className="font-semibold mb-1">Note:</div>
-          <textarea
-            className="w-full bg-transparent outline-none focus:bg-yellow-50 px-1 text-[11px] resize-y min-h-[44px]"
-            value={config.noteText}
-            onChange={(e) =>
-              setConfig({ ...config, noteText: e.target.value })
-            }
-          />
-        </div>
-
-        {/* Signatures */}
-        <div className="mt-6 grid grid-cols-2 gap-x-12 gap-y-10">
-          {config.signatures.map((s, i) => (
-            <div key={s.id} className="flex flex-col gap-1">
-              <div className="border-b border-black h-12" />
-              <input
-                className="bg-transparent outline-none focus:bg-yellow-50 px-1 text-[11px]"
-                value={s.label}
-                onChange={(e) => updateSig(i, { label: e.target.value })}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
+      <PaymentCertEditor value={config} onChange={setConfig} />
     </div>
   );
 }
@@ -1455,7 +1442,7 @@ type ContractorBill = {
   notes: string;
   status?: string;
   payload?: {
-    paymentCert?: { notes?: string };
+    paymentCert?: { notes?: string; config?: string };
     bill?: BillData;
     measurements?: MeasurementsData;
     workOrder?: { notes?: string };
@@ -1566,6 +1553,9 @@ function ContractorBillEntries() {
     () => makeEmptyMeasurements(),
   );
   const [paymentCertNotes, setPaymentCertNotes] = useState("");
+  const [paymentCertConfig, setPaymentCertConfig] = useState<PCConfig>(() =>
+    JSON.parse(JSON.stringify(DEFAULT_PC_CONFIG)),
+  );
   const [workOrderNotes, setWorkOrderNotes] = useState("");
 
   function resetNewBill() {
@@ -1581,6 +1571,7 @@ function ContractorBillEntries() {
     setBillData(makeEmptyBillData());
     setMeasurementsData(makeEmptyMeasurements());
     setPaymentCertNotes("");
+    setPaymentCertConfig(JSON.parse(JSON.stringify(DEFAULT_PC_CONFIG)));
     setWorkOrderNotes("");
     setEditingBillId(null);
   }
@@ -1608,6 +1599,16 @@ function ContractorBillEntries() {
       p.measurements ? { ...makeEmptyMeasurements(), ...p.measurements } : makeEmptyMeasurements(),
     );
     setPaymentCertNotes(p.paymentCert?.notes ?? "");
+    let pcCfg: PCConfig = JSON.parse(JSON.stringify(DEFAULT_PC_CONFIG));
+    if (p.paymentCert?.config) {
+      try {
+        const parsed = JSON.parse(p.paymentCert.config) as PCConfig;
+        pcCfg = { ...pcCfg, ...parsed };
+      } catch {
+        /* keep default */
+      }
+    }
+    setPaymentCertConfig(pcCfg);
     setWorkOrderNotes(p.workOrder?.notes ?? "");
   }
 
@@ -1716,7 +1717,10 @@ function ContractorBillEntries() {
       status,
       payload: {
         meta: { unit: draft.unit },
-        paymentCert: { notes: paymentCertNotes },
+        paymentCert: {
+          notes: paymentCertNotes,
+          config: JSON.stringify(paymentCertConfig),
+        },
         bill: billData,
         measurements: measurementsData,
         workOrder: { notes: workOrderNotes },
@@ -2164,16 +2168,33 @@ function ContractorBillEntries() {
                     </button>
                   </div>
                   {error && <p className="text-xs text-red-600">{error}</p>}
+                  <div className="flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPaymentCertConfig(
+                          JSON.parse(JSON.stringify(DEFAULT_PC_CONFIG)),
+                        )
+                      }
+                      className="text-xs px-3 py-1 rounded-md border border-border bg-background hover:bg-muted"
+                    >
+                      Reset to sample
+                    </button>
+                  </div>
+                  <PaymentCertEditor
+                    value={paymentCertConfig}
+                    onChange={setPaymentCertConfig}
+                  />
                   <label className="flex flex-col gap-1">
                     <span className="text-[11px] uppercase tracking-wider text-muted-foreground">
-                      Notes
+                      Internal Notes
                     </span>
                     <textarea
-                      rows={10}
+                      rows={4}
                       value={paymentCertNotes}
                       onChange={(e) => setPaymentCertNotes(e.target.value)}
                       className="w-full px-3 py-2 rounded border border-border bg-background text-sm resize-y"
-                      placeholder="Payment certificate notes…"
+                      placeholder="Internal notes (not printed on the certificate)…"
                     />
                   </label>
                 </div>
