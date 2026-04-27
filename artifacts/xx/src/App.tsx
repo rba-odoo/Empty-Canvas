@@ -1280,7 +1280,7 @@ function App() {
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeShort, setNewTypeShort] = useState("");
   const [estimationMasterTab, setEstimationMasterTab] = useState<
-    "type" | "laminate" | "shutter"
+    "type" | "laminate" | "shutter" | "drawer"
   >("type");
 
   type ShutterType = { id: string; name: string; code: string };
@@ -1302,6 +1302,27 @@ function App() {
   }
   function removeShutterType(id: string) {
     setShutterTypes((prev) => prev.filter((s) => s.id !== id));
+  }
+
+  type DrawerType = { id: string; name: string; code: string };
+  const [drawerTypes, setDrawerTypes] = useState<DrawerType[]>([]);
+  const [newDrawerName, setNewDrawerName] = useState("");
+  const [newDrawerCode, setNewDrawerCode] = useState("");
+  function addDrawerType() {
+    const code = newDrawerCode.trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(code)) return;
+    const id = `dt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setDrawerTypes((prev) => [...prev, { id, name: newDrawerName.trim(), code }]);
+    setNewDrawerName("");
+    setNewDrawerCode("");
+  }
+  function updateDrawerType(id: string, patch: Partial<DrawerType>) {
+    setDrawerTypes((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+    );
+  }
+  function removeDrawerType(id: string) {
+    setDrawerTypes((prev) => prev.filter((d) => d.id !== id));
   }
 
   type LaminateCategory = "external" | "internal";
@@ -2247,12 +2268,25 @@ function App() {
         >
           Shutter Types
         </button>
+        <button
+          type="button"
+          onClick={() => setEstimationMasterTab("drawer")}
+          className={`text-xs px-3 py-1.5 rounded-md border ${
+            estimationMasterTab === "drawer"
+              ? "border-foreground bg-foreground text-background"
+              : "border-border hover:bg-muted"
+          }`}
+        >
+          Drawer Types
+        </button>
       </div>
       {estimationMasterTab === "laminate"
         ? LaminateTypesPanelInner()
         : estimationMasterTab === "shutter"
           ? ShutterTypesPanelInner()
-          : TypePanelInner()}
+          : estimationMasterTab === "drawer"
+            ? DrawerTypesPanelInner()
+            : TypePanelInner()}
     </>
   );
 
@@ -2579,6 +2613,98 @@ function App() {
                 <button
                   type="button"
                   onClick={() => removeShutterType(s.id)}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  }
+
+  function DrawerTypesPanelInner() {
+    return (
+      <>
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-3">
+          Drawer Types
+        </div>
+        <div className="flex flex-col gap-2 mb-4 rounded-md border border-border bg-card p-3">
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newDrawerName}
+              onChange={(e) => setNewDrawerName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addDrawerType();
+              }}
+              placeholder="Drawer name (optional)"
+              className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+            />
+            <input
+              type="text"
+              value={newDrawerCode}
+              onChange={(e) =>
+                setNewDrawerCode(e.target.value.slice(0, 2).toUpperCase())
+              }
+              onKeyDown={(e) => {
+                if (e.key === "Enter") addDrawerType();
+              }}
+              maxLength={2}
+              placeholder="DR"
+              className="w-16 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+            />
+            <button
+              type="button"
+              onClick={addDrawerType}
+              disabled={!/^[A-Za-z]{2}$/.test(newDrawerCode.trim())}
+              className="text-xs px-3 py-1.5 rounded-md border border-border hover:bg-muted shrink-0 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            >
+              Add
+            </button>
+          </div>
+          {!/^[A-Za-z]{2}$/.test(newDrawerCode.trim()) && (
+            <p className="text-[11px] text-destructive">
+              Code is mandatory and must be exactly 2 letters.
+            </p>
+          )}
+        </div>
+        {drawerTypes.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            No drawer types yet. Add one above.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {drawerTypes.map((d) => (
+              <li
+                key={d.id}
+                className="flex items-center gap-2 rounded-md border border-border bg-card p-3"
+              >
+                <input
+                  type="text"
+                  value={d.name}
+                  onChange={(e) =>
+                    updateDrawerType(d.id, { name: e.target.value })
+                  }
+                  placeholder="Drawer name (optional)"
+                  className="flex-1 min-w-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring"
+                />
+                <input
+                  type="text"
+                  value={d.code}
+                  onChange={(e) =>
+                    updateDrawerType(d.id, {
+                      code: e.target.value.slice(0, 2).toUpperCase(),
+                    })
+                  }
+                  maxLength={2}
+                  className="w-16 shrink-0 px-2 py-1 text-sm rounded border border-border bg-background focus:outline-none focus:ring-1 focus:ring-ring uppercase tracking-wider text-center"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeDrawerType(d.id)}
                   className="text-xs text-muted-foreground hover:text-foreground"
                 >
                   Remove
