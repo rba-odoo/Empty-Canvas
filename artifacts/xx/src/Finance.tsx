@@ -733,7 +733,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     { id: "h4", label: "Entity", value: "Shanti Kunj Infrastructure LLP" },
     { id: "h5", label: "Wo reference No", value: "" },
     { id: "h6", label: "Wo Amendment Number", value: "" },
-    { id: "h7", label: "Contract Commencement Date", value: "4" },
+    { id: "h7", label: "Contract Commencement Date", value: "" },
     { id: "h8", label: "Contract Agreement Date", value: "" },
     { id: "h9", label: "Contract Scheduled Completion Date", value: "" },
     {
