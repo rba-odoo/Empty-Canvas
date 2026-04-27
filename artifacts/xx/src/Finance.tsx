@@ -1665,7 +1665,7 @@ function ContractorBillEntries() {
   useEffect(() => {
     if (!newBillFor) return;
     const proj = projects.find((p) => p.id === newBillFor);
-    let projectValue: string | null = null;
+    let projectValue = "";
     if (proj) {
       const code = buildProjectCode(
         proj,
@@ -1678,23 +1678,20 @@ function ContractorBillEntries() {
       projectValue = [code, fullName].filter((s) => s.length > 0).join(" ");
     }
     const contractor = contractors.find((c) => c.id === draft.contractorId);
-    const contractorValue = contractor?.name ?? null;
-    const entityValue = billData.billTo.name?.trim()
-      ? billData.billTo.name.trim()
-      : null;
-    const claimDateValue = billData.header.invoiceDate?.trim()
-      ? billData.header.invoiceDate.trim()
-      : null;
+    const contractorValue = contractor?.name ?? "";
+    const entityValue = billData.billTo.name?.trim() ?? "";
+    const claimDateValue = billData.header.invoiceDate?.trim() ?? "";
 
-    // Compute Payment Certificate Number = <projectCode>-<ADV|RA><nn>.
+    // Payment Certificate Number = <projectCode>-<ADV|RA><nn>.
     // ADV when bill type = Advance; RA otherwise. Sequence per project +
-    // per kind, counting existing bills (excluding the one being edited).
+    // per contractor + per kind. Empty until project, contractor, and bill
+    // type are all selected.
     const classifyKind = (billTypeId: string): "ADV" | "RA" | null => {
       const t = billTypes.find((x) => x.id === billTypeId);
       if (!t) return null;
       return t.name.trim().toLowerCase() === "advance" ? "ADV" : "RA";
     };
-    let pcNumber: string | null = null;
+    let pcNumber = "";
     const projCode = proj
       ? buildProjectCode(
           proj,
@@ -1716,40 +1713,19 @@ function ContractorBillEntries() {
       pcNumber = `${projCode}-${kind}${String(seq).padStart(2, "0")}`;
     }
 
-    if (
-      projectValue == null &&
-      contractorValue == null &&
-      entityValue == null &&
-      pcNumber == null &&
-      claimDateValue == null
-    ) {
-      return;
-    }
     setPaymentCertConfig((prev) => {
       let changed = false;
       const headerInfo = prev.headerInfo.map((row) => {
         const lbl = row.label.trim().toLowerCase();
-        if (
-          projectValue != null &&
-          lbl === "name of the project" &&
-          row.value !== projectValue
-        ) {
+        if (lbl === "name of the project" && row.value !== projectValue) {
           changed = true;
           return { ...row, value: projectValue };
         }
-        if (
-          contractorValue != null &&
-          lbl === "name of the contractor" &&
-          row.value !== contractorValue
-        ) {
+        if (lbl === "name of the contractor" && row.value !== contractorValue) {
           changed = true;
           return { ...row, value: contractorValue };
         }
-        if (
-          entityValue != null &&
-          lbl === "entity" &&
-          row.value !== entityValue
-        ) {
+        if (lbl === "entity" && row.value !== entityValue) {
           changed = true;
           return { ...row, value: entityValue };
         }
@@ -1757,19 +1733,11 @@ function ContractorBillEntries() {
       });
       const billIdentifiers = prev.billIdentifiers.map((row) => {
         const lbl = row.label.trim().toLowerCase();
-        if (
-          pcNumber != null &&
-          lbl === "payment certificate number" &&
-          row.value !== pcNumber
-        ) {
+        if (lbl === "payment certificate number" && row.value !== pcNumber) {
           changed = true;
           return { ...row, value: pcNumber };
         }
-        if (
-          claimDateValue != null &&
-          lbl === "date of claim" &&
-          row.value !== claimDateValue
-        ) {
+        if (lbl === "date of claim" && row.value !== claimDateValue) {
           changed = true;
           return { ...row, value: claimDateValue };
         }
