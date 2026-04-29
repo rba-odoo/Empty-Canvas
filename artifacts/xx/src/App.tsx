@@ -628,7 +628,12 @@ type Screen = "design" | "masters";
 
 type ModuleKey = "qs" | "mobileApp" | "finance" | "pm" | "store";
 
-type ModuleTab = { key: string; label: string; subtabs?: { key: string; label: string }[] };
+type ModuleSubtab = {
+  key: string;
+  label: string;
+  subtabs?: { key: string; label: string }[];
+};
+type ModuleTab = { key: string; label: string; subtabs?: ModuleSubtab[] };
 
 type ModuleDef = { key: ModuleKey; label: string; tabs: ModuleTab[] };
 
@@ -651,7 +656,17 @@ const MODULES: ModuleDef[] = [
           { key: "contractorList", label: "Contractor List" },
           { key: "activities", label: "Activity" },
           { key: "contractorBillTypes", label: "Bill Types" },
-          { key: "contractorBill", label: "Contractor bill format" },
+          {
+            key: "contractorBill",
+            label: "Contractor bill format",
+            subtabs: [
+              { key: "cbf.serviceForm", label: "Service Form" },
+              { key: "cbf.paymentCert", label: "Payment Certificate" },
+              { key: "cbf.bill", label: "Bill" },
+              { key: "cbf.measurements", label: "Measurement Sheet" },
+              { key: "cbf.workOrder", label: "Work Order" },
+            ],
+          },
           { key: "contractorWorkOrder", label: "Work Order" },
           { key: "contractorGst", label: "GST" },
           { key: "companies", label: "Entities" },
@@ -841,6 +856,7 @@ function App() {
   const [sidebarsCollapsed, setSidebarsCollapsed] = useState(false);
   const [activeTab1, setActiveTab1] = useState<string | null>(null);
   const [activeTab2, setActiveTab2] = useState<string | null>(null);
+  const [activeTab3, setActiveTab3] = useState<string | null>(null);
   const [shapes, setShapes] = useState<PlacedShape[]>([]);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
@@ -1901,6 +1917,8 @@ function App() {
     visibleModules.find((m) => m.key === activeModule) ?? null;
   const activeTab1Def =
     activeModuleDef?.tabs.find((t) => t.key === activeTab1) ?? null;
+  const activeTab2Def =
+    activeTab1Def?.subtabs?.find((s) => s.key === activeTab2) ?? null;
 
   const typesPanel = (
     <>
@@ -3306,6 +3324,7 @@ function App() {
                 setActiveModule(m.key);
                 setActiveTab1(null);
                 setActiveTab2(null);
+                setActiveTab3(null);
               }}
               className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
                 activeModule === m.key
@@ -3322,6 +3341,7 @@ function App() {
               setActiveModule(null);
               setActiveTab1(null);
               setActiveTab2(null);
+              setActiveTab3(null);
             }}
             className={`w-full text-left text-[11px] px-2 py-1.5 mt-3 rounded-md border transition-colors ${
               activeModule === null
@@ -3353,6 +3373,7 @@ function App() {
                   onClick={() => {
                     setActiveTab1(t.key);
                     setActiveTab2(null);
+                    setActiveTab3(null);
                   }}
                   className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
                     activeTab1 === t.key
@@ -3381,9 +3402,37 @@ function App() {
               <button
                 key={s.key}
                 type="button"
-                onClick={() => setActiveTab2(s.key)}
+                onClick={() => {
+                  setActiveTab2(s.key);
+                  setActiveTab3(null);
+                }}
                 className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
                   activeTab2 === s.key
+                    ? "border-foreground bg-foreground text-background"
+                    : "border-border hover:bg-muted"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+
+      {/* Tabs column 3 */}
+      {activeModuleDef && activeTab2Def && (activeTab2Def.subtabs ?? []).length > 0 && (
+        <aside className="w-48 shrink-0 border-r border-border flex flex-col">
+          <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+            Tab3
+          </div>
+          <div className="flex-1 overflow-y-auto p-2 space-y-1">
+            {activeTab2Def.subtabs!.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => setActiveTab3(s.key)}
+                className={`w-full text-left text-xs px-2 py-1.5 rounded-md border transition-colors ${
+                  activeTab3 === s.key
                     ? "border-foreground bg-foreground text-background"
                     : "border-border hover:bg-muted"
                 }`}
@@ -3420,7 +3469,12 @@ function App() {
               {activeTab2 === "contractorBillTypes" && <ContractorBillTypesMaster />}
               {activeTab2 === "contractorBill" && (
                 <div className="text-xs text-muted-foreground">
-                  Bill master — coming soon.
+                  {activeTab3 === "cbf.serviceForm" && "Service Form format — coming soon."}
+                  {activeTab3 === "cbf.paymentCert" && "Payment Certificate format — coming soon."}
+                  {activeTab3 === "cbf.bill" && "Bill format — coming soon."}
+                  {activeTab3 === "cbf.measurements" && "Measurement Sheet format — coming soon."}
+                  {activeTab3 === "cbf.workOrder" && "Work Order format — coming soon."}
+                  {activeTab3 === null && "Select a format from the left."}
                 </div>
               )}
               {activeTab2 === "contractorWorkOrder" && (
