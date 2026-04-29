@@ -803,7 +803,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r2",
-      code: "ii",
+      code: "B",
       label: "",
       pct: "",
       previous: "",
@@ -813,7 +813,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r3",
-      code: "",
+      code: "C",
       label: "TOTAL OF (A)",
       pct: "",
       previous: "-",
@@ -823,7 +823,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r4",
-      code: "B",
+      code: "D",
       label: "Discount Offered as agreed ( C x_____)",
       pct: "",
       previous: "",
@@ -833,7 +833,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r5",
-      code: "C",
+      code: "E",
       label: "Gross Amount Certified for this Bill (A -B)",
       pct: "",
       previous: "-",
@@ -843,7 +843,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r6",
-      code: "D",
+      code: "F",
       label: "Add Taxes",
       pct: "",
       previous: "",
@@ -853,7 +853,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r7",
-      code: "i",
+      code: "G",
       label: "IGST",
       pct: "0%",
       previous: "-",
@@ -863,7 +863,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r8",
-      code: "ii",
+      code: "H",
       label: "",
       pct: "0%",
       previous: "-",
@@ -873,7 +873,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r9",
-      code: "",
+      code: "I",
       label: "Sub Total D",
       pct: "",
       previous: "-",
@@ -883,7 +883,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r10",
-      code: "",
+      code: "J",
       label: "Sub Total E    (C+D)",
       pct: "",
       previous: "-",
@@ -893,7 +893,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r11",
-      code: "F",
+      code: "K",
       label: "Recoveries",
       pct: "",
       previous: "",
@@ -903,7 +903,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r12",
-      code: "1",
+      code: "L",
       label: "Mobilization Advance as per Clause",
       pct: "",
       previous: "-",
@@ -913,7 +913,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r13",
-      code: "2",
+      code: "M",
       label: "Retention amount For Gross Amount",
       pct: "5%",
       previous: "-",
@@ -923,7 +923,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r14",
-      code: "3",
+      code: "N",
       label: "Weekly Advance from site",
       pct: "",
       previous: "-",
@@ -933,7 +933,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r15",
-      code: "4",
+      code: "O",
       label: "Debit Register",
       pct: "",
       previous: "-",
@@ -943,7 +943,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r16",
-      code: "5",
+      code: "P",
       label: "Any other advances",
       pct: "",
       previous: "-",
@@ -953,7 +953,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r17",
-      code: "6",
+      code: "Q",
       label: "Recovery for power charges",
       pct: "",
       previous: "-",
@@ -963,7 +963,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r18",
-      code: "7",
+      code: "R",
       label: "Recovery of De watering pumps",
       pct: "",
       previous: "-",
@@ -973,7 +973,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r19",
-      code: "8",
+      code: "S",
       label: "TDS on (E) For Gross Amount.",
       pct: "2%",
       previous: "-",
@@ -983,7 +983,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r20",
-      code: "9",
+      code: "T",
       label: "WCT",
       pct: "",
       previous: "-",
@@ -993,7 +993,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r21",
-      code: "",
+      code: "U",
       label: "Sub Total F",
       pct: "",
       previous: "-",
@@ -1003,7 +1003,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r22",
-      code: "G",
+      code: "V",
       label: "Payable Amount      (C+D-E)",
       pct: "",
       previous: "-",
@@ -1013,7 +1013,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r23",
-      code: "H",
+      code: "W",
       label: "Paid Amount",
       pct: "",
       previous: "-",
@@ -1023,7 +1023,7 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     },
     {
       id: "r24",
-      code: "",
+      code: "X",
       label: "NET AMOUNT CERTIFIED (G -H)",
       pct: "",
       previous: "-",
