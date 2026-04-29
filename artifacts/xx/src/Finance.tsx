@@ -1683,37 +1683,113 @@ function ContractorBillEntries() {
     draft.activityName,
   ]);
 
-  // Auto-link Row A ("Gross Value of Work done Certified (A)") cumulative
-  // cell on the Payment Certificate to the bill's Total Amount before Tax.
+  // Auto-link the bill's totals into the Payment Certificate:
+  //   • Row A ("Gross Value of Work done Certified") cumulative ← Total Amount
+  //     before Tax of the bill.
+  //   • Row D.i / D.ii (the two tax sub-rows) ← driven by the bill's GST mode
+  //     (inter-state → IGST only; intra-state → CGST + SGST), with the % and
+  //     amount taken from the bill items.
   useEffect(() => {
     if (!newBillFor) return;
-    const totalBeforeTax = billData.items.reduce((s, it) => {
+    const fmt = (n: number) =>
+      n > 0
+        ? n.toLocaleString("en-IN", { maximumFractionDigits: 2 })
+        : "";
+    const fmtPct = (p: number) => (p > 0 ? `${p}%` : "");
+
+    let totalTaxable = 0;
+    let cgstAmount = 0;
+    let sgstAmount = 0;
+    for (const it of billData.items) {
       const qty = parseFloat(it.qty) || 0;
       const rate = parseFloat(it.rate) || 0;
-      return s + qty * rate;
-    }, 0);
-    const formatted =
-      totalBeforeTax > 0
-        ? totalBeforeTax.toLocaleString("en-IN", {
-            maximumFractionDigits: 2,
-          })
-        : "";
+      const taxable = qty * rate;
+      const cgstPct = parseFloat(it.cgstPct) || 0;
+      const sgstPct = parseFloat(it.sgstPct) || 0;
+      totalTaxable += taxable;
+      cgstAmount += (taxable * cgstPct) / 100;
+      sgstAmount += (taxable * sgstPct) / 100;
+    }
+    const igstAmount = cgstAmount + sgstAmount;
+
+    // Display % from the first priced item (typical bills use a uniform rate).
+    const firstPriced = billData.items.find(
+      (it) => (parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0) > 0,
+    );
+    const displayCgstPct = parseFloat(firstPriced?.cgstPct ?? "") || 0;
+    const displaySgstPct = parseFloat(firstPriced?.sgstPct ?? "") || 0;
+    const displayIgstPct = displayCgstPct + displaySgstPct;
+
+    // Inter-state when the contractor's state differs from the Bill-to entity
+    // state. Falls back to intra-state (CGST + SGST) when either is unknown.
+    const contractor = contractors.find((c) => c.id === draft.contractorId);
+    const cs = (contractor?.state || "").trim().toLowerCase();
+    const es = (billData.billTo.state || "").trim().toLowerCase();
+    const interState = !!cs && !!es && cs !== es;
+
+    type TaxRow = { label: string; pct: string; cumulative: string };
+    const r7Target: TaxRow = interState
+      ? {
+          label: "IGST",
+          pct: fmtPct(displayIgstPct),
+          cumulative: fmt(igstAmount),
+        }
+      : {
+          label: "CGST",
+          pct: fmtPct(displayCgstPct),
+          cumulative: fmt(cgstAmount),
+        };
+    const r8Target: TaxRow = interState
+      ? { label: "", pct: "", cumulative: "" }
+      : {
+          label: "SGST",
+          pct: fmtPct(displaySgstPct),
+          cumulative: fmt(sgstAmount),
+        };
+
     setPaymentCertConfig((prev) => {
       let changed = false;
       const billLines = prev.billLines.map((row) => {
         if (
           row.label.trim().toLowerCase() ===
-            "gross value of work done certified (a)" &&
-          row.cumulative !== formatted
+          "gross value of work done certified (a)"
         ) {
-          changed = true;
-          return { ...row, cumulative: formatted };
+          const next = fmt(totalTaxable);
+          if (row.cumulative !== next) {
+            changed = true;
+            return { ...row, cumulative: next };
+          }
+          return row;
         }
+        const apply = (target: TaxRow) => {
+          if (
+            row.label === target.label &&
+            row.pct === target.pct &&
+            row.cumulative === target.cumulative
+          ) {
+            return row;
+          }
+          changed = true;
+          return {
+            ...row,
+            label: target.label,
+            pct: target.pct,
+            cumulative: target.cumulative,
+          };
+        };
+        if (row.id === "r7") return apply(r7Target);
+        if (row.id === "r8") return apply(r8Target);
         return row;
       });
       return changed ? { ...prev, billLines } : prev;
     });
-  }, [newBillFor, billData.items]);
+  }, [
+    newBillFor,
+    billData.items,
+    billData.billTo.state,
+    contractors,
+    draft.contractorId,
+  ]);
 
   function totalFor(projectId: string) {
     return bills
