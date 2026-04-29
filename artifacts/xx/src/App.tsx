@@ -651,7 +651,7 @@ const MODULES: ModuleDef[] = [
           { key: "contractorList", label: "Contractor List" },
           { key: "activities", label: "Activity" },
           { key: "contractorBillTypes", label: "Bill Types" },
-          { key: "contractorBill", label: "Bill" },
+          { key: "contractorBill", label: "Contractor bill format" },
           { key: "contractorWorkOrder", label: "Work Order" },
           { key: "contractorGst", label: "GST" },
           { key: "companies", label: "Entities" },
