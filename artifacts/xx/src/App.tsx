@@ -3338,7 +3338,7 @@ function App() {
       {activeModuleDef && (
         <aside className="w-44 shrink-0 border-r border-border flex flex-col">
           <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-            Tabs
+            Tab1
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-2">
             {activeModuleDef.tabs.length === 0 ? (
@@ -3374,7 +3374,7 @@ function App() {
       {activeModuleDef && activeTab1Def && (activeTab1Def.subtabs ?? []).length > 0 && (
         <aside className="w-44 shrink-0 border-r border-border flex flex-col">
           <div className="px-3 py-3 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
-            Tabs
+            Tab2
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
             {activeTab1Def.subtabs!.map((s) => (
