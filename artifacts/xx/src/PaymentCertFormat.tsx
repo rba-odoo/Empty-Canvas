@@ -82,7 +82,7 @@ const SHEET: Record<number, Record<string, CellInfo>> = {
 
 const LAST_ROW = 76;
 
-const DOUBLE_BOTTOM_ROWS = new Set<number>([13, 18, 27]);
+const DOUBLE_BOTTOM_ROWS = new Set<number>([1, 13, 18, 27]);
 const DOUBLE_TOP_ROWS = new Set<number>([24, 60]);
 
 type EditableCellProps = {
