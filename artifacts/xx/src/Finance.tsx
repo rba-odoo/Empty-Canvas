@@ -2241,7 +2241,7 @@ function ContractorBillEntries() {
                 [
                   ["service", "Service Form"],
                   ["paymentCert", "Payment Certificate"],
-                  ["bill", "Bill"],
+                  ["bill", "Contractor Bill"],
                   ["measurements", "Measurements"],
                   ["workOrder", "Work Order"],
                 ] as [typeof newBillTab, string][]
