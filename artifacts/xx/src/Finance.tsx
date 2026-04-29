@@ -1342,7 +1342,12 @@ export function PaymentCertEditor({
   );
 }
 
-type ContractorLite = { id: string; name: string; activity: string };
+type ContractorLite = {
+  id: string;
+  name: string;
+  activity: string;
+  state: string;
+};
 type ActivityLite = { id: string; name: string };
 type ContractorBill = {
   id: string;
@@ -1543,6 +1548,7 @@ function ContractorBillEntries() {
             id: String(d.id ?? ""),
             name: String(d.name ?? ""),
             activity: String(d.activity ?? ""),
+            state: String(d.state ?? ""),
           })),
         );
     }
@@ -2305,6 +2311,21 @@ function BillFormTab({
       .catch(() => {});
   }, []);
 
+  // GST split: same state as the Bill-to entity → CGST + SGST; different
+  // state → IGST only. If either side has no state recorded we keep the
+  // CGST + SGST default.
+  const selectedContractor = contractors.find(
+    (c) => c.id === draft.contractorId,
+  );
+  const contractorStateNorm = (selectedContractor?.state || "")
+    .trim()
+    .toLowerCase();
+  const entityStateNorm = (billData.billTo.state || "").trim().toLowerCase();
+  const interState =
+    !!contractorStateNorm &&
+    !!entityStateNorm &&
+    contractorStateNorm !== entityStateNorm;
+
   return (
     <div className="p-6 flex flex-col gap-4">
       <div className="flex flex-wrap gap-4">
@@ -2482,6 +2503,7 @@ function BillFormTab({
         onChange={setBillData}
         measurements={measurements}
         unit={draft.unit}
+        interState={interState}
       />
     </div>
   );
@@ -2652,11 +2674,13 @@ function BillInvoiceForm({
   onChange,
   measurements,
   unit,
+  interState,
 }: {
   value: BillData;
   onChange: (v: BillData) => void;
   measurements: MeasurementsData;
   unit: "meter" | "feet";
+  interState: boolean;
 }) {
   const header = value.header;
   const billTo = value.billTo;
@@ -2726,8 +2750,6 @@ function BillInvoiceForm({
       prev.length === 1 ? [makeInvoiceItem()] : prev.filter((r) => r.id !== id),
     );
   }
-
-  const interState = false;
 
   const calc = items.map((it) => {
     const qty = num(it.qty);
