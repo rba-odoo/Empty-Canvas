@@ -790,20 +790,23 @@ const DEFAULT_PC_CONFIG: PCConfig = {
     { id: "i3", label: "Date of Claim", value: "" },
     { id: "i4", label: "Date of Payment Certificate", value: "" },
   ],
+  // Mirrors the layout of the "PC" sheet in the reference Excel template
+  // (rows 28-39): Gross Value → ii → TOTAL OF (A) → B Discount → C Gross
+  // Amount Certified → D Add Taxes (i / ii) → Sub Total D → Sub Total E.
   billLines: [
     {
-      id: "r1",
+      id: "rA",
       code: "A",
       label: "Gross Value of Work done Certified (A)",
       pct: "",
-      previous: "-",
-      current: "1,87,437",
-      cumulative: "1,87,437",
+      previous: "",
+      current: "",
+      cumulative: "",
       remarks: "",
     },
     {
-      id: "r2",
-      code: "B",
+      id: "rAii",
+      code: "ii",
       label: "",
       pct: "",
       previous: "",
@@ -812,18 +815,18 @@ const DEFAULT_PC_CONFIG: PCConfig = {
       remarks: "",
     },
     {
-      id: "r3",
-      code: "C",
+      id: "rTotalA",
+      code: "",
       label: "TOTAL OF (A)",
       pct: "",
-      previous: "-",
-      current: "1,87,437",
-      cumulative: "1,87,437",
+      previous: "",
+      current: "",
+      cumulative: "",
       remarks: "",
     },
     {
-      id: "r4",
-      code: "D",
+      id: "rB",
+      code: "B",
       label: "Discount Offered as agreed ( C x_____)",
       pct: "",
       previous: "",
@@ -832,18 +835,18 @@ const DEFAULT_PC_CONFIG: PCConfig = {
       remarks: "",
     },
     {
-      id: "r5",
-      code: "E",
+      id: "rC",
+      code: "C",
       label: "Gross Amount Certified for this Bill (A -B)",
       pct: "",
-      previous: "-",
-      current: "1,87,437",
-      cumulative: "1,87,437",
+      previous: "",
+      current: "",
+      cumulative: "",
       remarks: "",
     },
     {
-      id: "r6",
-      code: "F",
+      id: "rD",
+      code: "D",
       label: "Add Taxes",
       pct: "",
       previous: "",
@@ -852,49 +855,29 @@ const DEFAULT_PC_CONFIG: PCConfig = {
       remarks: "",
     },
     {
-      id: "r7",
-      code: "G",
+      id: "rDi",
+      code: "i",
       label: "IGST",
-      pct: "0%",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
+      pct: "9%",
+      previous: "",
+      current: "",
+      cumulative: "",
       remarks: "",
     },
     {
-      id: "r8",
-      code: "H",
+      id: "rDii",
+      code: "ii",
       label: "",
-      pct: "0%",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
+      pct: "9%",
+      previous: "",
+      current: "",
+      cumulative: "",
       remarks: "",
     },
     {
-      id: "r9",
-      code: "I",
-      label: "Sub Total D",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r10",
-      code: "J",
-      label: "Sub Total E    (C+D)",
-      pct: "",
-      previous: "-",
-      current: "1,87,437",
-      cumulative: "1,87,437",
-      remarks: "",
-    },
-    {
-      id: "r11",
-      code: "K",
-      label: "Recoveries",
+      id: "rSubD",
+      code: "",
+      label: "Sub Total  D",
       pct: "",
       previous: "",
       current: "",
@@ -902,133 +885,13 @@ const DEFAULT_PC_CONFIG: PCConfig = {
       remarks: "",
     },
     {
-      id: "r12",
-      code: "L",
-      label: "Mobilization Advance as per Clause",
+      id: "rSubE",
+      code: "",
+      label: "Sub Total  E    (C+D)",
       pct: "",
-      previous: "-",
+      previous: "",
       current: "",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r13",
-      code: "M",
-      label: "Retention amount For Gross Amount",
-      pct: "5%",
-      previous: "-",
-      current: "9,372",
-      cumulative: "9,372",
-      remarks: "",
-    },
-    {
-      id: "r14",
-      code: "N",
-      label: "Weekly Advance from site",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r15",
-      code: "O",
-      label: "Debit Register",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r16",
-      code: "P",
-      label: "Any other advances",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r17",
-      code: "Q",
-      label: "Recovery for power charges",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r18",
-      code: "R",
-      label: "Recovery of De watering pumps",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r19",
-      code: "S",
-      label: "TDS on (E) For Gross Amount.",
-      pct: "2%",
-      previous: "-",
-      current: "3,749",
-      cumulative: "3,749",
-      remarks: "",
-    },
-    {
-      id: "r20",
-      code: "T",
-      label: "WCT",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r21",
-      code: "U",
-      label: "Sub Total F",
-      pct: "",
-      previous: "-",
-      current: "13,121",
-      cumulative: "13,121",
-      remarks: "",
-    },
-    {
-      id: "r22",
-      code: "V",
-      label: "Payable Amount      (C+D-E)",
-      pct: "",
-      previous: "-",
-      current: "1,74,316",
-      cumulative: "1,74,316",
-      remarks: "",
-    },
-    {
-      id: "r23",
-      code: "W",
-      label: "Paid Amount",
-      pct: "",
-      previous: "-",
-      current: "-",
-      cumulative: "-",
-      remarks: "",
-    },
-    {
-      id: "r24",
-      code: "X",
-      label: "NET AMOUNT CERTIFIED (G -H)",
-      pct: "",
-      previous: "-",
-      current: "1,74,316",
-      cumulative: "1,74,316",
+      cumulative: "",
       remarks: "",
     },
   ],
@@ -1079,39 +942,6 @@ export function PaymentCertEditor({
     const next = [...config.billLines];
     next[i] = { ...next[i], ...patch };
     setConfig({ ...config, billLines: next });
-  }
-  // Rows L–T (r12 through r20) are deductions / recoveries: their numeric
-  // entries (Previous, Current, Cumulative) must always display as negative
-  // figures. Normalise on blur so manual entry "5000" becomes "-5,000".
-  const DEDUCTION_ROW_IDS = new Set([
-    "r12",
-    "r13",
-    "r14",
-    "r15",
-    "r16",
-    "r17",
-    "r18",
-    "r19",
-    "r20",
-  ]);
-  function forceNegativeOnDeduction(
-    rowId: string,
-    field: "previous" | "current" | "cumulative",
-    raw: string,
-    i: number,
-  ) {
-    if (!DEDUCTION_ROW_IDS.has(rowId)) return;
-    const trimmed = (raw || "").trim();
-    if (!trimmed) return;
-    const cleaned = trimmed.replace(/,/g, "");
-    const n = parseFloat(cleaned);
-    if (!Number.isFinite(n) || n === 0) return;
-    const negative = -Math.abs(n);
-    const formatted = negative.toLocaleString("en-IN", {
-      maximumFractionDigits: 2,
-    });
-    if (formatted === trimmed) return;
-    updateBill(i, { [field]: formatted } as Partial<PCBillLine>);
   }
   function updateSig(i: number, patch: Partial<PCSignature>) {
     const next = [...config.signatures];
@@ -1310,9 +1140,6 @@ export function PaymentCertEditor({
                   className={cellInpRight}
                   value={r.previous}
                   onChange={(e) => updateBill(i, { previous: e.target.value })}
-                  onBlur={(e) =>
-                    forceNegativeOnDeduction(r.id, "previous", e.target.value, i)
-                  }
                 />
               </td>
               <td className={tdBase}>
@@ -1320,9 +1147,6 @@ export function PaymentCertEditor({
                   className={cellInpRight}
                   value={r.current}
                   onChange={(e) => updateBill(i, { current: e.target.value })}
-                  onBlur={(e) =>
-                    forceNegativeOnDeduction(r.id, "current", e.target.value, i)
-                  }
                 />
               </td>
               <td className={tdBase}>
@@ -1331,14 +1155,6 @@ export function PaymentCertEditor({
                   value={r.cumulative}
                   onChange={(e) =>
                     updateBill(i, { cumulative: e.target.value })
-                  }
-                  onBlur={(e) =>
-                    forceNegativeOnDeduction(
-                      r.id,
-                      "cumulative",
-                      e.target.value,
-                      i,
-                    )
                   }
                 />
               </td>
@@ -1786,22 +1602,19 @@ function ContractorBillEntries() {
       const n = parseFloat(c);
       return Number.isFinite(n) ? n : 0;
     };
-    const parsePctNum = (s: string) => {
-      const c = (s || "").replace(/[^0-9.\-]/g, "").trim();
-      if (!c) return 0;
-      const n = parseFloat(c);
-      return Number.isFinite(n) ? n : 0;
-    };
-
-    // Pull live values from the current PC config snapshot (so the formulas
-    // react to user edits in the Previous-bill cell of A and the % cell of M).
-    const r1Snap = paymentCertConfig.billLines.find((r) => r.id === "r1");
-    const r13Snap = paymentCertConfig.billLines.find((r) => r.id === "r13");
-    const previousA = parseIN(r1Snap?.previous ?? "");
-    const retentionPct = parsePctNum(r13Snap?.pct ?? "");
+    // Pull live values from the current PC config snapshot so the formulas
+    // react to user edits in: A's Previous-bill cell, the optional A.ii
+    // sub-row, and B (Discount Offered).
+    const findRow = (id: string) =>
+      paymentCertConfig.billLines.find((r) => r.id === id);
+    const previousA = parseIN(findRow("rA")?.previous ?? "");
+    const aiiCumulative = parseIN(findRow("rAii")?.cumulative ?? "");
+    const aiiCurrent = parseIN(findRow("rAii")?.current ?? "");
+    const bCumulative = parseIN(findRow("rB")?.cumulative ?? "");
+    const bCurrent = parseIN(findRow("rB")?.current ?? "");
 
     // Tax rows feed both columns:
-    //   cumulative ← bill-derived tax amount (existing)
+    //   cumulative ← bill-derived tax amount
     //   current    ← same value (mirrors cumulative)
     type TaxRow = {
       label: string;
@@ -1809,7 +1622,7 @@ function ContractorBillEntries() {
       cumulative: string;
       current: string;
     };
-    const r7Target: TaxRow = interState
+    const rDiTarget: TaxRow = interState
       ? {
           label: "IGST",
           pct: fmtPct(displayIgstPct),
@@ -1822,7 +1635,7 @@ function ContractorBillEntries() {
           cumulative: fmt(cgstAmount),
           current: fmt(cgstAmount),
         };
-    const r8Target: TaxRow = interState
+    const rDiiTarget: TaxRow = interState
       ? { label: "", pct: "", cumulative: "", current: "" }
       : {
           label: "SGST",
@@ -1831,53 +1644,43 @@ function ContractorBillEntries() {
           current: fmt(sgstAmount),
         };
 
-    // Cumulative-column formulas:
-    //   A (r1)  = totalTaxable
-    //   C (r3)  = A
-    //   E (r5)  = A
-    //   G (r7)  = tax row 1   (handled via r7Target)
-    //   H (r8)  = tax row 2   (handled via r8Target)
-    //   I (r9)  = G + H       (sub total D)
-    //   J (r10) = I + E       (sub total E = C + D)
-    //
-    // Current-bill column formulas:
-    //   A (r1)  = cumulative A − previous A
-    //   C (r3)  = A.current
-    //   E (r5)  = A.current
-    //   G/H     = bill-derived tax amount (mirrors cumulative)
-    //   I (r9)  = G.current + H.current
-    //   J (r10) = I.current + E.current
-    //   M (r13) = E.current × M.pct / 100
+    // Bill-line formulas (mirrors the "PC" Excel template):
+    //   A           = totalTaxable (cumulative); current = cumulative − previous
+    //   TOTAL OF A  = A + A.ii
+    //   C (A − B)   = TOTAL OF A − B
+    //   D.i / D.ii  = bill-derived tax amounts (handled via rDiTarget/rDiiTarget)
+    //   Sub Total D = D.i + D.ii
+    //   Sub Total E = Sub Total D + C
     const aCumulative = totalTaxable;
     const aCurrent = aCumulative - previousA;
-    const gAmount = interState ? igstAmount : cgstAmount;
-    const hAmount = interState ? 0 : sgstAmount;
-    const iCumulative = gAmount + hAmount;
-    const jCumulative = iCumulative + aCumulative;
-    const iCurrent = gAmount + hAmount;
-    const jCurrent = iCurrent + aCurrent;
-    // Recovery rows L–T are deductions, so M's auto-derived current is
-    // shown as a negative figure.
-    const mCurrent = -((aCurrent * retentionPct) / 100);
+    const totalACumulative = aCumulative + aiiCumulative;
+    const totalACurrent = aCurrent + aiiCurrent;
+    const cCumulative = totalACumulative - bCumulative;
+    const cCurrent = totalACurrent - bCurrent;
+    const diAmount = interState ? igstAmount : cgstAmount;
+    const diiAmount = interState ? 0 : sgstAmount;
+    const subDCumulative = diAmount + diiAmount;
+    const subDCurrent = diAmount + diiAmount;
+    const subECumulative = subDCumulative + cCumulative;
+    const subECurrent = subDCurrent + cCurrent;
 
     const cumulativeOverrides: Record<string, string> = {
-      r3: fmt(aCumulative),
-      r5: fmt(aCumulative),
-      r9: fmt(iCumulative),
-      r10: fmt(jCumulative),
+      rTotalA: fmt(totalACumulative),
+      rC: fmt(cCumulative),
+      rSubD: fmt(subDCumulative),
+      rSubE: fmt(subECumulative),
     };
     const currentOverrides: Record<string, string> = {
-      r3: fmt(aCurrent),
-      r5: fmt(aCurrent),
-      r9: fmt(iCurrent),
-      r10: fmt(jCurrent),
-      r13: fmt(mCurrent),
+      rTotalA: fmt(totalACurrent),
+      rC: fmt(cCurrent),
+      rSubD: fmt(subDCurrent),
+      rSubE: fmt(subECurrent),
     };
 
     setPaymentCertConfig((prev) => {
       let changed = false;
       const billLines = prev.billLines.map((row) => {
-        if (row.id === "r1") {
+        if (row.id === "rA") {
           const cumulativeNext = fmt(aCumulative);
           const currentNext = fmt(aCumulative - parseIN(row.previous));
           if (
@@ -1907,8 +1710,8 @@ function ContractorBillEntries() {
             current: target.current,
           };
         };
-        if (row.id === "r7") return applyTax(r7Target);
-        if (row.id === "r8") return applyTax(r8Target);
+        if (row.id === "rDi") return applyTax(rDiTarget);
+        if (row.id === "rDii") return applyTax(rDiiTarget);
         const cumulativeNext = cumulativeOverrides[row.id];
         const currentNext = currentOverrides[row.id];
         if (cumulativeNext === undefined && currentNext === undefined) {
@@ -1980,34 +1783,6 @@ function ContractorBillEntries() {
       }),
     }));
   }, [measurementsData, draft.unit]);
-
-  // Row M (r13, "Retention amount For Gross Amount") cumulative-bill cell:
-  //   cumulative M = previous M + current M
-  // Recomputes whenever either side cell is edited. Indian-format-aware.
-  const r13Row = paymentCertConfig.billLines.find((r) => r.id === "r13");
-  const r13Previous = r13Row?.previous ?? "";
-  const r13Current = r13Row?.current ?? "";
-  useEffect(() => {
-    const parseIN = (s: string) => {
-      const c = (s || "").replace(/,/g, "").trim();
-      if (!c || c === "-") return 0;
-      const n = parseFloat(c);
-      return Number.isFinite(n) ? n : 0;
-    };
-    const sum = parseIN(r13Previous) + parseIN(r13Current);
-    const next =
-      sum !== 0
-        ? sum.toLocaleString("en-IN", { maximumFractionDigits: 2 })
-        : "";
-    setPaymentCertConfig((prev) => {
-      const idx = prev.billLines.findIndex((r) => r.id === "r13");
-      if (idx === -1) return prev;
-      if (prev.billLines[idx].cumulative === next) return prev;
-      const billLines = [...prev.billLines];
-      billLines[idx] = { ...billLines[idx], cumulative: next };
-      return { ...prev, billLines };
-    });
-  }, [r13Previous, r13Current]);
 
   function totalFor(projectId: string) {
     return bills
