@@ -12,3 +12,9 @@ id = "8wa1Ya8O7EJPLFficIS45"
 uri = "file://attached_assets/cutting_drawing_bake11.svg"
 type = "image"
 title = "Cutting Drawing — Bake #11 (4 Carcas + 1 Panel)"
+
+[[outputs]]
+id = "ep9K8AxQdsNuzWokZFiaW"
+uri = "file://attached_assets/exports/ADV01_PH2_PL55_kamlesh.pdf"
+type = "pdf"
+title = "ADV01_PH2_PL55_kamlesh.pdf"
