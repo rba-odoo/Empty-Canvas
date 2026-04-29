@@ -6,6 +6,7 @@ type CellInfo = {
   bold?: boolean;
   align?: "left" | "center" | "right";
   fontSize?: number;
+  signatureLine?: boolean;
 };
 
 const COL_WIDTHS_CH = [8.73, 45, 37.18, 16.73, 20, 25.55, 31.09, 16.55];
@@ -67,8 +68,14 @@ const SHEET: Record<number, Record<string, CellInfo>> = {
   62: {
     A: { value: "Net Payment to be made after TDS & WCT", colSpan: 8 },
   },
-  69: { B: { value: "Contractor " }, F: { value: "Certified by project manager" } },
-  75: { B: { value: "Certified By QS" }, F: { value: "Certified by Site Engineer" } },
+  69: {
+    B: { value: "Contractor", align: "center", signatureLine: true },
+    F: { value: "Certified by project manager", align: "center", signatureLine: true },
+  },
+  75: {
+    B: { value: "Certified By QS", align: "center", signatureLine: true },
+    F: { value: "Certified by Site Engineer", align: "center", signatureLine: true },
+  },
 };
 
 const LAST_ROW = 76;
@@ -78,10 +85,10 @@ export function PaymentCertFormat() {
   for (let r = 1; r <= LAST_ROW; r++) rows.push(r);
 
   return (
-    <div className="w-full overflow-x-auto bg-muted/20 p-4">
+    <div className="w-full overflow-x-auto bg-muted/20 p-6">
       <table
-        className="border-collapse bg-white text-[11px] text-foreground"
-        style={{ tableLayout: "fixed", width: TABLE_WIDTH_PX }}
+        className="border-collapse bg-white text-[12px] text-foreground mx-auto shadow-sm"
+        style={{ tableLayout: "fixed", width: TABLE_WIDTH_PX, fontFamily: "Calibri, Arial, sans-serif" }}
       >
         <colgroup>
           {COL_WIDTHS_PX.map((w, i) => (
@@ -104,17 +111,13 @@ export function PaymentCertFormat() {
                 padding: "2px 6px",
                 verticalAlign: "middle",
                 whiteSpace: "normal",
-                fontWeight: cell.bold ? 600 : 400,
+                fontWeight: cell.bold ? 700 : 400,
                 textAlign: cell.align ?? "left",
                 fontSize: cell.fontSize,
+                borderTop: cell.signatureLine ? "1px solid #111" : undefined,
               };
               cellsJSX.push(
-                <td
-                  key={ci}
-                  colSpan={span}
-                  className="border border-gray-400"
-                  style={style}
-                >
+                <td key={ci} colSpan={span} style={style}>
                   {cell.value ?? ""}
                 </td>,
               );
