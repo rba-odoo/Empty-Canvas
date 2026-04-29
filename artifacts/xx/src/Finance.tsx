@@ -1264,6 +1264,12 @@ export function PaymentCertEditor({
                   className={cellInpCenter}
                   value={r.pct}
                   onChange={(e) => updateBill(i, { pct: e.target.value })}
+                  onBlur={(e) => {
+                    const raw = e.target.value.trim();
+                    if (!raw) return;
+                    if (raw.endsWith("%")) return;
+                    updateBill(i, { pct: `${raw}%` });
+                  }}
                 />
               </td>
               <td className={tdBase}>
