@@ -16,6 +16,7 @@ import { PaymentCertFormat } from "./PaymentCertFormat";
 import { ServiceFormFormat } from "./ServiceFormFormat";
 import { WorkOrderFormat } from "./WorkOrderFormat";
 import { MeasurementSheetFormat } from "./MeasurementSheetFormat";
+import { BillFormat } from "./BillFormat";
 import Canvas3D, { type Shutter3D } from "./Canvas3D";
 import { downloadCutSheetPdf } from "./cutSheetPdf";
 
@@ -3475,7 +3476,7 @@ function App() {
                 <div className="text-xs text-muted-foreground">
                   {activeTab3 === "cbf.serviceForm" && <ServiceFormFormat />}
                   {activeTab3 === "cbf.paymentCert" && <PaymentCertFormat />}
-                  {activeTab3 === "cbf.bill" && "Bill format — coming soon."}
+                  {activeTab3 === "cbf.bill" && <BillFormat />}
                   {activeTab3 === "cbf.measurements" && <MeasurementSheetFormat />}
                   {activeTab3 === "cbf.workOrder" && <WorkOrderFormat />}
                   {activeTab3 === null && "Select a format from the left."}
