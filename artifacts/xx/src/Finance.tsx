@@ -1747,6 +1747,26 @@ function ContractorBillEntries() {
           cumulative: fmt(sgstAmount),
         };
 
+    // Cumulative-column formulas:
+    //   A (r1)  = totalTaxable
+    //   C (r3)  = A
+    //   E (r5)  = A
+    //   G (r7)  = tax row 1 (handled above via r7Target)
+    //   H (r8)  = tax row 2 (handled above via r8Target)
+    //   I (r9)  = G + H   (sub total D)
+    //   J (r10) = I + E   (sub total E = C + D)
+    const aValue = totalTaxable;
+    const gAmount = interState ? igstAmount : cgstAmount;
+    const hAmount = interState ? 0 : sgstAmount;
+    const iValue = gAmount + hAmount;
+    const jValue = iValue + aValue;
+    const cumulativeOverrides: Record<string, string> = {
+      r3: fmt(aValue),
+      r5: fmt(aValue),
+      r9: fmt(iValue),
+      r10: fmt(jValue),
+    };
+
     setPaymentCertConfig((prev) => {
       let changed = false;
       const billLines = prev.billLines.map((row) => {
@@ -1779,6 +1799,13 @@ function ContractorBillEntries() {
         };
         if (row.id === "r7") return apply(r7Target);
         if (row.id === "r8") return apply(r8Target);
+        if (row.id in cumulativeOverrides) {
+          const next = cumulativeOverrides[row.id];
+          if (row.cumulative !== next) {
+            changed = true;
+            return { ...row, cumulative: next };
+          }
+        }
         return row;
       });
       return changed ? { ...prev, billLines } : prev;
