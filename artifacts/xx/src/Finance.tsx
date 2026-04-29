@@ -1818,6 +1818,34 @@ function ContractorBillEntries() {
     draft.contractorId,
   ]);
 
+  // Row M (r13, "Retention amount For Gross Amount") cumulative-bill cell:
+  //   cumulative M = previous M + current M
+  // Recomputes whenever either side cell is edited. Indian-format-aware.
+  const r13Row = paymentCertConfig.billLines.find((r) => r.id === "r13");
+  const r13Previous = r13Row?.previous ?? "";
+  const r13Current = r13Row?.current ?? "";
+  useEffect(() => {
+    const parseIN = (s: string) => {
+      const c = (s || "").replace(/,/g, "").trim();
+      if (!c || c === "-") return 0;
+      const n = parseFloat(c);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const sum = parseIN(r13Previous) + parseIN(r13Current);
+    const next =
+      sum > 0
+        ? sum.toLocaleString("en-IN", { maximumFractionDigits: 2 })
+        : "";
+    setPaymentCertConfig((prev) => {
+      const idx = prev.billLines.findIndex((r) => r.id === "r13");
+      if (idx === -1) return prev;
+      if (prev.billLines[idx].cumulative === next) return prev;
+      const billLines = [...prev.billLines];
+      billLines[idx] = { ...billLines[idx], cumulative: next };
+      return { ...prev, billLines };
+    });
+  }, [r13Previous, r13Current]);
+
   function totalFor(projectId: string) {
     return bills
       .filter((b) => b.projectId === projectId)
