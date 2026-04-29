@@ -1080,6 +1080,39 @@ export function PaymentCertEditor({
     next[i] = { ...next[i], ...patch };
     setConfig({ ...config, billLines: next });
   }
+  // Rows L–T (r12 through r20) are deductions / recoveries: their numeric
+  // entries (Previous, Current, Cumulative) must always display as negative
+  // figures. Normalise on blur so manual entry "5000" becomes "-5,000".
+  const DEDUCTION_ROW_IDS = new Set([
+    "r12",
+    "r13",
+    "r14",
+    "r15",
+    "r16",
+    "r17",
+    "r18",
+    "r19",
+    "r20",
+  ]);
+  function forceNegativeOnDeduction(
+    rowId: string,
+    field: "previous" | "current" | "cumulative",
+    raw: string,
+    i: number,
+  ) {
+    if (!DEDUCTION_ROW_IDS.has(rowId)) return;
+    const trimmed = (raw || "").trim();
+    if (!trimmed) return;
+    const cleaned = trimmed.replace(/,/g, "");
+    const n = parseFloat(cleaned);
+    if (!Number.isFinite(n) || n === 0) return;
+    const negative = -Math.abs(n);
+    const formatted = negative.toLocaleString("en-IN", {
+      maximumFractionDigits: 2,
+    });
+    if (formatted === trimmed) return;
+    updateBill(i, { [field]: formatted } as Partial<PCBillLine>);
+  }
   function updateSig(i: number, patch: Partial<PCSignature>) {
     const next = [...config.signatures];
     next[i] = { ...next[i], ...patch };
@@ -1277,6 +1310,9 @@ export function PaymentCertEditor({
                   className={cellInpRight}
                   value={r.previous}
                   onChange={(e) => updateBill(i, { previous: e.target.value })}
+                  onBlur={(e) =>
+                    forceNegativeOnDeduction(r.id, "previous", e.target.value, i)
+                  }
                 />
               </td>
               <td className={tdBase}>
@@ -1284,6 +1320,9 @@ export function PaymentCertEditor({
                   className={cellInpRight}
                   value={r.current}
                   onChange={(e) => updateBill(i, { current: e.target.value })}
+                  onBlur={(e) =>
+                    forceNegativeOnDeduction(r.id, "current", e.target.value, i)
+                  }
                 />
               </td>
               <td className={tdBase}>
@@ -1292,6 +1331,14 @@ export function PaymentCertEditor({
                   value={r.cumulative}
                   onChange={(e) =>
                     updateBill(i, { cumulative: e.target.value })
+                  }
+                  onBlur={(e) =>
+                    forceNegativeOnDeduction(
+                      r.id,
+                      "cumulative",
+                      e.target.value,
+                      i,
+                    )
                   }
                 />
               </td>
@@ -1698,7 +1745,7 @@ function ContractorBillEntries() {
   useEffect(() => {
     if (!newBillFor) return;
     const fmt = (n: number) =>
-      n > 0
+      n !== 0
         ? n.toLocaleString("en-IN", { maximumFractionDigits: 2 })
         : "";
     const fmtPct = (p: number) => (p > 0 ? `${p}%` : "");
@@ -1809,7 +1856,9 @@ function ContractorBillEntries() {
     const jCumulative = iCumulative + aCumulative;
     const iCurrent = gAmount + hAmount;
     const jCurrent = iCurrent + aCurrent;
-    const mCurrent = (aCurrent * retentionPct) / 100;
+    // Recovery rows L–T are deductions, so M's auto-derived current is
+    // shown as a negative figure.
+    const mCurrent = -((aCurrent * retentionPct) / 100);
 
     const cumulativeOverrides: Record<string, string> = {
       r3: fmt(aCumulative),
@@ -1899,7 +1948,7 @@ function ContractorBillEntries() {
     };
     const sum = parseIN(r13Previous) + parseIN(r13Current);
     const next =
-      sum > 0
+      sum !== 0
         ? sum.toLocaleString("en-IN", { maximumFractionDigits: 2 })
         : "";
     setPaymentCertConfig((prev) => {
