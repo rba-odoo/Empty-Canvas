@@ -2,105 +2,41 @@ import React, { useEffect, useRef, useState } from "react";
 
 const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
-type CellInfo = {
-  value?: string;
-  colSpan?: number;
-  bold?: boolean;
-  align?: "left" | "center" | "right";
-  fontSize?: number;
-  signatureLine?: boolean;
-};
-
-const COL_WIDTHS_CH = [8.73, 45, 37.18, 16.73, 20, 25.55, 31.09, 16.55];
-const PX_PER_CH = 7;
-const COL_WIDTHS_PX = COL_WIDTHS_CH.map((w) => Math.round(w * PX_PER_CH));
-const TABLE_WIDTH_PX = COL_WIDTHS_PX.reduce((a, b) => a + b, 0);
-
-const ROW_HEIGHTS_PT: Record<number, number> = { 1: 24.75, 19: 33, 28: 39 };
-const PX_PER_PT = 1.33;
-const heightPx = (r: number) =>
-  Math.round((ROW_HEIGHTS_PT[r] ?? 19.5) * PX_PER_PT);
-
-const COLS = ["A", "B", "C", "D", "E", "F", "G", "H"] as const;
-
-const SHEET: Record<number, Record<string, CellInfo>> = {
-  1: {
-    A: {
-      value: "Payment Certificate",
-      colSpan: 8,
-      bold: true,
-      align: "center",
-      fontSize: 16,
-    },
-  },
-  2: { A: { value: "Name of the Contractor" }, C: { value: "Take it from the selection" } },
-  3: { A: { value: "Name of the Project" }, C: { value: "Take it from the selection" } },
-  4: { A: { value: "Work" }, C: { value: "Take it from the selection" } },
-  5: { A: { value: "Entity" }, C: { value: "Take it from the selection" } },
-  6: { A: { value: "Wo reference No " } },
-  7: { A: { value: "Wo Amendment Number" }, C: { colSpan: 4 } },
-  8: { A: { value: "Contract Commencement Date" } },
-  9: { A: { value: "Contract Agreement  Date" } },
-  10: { A: { value: "Contract Scheduled Completion Date" } },
-  11: { A: { value: "Extension  of Time Granted" } },
-  12: { A: { value: "Revised Completion Date" } },
-  13: { A: { value: "Actual Contract Completion Date" } },
-  14: { A: { value: "Contract Package" } },
-  15: { A: { value: "Contract Value" }, C: { colSpan: 2 } },
-  16: { A: { value: "Approved Variations" }, C: { colSpan: 2 } },
-  17: { A: { value: "Revised Contract Value" }, C: { colSpan: 2 } },
-  18: { A: { value: "Percentage Of Value of Work Complete" } },
-  19: { D: { colSpan: 2 } },
-  20: { D: { colSpan: 2 } },
-  21: { D: { colSpan: 2 } },
-  22: { D: { colSpan: 2 } },
-  24: { A: { value: "Contractor Bill reference Number" } },
-  25: { A: { value: "Payment Certificate Number" }, C: { value: "Take it from the selection" } },
-  26: { A: { value: "Date of Claim" }, C: { value: "Take it from the selection" } },
-  27: { A: { value: "Date of Payment Certificate " } },
-  58: { A: { colSpan: 8 } },
-  60: { A: { value: "Note:", bold: true } },
-  61: {
-    A: {
-      value:
-        "Payments are Authorized subject to deductions of taxes as per statutory norms by Accounts Department",
-      colSpan: 8,
-    },
-  },
-  62: {
-    A: { value: "Net Payment to be made after TDS & WCT", colSpan: 8 },
-  },
-  69: {
-    B: { value: "Contractor", align: "center", signatureLine: true },
-    F: { value: "Certified by project manager", align: "center", signatureLine: true },
-  },
-  75: {
-    B: { value: "Certified By QS", align: "center", signatureLine: true },
-    F: { value: "Certified by Site Engineer", align: "center", signatureLine: true },
-  },
-};
-
-const LAST_ROW = 76;
-
-const DOUBLE_BOTTOM_ROWS = new Set<number>([1, 13, 18, 27]);
-const DOUBLE_TOP_ROWS = new Set<number>([24, 60]);
-
 type EditableCellProps = {
   initial: string;
   onCommit: (value: string) => void;
-  align: React.CSSProperties["textAlign"];
+  align?: React.CSSProperties["textAlign"];
   bold?: boolean;
+  color?: string;
+  fontSize?: string;
+  fontStyle?: React.CSSProperties["fontStyle"];
+  underline?: boolean;
+  block?: boolean;
+  minWidth?: string | number;
+  multiline?: boolean;
 };
 
-function EditableCell({ initial, onCommit, align, bold }: EditableCellProps) {
-  const ref = useRef<HTMLDivElement>(null);
+function EditableCell({
+  initial,
+  onCommit,
+  align,
+  bold,
+  color,
+  fontSize,
+  fontStyle,
+  underline,
+  block,
+  minWidth,
+  multiline,
+}: EditableCellProps) {
+  const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (ref.current && ref.current.textContent !== initial) {
       ref.current.textContent = initial;
     }
   }, [initial]);
   return (
-    <div
+    <span
       ref={ref}
       contentEditable
       suppressContentEditableWarning
@@ -110,17 +46,24 @@ function EditableCell({ initial, onCommit, align, bold }: EditableCellProps) {
         if (v !== initial) onCommit(v);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if (!multiline && e.key === "Enter") {
           e.preventDefault();
           (e.currentTarget as HTMLElement).blur();
         }
       }}
       style={{
         outline: "none",
+        display: block ? "block" : "inline-block",
+        minWidth: minWidth ?? "1ch",
         minHeight: "1em",
         textAlign: align,
         fontWeight: bold ? 700 : undefined,
+        fontStyle,
+        color,
+        fontSize,
+        textDecoration: underline ? "underline" : undefined,
         cursor: "text",
+        whiteSpace: multiline ? "pre-wrap" : "normal",
       }}
     />
   );
@@ -129,7 +72,9 @@ function EditableCell({ initial, onCommit, align, bold }: EditableCellProps) {
 export function PaymentCertFormat() {
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [saveState, setSaveState] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const baseCfgRef = useRef<Record<string, unknown>>({});
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -147,9 +92,9 @@ export function PaymentCertFormat() {
                 : data.config;
             if (cfg && typeof cfg === "object") {
               baseCfgRef.current = cfg;
-              const fc = (cfg as Record<string, unknown>).formatCells;
-              if (fc && typeof fc === "object") {
-                setOverrides(fc as Record<string, string>);
+              const pc = (cfg as Record<string, unknown>).pcCells;
+              if (pc && typeof pc === "object") {
+                setOverrides(pc as Record<string, string>);
               }
             }
           } catch {
@@ -170,7 +115,7 @@ export function PaymentCertFormat() {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     setSaveState("saving");
     saveTimerRef.current = setTimeout(async () => {
-      const cfg = { ...baseCfgRef.current, formatCells: next };
+      const cfg = { ...baseCfgRef.current, pcCells: next };
       baseCfgRef.current = cfg;
       try {
         const res = await fetch(`${API_BASE}payment-cert-template`, {
@@ -181,8 +126,7 @@ export function PaymentCertFormat() {
         setSaveState(res.ok ? "saved" : "error");
         if (res.ok) {
           setTimeout(
-            () =>
-              setSaveState((s) => (s === "saved" ? "idle" : s)),
+            () => setSaveState((s) => (s === "saved" ? "idle" : s)),
             1200,
           );
         }
@@ -201,21 +145,67 @@ export function PaymentCertFormat() {
     });
   };
 
-  const rows: number[] = [];
-  for (let r = 1; r <= LAST_ROW; r++) rows.push(r);
+  const cell = (key: string, def = "") => overrides[key] ?? def;
+  const E = (
+    key: string,
+    def = "",
+    extra: Omit<EditableCellProps, "initial" | "onCommit"> = {},
+  ) => (
+    <EditableCell
+      initial={cell(key, def)}
+      onCommit={(v) => setCell(key, v)}
+      {...extra}
+    />
+  );
 
-  const A4_WIDTH_MM = 210;
-  const A4_HEIGHT_MM = 297;
-  const PAGE_PADDING_MM = 10;
-  const MM_TO_PX = 96 / 25.4;
-  const innerWidthPx = (A4_WIDTH_MM - 2 * PAGE_PADDING_MM) * MM_TO_PX;
-  const scale = innerWidthPx / TABLE_WIDTH_PX;
+  const border = "1px solid #000";
+  const tdLabel: React.CSSProperties = {
+    border,
+    padding: "3pt 6pt",
+    verticalAlign: "middle",
+    fontSize: "10.5pt",
+  };
+  const tdValue: React.CSSProperties = {
+    border,
+    padding: "3pt 6pt",
+    verticalAlign: "middle",
+    fontSize: "10.5pt",
+  };
+
+  const sec1 = [
+    ["s1_contractor", "Name of the Contractor"],
+    ["s1_project", "Name of the Project"],
+    ["s1_work", "Work"],
+    ["s1_entity", "Entity"],
+    ["s1_woref", "Wo reference No"],
+    ["s1_woamend", "Wo Amendment Number"],
+    ["s1_commence", "Contract Commencement Date"],
+    ["s1_agreement", "Contract Agreement  Date"],
+    ["s1_scheduled", "Contract Scheduled Completion Date"],
+    ["s1_extension", "Extension  of Time Granted"],
+    ["s1_revised", "Revised Completion Date"],
+    ["s1_actual", "Actual Contract Completion Date"],
+  ];
+
+  const sec2 = [
+    ["s2_package", "Contract Package"],
+    ["s2_value", "Contract Value"],
+    ["s2_variations", "Approved Variations"],
+    ["s2_revised", "Revised Contract Value"],
+    ["s2_pct", "Percentage Of Value of Work Complete"],
+  ];
+
+  const sec4 = [
+    ["s4_pcnum", "Payment Certificate Number"],
+    ["s4_dateClaim", "Date of Claim"],
+    ["s4_datePC", "Date of Payment Certificate "],
+  ];
 
   return (
     <div className="w-full bg-muted/20 p-6">
       <div
         className="mb-2 flex items-center justify-end text-[11px] text-muted-foreground"
-        style={{ width: `${A4_WIDTH_MM}mm`, margin: "0 auto" }}
+        style={{ width: "210mm", margin: "0 auto" }}
       >
         <span>
           {!loaded
@@ -231,82 +221,311 @@ export function PaymentCertFormat() {
       </div>
       <div
         style={{
-          width: `${A4_WIDTH_MM}mm`,
-          minHeight: `${A4_HEIGHT_MM}mm`,
+          width: "210mm",
+          minHeight: "297mm",
           margin: "0 auto",
           background: "white",
-          boxShadow: "0 2px 12px rgba(0,0,0,0.15)",
-          padding: `${PAGE_PADDING_MM}mm`,
+          padding: "10mm 12mm",
           boxSizing: "border-box",
-          overflow: "hidden",
+          boxShadow: "0 2px 12px rgba(0,0,0,0.15)",
+          fontFamily: "'Times New Roman', Times, serif",
+          color: "#111",
+          fontSize: "10.5pt",
+          lineHeight: 1.3,
         }}
       >
-        <div style={{ zoom: scale }}>
-        <table
-          className="border-collapse bg-white text-[12px] text-foreground"
+        {/* Title */}
+        <div
           style={{
-            tableLayout: "fixed",
-            width: TABLE_WIDTH_PX,
-            fontFamily: "Calibri, Arial, sans-serif",
-            border: "3px double #111",
+            textAlign: "center",
+            fontWeight: 700,
+            fontSize: "13pt",
+            textDecoration: "underline",
+            paddingBottom: "4pt",
           }}
         >
-          <colgroup>
-            {COL_WIDTHS_PX.map((w, i) => (
-              <col key={i} style={{ width: w }} />
-            ))}
-          </colgroup>
-          <tbody>
-            {rows.map((r) => {
-              const rowDef = SHEET[r] ?? {};
-              const skip = new Set<number>();
-              const cellsJSX: React.ReactNode[] = [];
-              for (let ci = 0; ci < COLS.length; ci++) {
-                if (skip.has(ci)) continue;
-                const colLetter = COLS[ci];
-                const cell = rowDef[colLetter] ?? {};
-                let span = cell.colSpan ?? 1;
-                if (
-                  ci === 0 &&
-                  span === 1 &&
-                  cell.value &&
-                  !rowDef.B
-                ) {
-                  span = 2;
-                }
-                for (let s = 1; s < span; s++) skip.add(ci + s);
-                const key = `R${r}_${colLetter}`;
-                const initial = overrides[key] ?? cell.value ?? "";
-                const style: React.CSSProperties = {
-                  height: heightPx(r),
-                  padding: "2px 6px",
-                  verticalAlign: "middle",
-                  whiteSpace: "normal",
-                  fontSize: cell.fontSize,
-                  borderTop: cell.signatureLine
-                    ? "1px solid #111"
-                    : DOUBLE_TOP_ROWS.has(r)
-                      ? "3px double #111"
-                      : undefined,
-                  borderBottom: DOUBLE_BOTTOM_ROWS.has(r)
-                    ? "3px double #111"
-                    : undefined,
-                };
-                cellsJSX.push(
-                  <td key={ci} colSpan={span} style={style}>
-                    <EditableCell
-                      initial={initial}
-                      onCommit={(v) => setCell(key, v)}
-                      align={cell.align ?? "left"}
-                      bold={cell.bold}
-                    />
-                  </td>,
-                );
-              }
-              return <tr key={r}>{cellsJSX}</tr>;
-            })}
-          </tbody>
-        </table>
+          {E("title", "Payment Certificate", {
+            align: "center",
+            bold: true,
+            fontSize: "13pt",
+            underline: true,
+          })}
+        </div>
+
+        {/* Outer form box */}
+        <div style={{ border: "1px solid #000" }}>
+          {/* Section 1: Contractor / Project info */}
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              tableLayout: "fixed",
+            }}
+          >
+            <colgroup>
+              <col style={{ width: "40%" }} />
+              <col style={{ width: "60%" }} />
+            </colgroup>
+            <tbody>
+              {sec1.map(([k, label], i) => (
+                <tr key={k}>
+                  <td
+                    style={{
+                      ...tdLabel,
+                      borderLeft: "none",
+                      borderRight: border,
+                      borderTop: i === 0 ? "none" : border,
+                      borderBottom: "none",
+                    }}
+                  >
+                    {E(`${k}_l`, label)}
+                  </td>
+                  <td
+                    style={{
+                      ...tdValue,
+                      borderRight: "none",
+                      borderTop: i === 0 ? "none" : "none",
+                      borderBottom: "none",
+                    }}
+                  >
+                    {E(`${k}_v`)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {/* Section 2: Contract Value etc */}
+          <div style={{ borderTop: "3px double #000" }}>
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                tableLayout: "fixed",
+              }}
+            >
+              <colgroup>
+                <col style={{ width: "40%" }} />
+                <col style={{ width: "60%" }} />
+              </colgroup>
+              <tbody>
+                {sec2.map(([k, label], i) => (
+                  <tr key={k}>
+                    <td
+                      style={{
+                        ...tdLabel,
+                        borderLeft: "none",
+                        borderRight: border,
+                        borderTop: i === 0 ? "none" : border,
+                        borderBottom: "none",
+                      }}
+                    >
+                      {E(`${k}_l`, label)}
+                    </td>
+                    <td
+                      style={{
+                        ...tdValue,
+                        borderRight: "none",
+                        borderTop: i === 0 ? "none" : "none",
+                        borderBottom: "none",
+                      }}
+                    >
+                      {E(`${k}_v`)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Section 3: blank workspace */}
+          <div
+            style={{ borderTop: "3px double #000", height: "70pt" }}
+            aria-label="blank-section-3"
+          />
+
+          {/* Section 4: Bill reference + PC number block */}
+          <div style={{ borderTop: "3px double #000" }}>
+            <div
+              style={{
+                padding: "3pt 6pt",
+                borderBottom: border,
+              }}
+            >
+              {E("s4_billref", "Contractor Bill reference Number")}
+            </div>
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                tableLayout: "fixed",
+              }}
+            >
+              <colgroup>
+                <col style={{ width: "40%" }} />
+                <col style={{ width: "30%" }} />
+                <col style={{ width: "30%" }} />
+              </colgroup>
+              <tbody>
+                {sec4.map(([k, label], i) => (
+                  <tr key={k}>
+                    <td
+                      style={{
+                        ...tdLabel,
+                        borderLeft: "none",
+                        borderRight: border,
+                        borderTop: i === 0 ? "none" : border,
+                        borderBottom: "none",
+                      }}
+                    >
+                      {E(`${k}_l`, label)}
+                    </td>
+                    <td
+                      style={{
+                        ...tdValue,
+                        borderRight: border,
+                        borderTop: i === 0 ? "none" : "none",
+                        borderBottom: "none",
+                      }}
+                    >
+                      {E(`${k}_v`)}
+                    </td>
+                    <td
+                      style={{
+                        ...tdValue,
+                        borderRight: "none",
+                        borderTop: i === 0 ? "none" : "none",
+                        borderBottom: "none",
+                      }}
+                    >
+                      {E(`${k}_v2`)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Section 5: blank workspace */}
+          <div
+            style={{ borderTop: "3px double #000", height: "180pt" }}
+            aria-label="blank-section-5"
+          />
+
+          {/* Section 6: Note */}
+          <div style={{ borderTop: "3px double #000", padding: "5pt 6pt" }}>
+            <div>
+              {E("note_label", "Note:", { bold: true, underline: true })}
+            </div>
+            <div>
+              {E(
+                "note_line1",
+                "Payments are Authorized subject to deductions of taxes as per statutory norms by Accounts Department",
+                { multiline: true, block: true },
+              )}
+            </div>
+            <div>
+              {E("note_line2", "Net Payment to be made after TDS & WCT", {
+                multiline: true,
+                block: true,
+              })}
+            </div>
+          </div>
+
+          {/* Section 7: signatures (2x2) */}
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              tableLayout: "fixed",
+              borderTop: "3px double #000",
+            }}
+          >
+            <colgroup>
+              <col style={{ width: "50%" }} />
+              <col style={{ width: "50%" }} />
+            </colgroup>
+            <tbody>
+              <tr>
+                <td
+                  style={{
+                    height: "70pt",
+                    verticalAlign: "bottom",
+                    textAlign: "center",
+                    padding: "4pt 8pt",
+                    borderRight: border,
+                  }}
+                >
+                  <div
+                    style={{
+                      borderTop: "1px solid #000",
+                      paddingTop: "4pt",
+                    }}
+                  >
+                    {E("sig_contractor", "Contractor", { align: "center" })}
+                  </div>
+                </td>
+                <td
+                  style={{
+                    height: "70pt",
+                    verticalAlign: "bottom",
+                    textAlign: "center",
+                    padding: "4pt 8pt",
+                  }}
+                >
+                  <div
+                    style={{
+                      borderTop: "1px solid #000",
+                      paddingTop: "4pt",
+                    }}
+                  >
+                    {E("sig_pm", "Certified by project manager", {
+                      align: "center",
+                    })}
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td
+                  style={{
+                    height: "70pt",
+                    verticalAlign: "bottom",
+                    textAlign: "center",
+                    padding: "4pt 8pt",
+                    borderRight: border,
+                  }}
+                >
+                  <div
+                    style={{
+                      borderTop: "1px solid #000",
+                      paddingTop: "4pt",
+                    }}
+                  >
+                    {E("sig_qs", "Certified By QS", { align: "center" })}
+                  </div>
+                </td>
+                <td
+                  style={{
+                    height: "70pt",
+                    verticalAlign: "bottom",
+                    textAlign: "center",
+                    padding: "4pt 8pt",
+                  }}
+                >
+                  <div
+                    style={{
+                      borderTop: "1px solid #000",
+                      paddingTop: "4pt",
+                    }}
+                  >
+                    {E("sig_site", "Certified by Site Engineer", {
+                      align: "center",
+                    })}
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
