@@ -104,7 +104,17 @@ export function PaymentCertFormat() {
               if (skip.has(ci)) continue;
               const colLetter = COLS[ci];
               const cell = rowDef[colLetter] ?? {};
-              const span = cell.colSpan ?? 1;
+              let span = cell.colSpan ?? 1;
+              // Mimic Excel text-overflow: if A has a label and B is empty,
+              // let the label visually span A+B so it doesn't wrap.
+              if (
+                ci === 0 &&
+                span === 1 &&
+                cell.value &&
+                !rowDef.B
+              ) {
+                span = 2;
+              }
               for (let s = 1; s < span; s++) skip.add(ci + s);
               const style: React.CSSProperties = {
                 height: heightPx(r),
