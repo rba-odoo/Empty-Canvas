@@ -1933,6 +1933,54 @@ function ContractorBillEntries() {
     paymentCertConfig.billLines,
   ]);
 
+  // Bill items derive from measurements (grouped by job-code + UOM) and the
+  // chosen unit (meter / feet). This used to live inside <BillInvoiceForm>,
+  // but that component unmounts every time the user switches between the
+  // Bill / Payment Certificate tabs — and the effect rebuilding items would
+  // fire on every remount, wiping anything the user had typed. Hosting the
+  // effect here means it only re-runs when the underlying state actually
+  // changes.
+  useEffect(() => {
+    type Group = { jobCode: string; uom: string; qty: number };
+    const groups = new Map<string, Group>();
+    const order: string[] = [];
+    for (const r of measurementsData.rows) {
+      const code = (r.jobCode ?? "").trim();
+      if (!code) continue;
+      const c = computeQty(r);
+      const qty = draft.unit === "meter" ? c.meterQty : c.footQty;
+      const uom = draft.unit === "meter" ? c.meterUnit : c.footUnit;
+      const key = `${code}||${uom}`;
+      const existing = groups.get(key);
+      if (existing) existing.qty += qty;
+      else {
+        groups.set(key, { jobCode: code, uom, qty });
+        order.push(key);
+      }
+    }
+    setBillData((prev) => ({
+      ...prev,
+      items: order.map((key) => {
+        const g = groups.get(key)!;
+        const old = prev.items.find(
+          (it) => it.description === g.jobCode && it.uom === g.uom,
+        );
+        return {
+          id:
+            old?.id ??
+            `it_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          description: g.jobCode,
+          hsn: old?.hsn ?? "",
+          uom: g.uom,
+          qty: g.qty ? g.qty.toFixed(2) : "",
+          rate: old?.rate ?? "",
+          cgstPct: old?.cgstPct ?? "9",
+          sgstPct: old?.sgstPct ?? "9",
+        };
+      }),
+    }));
+  }, [measurementsData, draft.unit]);
+
   // Row M (r13, "Retention amount For Gross Amount") cumulative-bill cell:
   //   cumulative M = previous M + current M
   // Recomputes whenever either side cell is edited. Indian-format-aware.
@@ -2979,46 +3027,10 @@ function BillInvoiceForm({
       bank: typeof next === "function" ? (next as (b: BankDetails) => BankDetails)(value.bank) : next,
     });
 
-  useEffect(() => {
-    type Group = { jobCode: string; uom: string; qty: number };
-    const groups = new Map<string, Group>();
-    const order: string[] = [];
-    for (const r of measurements.rows) {
-      const code = (r.jobCode ?? "").trim();
-      if (!code) continue;
-      const c = computeQty(r);
-      const qty = unit === "meter" ? c.meterQty : c.footQty;
-      const uom = unit === "meter" ? c.meterUnit : c.footUnit;
-      const key = `${code}||${uom}`;
-      const existing = groups.get(key);
-      if (existing) {
-        existing.qty += qty;
-      } else {
-        groups.set(key, { jobCode: code, uom, qty });
-        order.push(key);
-      }
-    }
-    onChange({
-      ...value,
-      items: order.map((key) => {
-        const g = groups.get(key)!;
-        const prev = value.items.find(
-          (it) => it.description === g.jobCode && it.uom === g.uom,
-        );
-        return {
-          id: prev?.id ?? `it_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          description: g.jobCode,
-          hsn: prev?.hsn ?? "",
-          uom: g.uom,
-          qty: g.qty ? g.qty.toFixed(2) : "",
-          rate: prev?.rate ?? "",
-          cgstPct: prev?.cgstPct ?? "9",
-          sgstPct: prev?.sgstPct ?? "9",
-        };
-      }),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measurements, unit]);
+  // Note: the measurements → items derivation lives in the parent <Finance>
+  // component. Keeping it there means tab-switching (which unmounts and
+  // remounts this form) no longer wipes the items list. See the matching
+  // useEffect near setBillData in <Finance>.
 
   function patchItem(id: string, patch: Partial<InvoiceItem>) {
     setItems((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
