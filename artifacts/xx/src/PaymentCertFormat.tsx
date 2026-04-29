@@ -80,7 +80,8 @@ const SHEET: Record<number, Record<string, CellInfo>> = {
 
 const LAST_ROW = 76;
 
-const DOUBLE_BOTTOM_ROWS = new Set<number>([13, 18]);
+const DOUBLE_BOTTOM_ROWS = new Set<number>([13, 18, 27]);
+const DOUBLE_TOP_ROWS = new Set<number>([24]);
 
 export function PaymentCertFormat() {
   const rows: number[] = [];
@@ -126,7 +127,11 @@ export function PaymentCertFormat() {
                 fontWeight: cell.bold ? 700 : 400,
                 textAlign: cell.align ?? "left",
                 fontSize: cell.fontSize,
-                borderTop: cell.signatureLine ? "1px solid #111" : undefined,
+                borderTop: cell.signatureLine
+                  ? "1px solid #111"
+                  : DOUBLE_TOP_ROWS.has(r)
+                    ? "3px double #111"
+                    : undefined,
                 borderBottom: DOUBLE_BOTTOM_ROWS.has(r)
                   ? "3px double #111"
                   : undefined,
