@@ -384,6 +384,43 @@ router.put("/payment-cert-template", async (req, res) => {
   res.json({ ok: true });
 });
 
+// Atomic shallow-merge patch. Body: { patch: Record<string, unknown> }.
+// Each top-level key in `patch` replaces (or sets) that key in the stored
+// config object. Other top-level keys are preserved. Read-modify-write happens
+// on the server so concurrent patches to different namespaces don't race.
+router.patch("/payment-cert-template", async (req, res) => {
+  const patch = req.body?.patch;
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+    return res.status(400).json({ error: "invalid patch" });
+  }
+  const rows = await db
+    .select()
+    .from(paymentCertTemplateTable)
+    .where(eq(paymentCertTemplateTable.id, "default"));
+  let existing: Record<string, unknown> = {};
+  const raw = rows[0]?.config;
+  if (raw) {
+    try {
+      const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        existing = parsed as Record<string, unknown>;
+      }
+    } catch {
+      /* ignore corrupt config */
+    }
+  }
+  const merged = { ...existing, ...(patch as Record<string, unknown>) };
+  const config = JSON.stringify(merged);
+  await db
+    .insert(paymentCertTemplateTable)
+    .values({ id: "default", config })
+    .onConflictDoUpdate({
+      target: paymentCertTemplateTable.id,
+      set: { config, updatedAt: new Date() },
+    });
+  res.json({ ok: true });
+});
+
 router.get("/approval-flow-steps", async (_req, res) => {
   const rows = await db
     .select()

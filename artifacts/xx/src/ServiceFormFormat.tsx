@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-
-const API_BASE = `${import.meta.env.BASE_URL}api/`;
+import React, { useEffect, useRef } from "react";
+import { useFormatCells, saveStateLabel } from "./useFormatCells";
 
 type EditableCellProps = {
   initial: string;
@@ -75,82 +74,8 @@ function EditableCell({
 const NAVY = "#0a3a8a";
 
 export function ServiceFormFormat() {
-  const [overrides, setOverrides] = useState<Record<string, string>>({});
-  const [loaded, setLoaded] = useState(false);
-  const [saveState, setSaveState] = useState<
-    "idle" | "saving" | "saved" | "error"
-  >("idle");
-  const baseCfgRef = useRef<Record<string, unknown>>({});
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${API_BASE}payment-cert-template`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled) return;
-        if (data?.config) {
-          try {
-            const cfg =
-              typeof data.config === "string"
-                ? JSON.parse(data.config)
-                : data.config;
-            if (cfg && typeof cfg === "object") {
-              baseCfgRef.current = cfg;
-              const sf = (cfg as Record<string, unknown>).serviceFormCells;
-              if (sf && typeof sf === "object") {
-                setOverrides(sf as Record<string, string>);
-              }
-            }
-          } catch {
-            /* ignore */
-          }
-        }
-        setLoaded(true);
-      })
-      .catch(() => {
-        if (!cancelled) setLoaded(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const scheduleSave = (next: Record<string, string>) => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    setSaveState("saving");
-    saveTimerRef.current = setTimeout(async () => {
-      const cfg = { ...baseCfgRef.current, serviceFormCells: next };
-      baseCfgRef.current = cfg;
-      try {
-        const res = await fetch(`${API_BASE}payment-cert-template`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ config: JSON.stringify(cfg) }),
-        });
-        setSaveState(res.ok ? "saved" : "error");
-        if (res.ok) {
-          setTimeout(
-            () => setSaveState((s) => (s === "saved" ? "idle" : s)),
-            1200,
-          );
-        }
-      } catch {
-        setSaveState("error");
-      }
-    }, 600);
-  };
-
-  const setCell = (key: string, value: string) => {
-    setOverrides((prev) => {
-      if (prev[key] === value) return prev;
-      const next = { ...prev, [key]: value };
-      scheduleSave(next);
-      return next;
-    });
-  };
-
-  const cell = (key: string, def = "") => overrides[key] ?? def;
+  const { loaded, saveState, setCell, cell } =
+    useFormatCells("serviceFormCells");
 
   // Defaults
   const E = (
@@ -187,17 +112,7 @@ export function ServiceFormFormat() {
         className="mb-2 flex items-center justify-end text-[11px] text-muted-foreground"
         style={{ width: "210mm", margin: "0 auto" }}
       >
-        <span>
-          {!loaded
-            ? "Loading…"
-            : saveState === "saving"
-              ? "Saving…"
-              : saveState === "saved"
-                ? "Saved"
-                : saveState === "error"
-                  ? "Save failed"
-                  : "Click any text to edit"}
-        </span>
+        <span>{saveStateLabel(loaded, saveState)}</span>
       </div>
       <div
         style={{
