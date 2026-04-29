@@ -391,7 +391,7 @@ export function ServiceFormFormat() {
             </tr>
             <tr>
               <td style={tdLabel}>
-                {E("sd1_l_des", "Designation : Site Engineer")}
+                {E("sd1_l_des", "Designation : Quantity Surveyor")}
               </td>
               <td style={tdLabel}>
                 {E("sd1_r_des", "Designation : Project Engineer / In Charge")}
