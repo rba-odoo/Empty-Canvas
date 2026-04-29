@@ -91,7 +91,12 @@ export function PaymentCertFormat() {
     <div className="w-full overflow-x-auto bg-muted/20 p-6">
       <table
         className="border-collapse bg-white text-[12px] text-foreground mx-auto shadow-sm"
-        style={{ tableLayout: "fixed", width: TABLE_WIDTH_PX, fontFamily: "Calibri, Arial, sans-serif" }}
+        style={{
+          tableLayout: "fixed",
+          width: TABLE_WIDTH_PX,
+          fontFamily: "Calibri, Arial, sans-serif",
+          border: "3px double #111",
+        }}
       >
         <colgroup>
           {COL_WIDTHS_PX.map((w, i) => (
