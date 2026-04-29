@@ -204,9 +204,19 @@ export function PaymentCertFormat() {
   const rows: number[] = [];
   for (let r = 1; r <= LAST_ROW; r++) rows.push(r);
 
+  const A4_WIDTH_MM = 210;
+  const A4_HEIGHT_MM = 297;
+  const PAGE_PADDING_MM = 10;
+  const MM_TO_PX = 96 / 25.4;
+  const innerWidthPx = (A4_WIDTH_MM - 2 * PAGE_PADDING_MM) * MM_TO_PX;
+  const scale = innerWidthPx / TABLE_WIDTH_PX;
+
   return (
     <div className="w-full bg-muted/20 p-6">
-      <div className="mb-2 flex items-center justify-end text-[11px] text-muted-foreground">
+      <div
+        className="mb-2 flex items-center justify-end text-[11px] text-muted-foreground"
+        style={{ width: `${A4_WIDTH_MM}mm`, margin: "0 auto" }}
+      >
         <span>
           {!loaded
             ? "Loading…"
@@ -219,9 +229,21 @@ export function PaymentCertFormat() {
                   : "Click any text to edit"}
         </span>
       </div>
-      <div className="w-full overflow-x-auto">
+      <div
+        style={{
+          width: `${A4_WIDTH_MM}mm`,
+          minHeight: `${A4_HEIGHT_MM}mm`,
+          margin: "0 auto",
+          background: "white",
+          boxShadow: "0 2px 12px rgba(0,0,0,0.15)",
+          padding: `${PAGE_PADDING_MM}mm`,
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
+        <div style={{ zoom: scale }}>
         <table
-          className="border-collapse bg-white text-[12px] text-foreground mx-auto shadow-sm"
+          className="border-collapse bg-white text-[12px] text-foreground"
           style={{
             tableLayout: "fixed",
             width: TABLE_WIDTH_PX,
@@ -285,6 +307,7 @@ export function PaymentCertFormat() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
