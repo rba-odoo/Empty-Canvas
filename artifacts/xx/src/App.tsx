@@ -13,6 +13,7 @@ import Finance, {
 } from "./Finance";
 import Contractors from "./Contractors";
 import { PaymentCertFormat } from "./PaymentCertFormat";
+import { ServiceFormFormat } from "./ServiceFormFormat";
 import Canvas3D, { type Shutter3D } from "./Canvas3D";
 import { downloadCutSheetPdf } from "./cutSheetPdf";
 
@@ -3470,7 +3471,7 @@ function App() {
               {activeTab2 === "contractorBillTypes" && <ContractorBillTypesMaster />}
               {activeTab2 === "contractorBill" && (
                 <div className="text-xs text-muted-foreground">
-                  {activeTab3 === "cbf.serviceForm" && "Service Form format — coming soon."}
+                  {activeTab3 === "cbf.serviceForm" && <ServiceFormFormat />}
                   {activeTab3 === "cbf.paymentCert" && <PaymentCertFormat />}
                   {activeTab3 === "cbf.bill" && "Bill format — coming soon."}
                   {activeTab3 === "cbf.measurements" && "Measurement Sheet format — coming soon."}
