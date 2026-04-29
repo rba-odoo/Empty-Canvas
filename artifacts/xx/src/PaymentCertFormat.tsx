@@ -1,4 +1,6 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
+
+const API_BASE = `${import.meta.env.BASE_URL}api/`;
 
 type CellInfo = {
   value?: string;
@@ -83,74 +85,207 @@ const LAST_ROW = 76;
 const DOUBLE_BOTTOM_ROWS = new Set<number>([13, 18, 27]);
 const DOUBLE_TOP_ROWS = new Set<number>([24, 60]);
 
+type EditableCellProps = {
+  initial: string;
+  onCommit: (value: string) => void;
+  align: React.CSSProperties["textAlign"];
+  bold?: boolean;
+};
+
+function EditableCell({ initial, onCommit, align, bold }: EditableCellProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (ref.current && ref.current.textContent !== initial) {
+      ref.current.textContent = initial;
+    }
+  }, [initial]);
+  return (
+    <div
+      ref={ref}
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck={false}
+      onBlur={(e) => {
+        const v = (e.currentTarget.textContent ?? "").replace(/\s+$/g, "");
+        if (v !== initial) onCommit(v);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).blur();
+        }
+      }}
+      style={{
+        outline: "none",
+        minHeight: "1em",
+        textAlign: align,
+        fontWeight: bold ? 700 : undefined,
+        cursor: "text",
+      }}
+    />
+  );
+}
+
 export function PaymentCertFormat() {
+  const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const baseCfgRef = useRef<Record<string, unknown>>({});
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_BASE}payment-cert-template`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.config) {
+          try {
+            const cfg =
+              typeof data.config === "string"
+                ? JSON.parse(data.config)
+                : data.config;
+            if (cfg && typeof cfg === "object") {
+              baseCfgRef.current = cfg;
+              const fc = (cfg as Record<string, unknown>).formatCells;
+              if (fc && typeof fc === "object") {
+                setOverrides(fc as Record<string, string>);
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const scheduleSave = (next: Record<string, string>) => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    setSaveState("saving");
+    saveTimerRef.current = setTimeout(async () => {
+      const cfg = { ...baseCfgRef.current, formatCells: next };
+      baseCfgRef.current = cfg;
+      try {
+        const res = await fetch(`${API_BASE}payment-cert-template`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ config: JSON.stringify(cfg) }),
+        });
+        setSaveState(res.ok ? "saved" : "error");
+        if (res.ok) {
+          setTimeout(
+            () =>
+              setSaveState((s) => (s === "saved" ? "idle" : s)),
+            1200,
+          );
+        }
+      } catch {
+        setSaveState("error");
+      }
+    }, 600);
+  };
+
+  const setCell = (key: string, value: string) => {
+    setOverrides((prev) => {
+      if (prev[key] === value) return prev;
+      const next = { ...prev, [key]: value };
+      scheduleSave(next);
+      return next;
+    });
+  };
+
   const rows: number[] = [];
   for (let r = 1; r <= LAST_ROW; r++) rows.push(r);
 
   return (
-    <div className="w-full overflow-x-auto bg-muted/20 p-6">
-      <table
-        className="border-collapse bg-white text-[12px] text-foreground mx-auto shadow-sm"
-        style={{
-          tableLayout: "fixed",
-          width: TABLE_WIDTH_PX,
-          fontFamily: "Calibri, Arial, sans-serif",
-          border: "3px double #111",
-        }}
-      >
-        <colgroup>
-          {COL_WIDTHS_PX.map((w, i) => (
-            <col key={i} style={{ width: w }} />
-          ))}
-        </colgroup>
-        <tbody>
-          {rows.map((r) => {
-            const rowDef = SHEET[r] ?? {};
-            const skip = new Set<number>();
-            const cellsJSX: React.ReactNode[] = [];
-            for (let ci = 0; ci < COLS.length; ci++) {
-              if (skip.has(ci)) continue;
-              const colLetter = COLS[ci];
-              const cell = rowDef[colLetter] ?? {};
-              let span = cell.colSpan ?? 1;
-              // Mimic Excel text-overflow: if A has a label and B is empty,
-              // let the label visually span A+B so it doesn't wrap.
-              if (
-                ci === 0 &&
-                span === 1 &&
-                cell.value &&
-                !rowDef.B
-              ) {
-                span = 2;
-              }
-              for (let s = 1; s < span; s++) skip.add(ci + s);
-              const style: React.CSSProperties = {
-                height: heightPx(r),
-                padding: "2px 6px",
-                verticalAlign: "middle",
-                whiteSpace: "normal",
-                fontWeight: cell.bold ? 700 : 400,
-                textAlign: cell.align ?? "left",
-                fontSize: cell.fontSize,
-                borderTop: cell.signatureLine
-                  ? "1px solid #111"
-                  : DOUBLE_TOP_ROWS.has(r)
+    <div className="w-full bg-muted/20 p-6">
+      <div className="mb-2 flex items-center justify-end text-[11px] text-muted-foreground">
+        <span>
+          {!loaded
+            ? "Loading…"
+            : saveState === "saving"
+              ? "Saving…"
+              : saveState === "saved"
+                ? "Saved"
+                : saveState === "error"
+                  ? "Save failed"
+                  : "Click any text to edit"}
+        </span>
+      </div>
+      <div className="w-full overflow-x-auto">
+        <table
+          className="border-collapse bg-white text-[12px] text-foreground mx-auto shadow-sm"
+          style={{
+            tableLayout: "fixed",
+            width: TABLE_WIDTH_PX,
+            fontFamily: "Calibri, Arial, sans-serif",
+            border: "3px double #111",
+          }}
+        >
+          <colgroup>
+            {COL_WIDTHS_PX.map((w, i) => (
+              <col key={i} style={{ width: w }} />
+            ))}
+          </colgroup>
+          <tbody>
+            {rows.map((r) => {
+              const rowDef = SHEET[r] ?? {};
+              const skip = new Set<number>();
+              const cellsJSX: React.ReactNode[] = [];
+              for (let ci = 0; ci < COLS.length; ci++) {
+                if (skip.has(ci)) continue;
+                const colLetter = COLS[ci];
+                const cell = rowDef[colLetter] ?? {};
+                let span = cell.colSpan ?? 1;
+                if (
+                  ci === 0 &&
+                  span === 1 &&
+                  cell.value &&
+                  !rowDef.B
+                ) {
+                  span = 2;
+                }
+                for (let s = 1; s < span; s++) skip.add(ci + s);
+                const key = `R${r}_${colLetter}`;
+                const initial = overrides[key] ?? cell.value ?? "";
+                const style: React.CSSProperties = {
+                  height: heightPx(r),
+                  padding: "2px 6px",
+                  verticalAlign: "middle",
+                  whiteSpace: "normal",
+                  fontSize: cell.fontSize,
+                  borderTop: cell.signatureLine
+                    ? "1px solid #111"
+                    : DOUBLE_TOP_ROWS.has(r)
+                      ? "3px double #111"
+                      : undefined,
+                  borderBottom: DOUBLE_BOTTOM_ROWS.has(r)
                     ? "3px double #111"
                     : undefined,
-                borderBottom: DOUBLE_BOTTOM_ROWS.has(r)
-                  ? "3px double #111"
-                  : undefined,
-              };
-              cellsJSX.push(
-                <td key={ci} colSpan={span} style={style}>
-                  {cell.value ?? ""}
-                </td>,
-              );
-            }
-            return <tr key={r}>{cellsJSX}</tr>;
-          })}
-        </tbody>
-      </table>
+                };
+                cellsJSX.push(
+                  <td key={ci} colSpan={span} style={style}>
+                    <EditableCell
+                      initial={initial}
+                      onCommit={(v) => setCell(key, v)}
+                      align={cell.align ?? "left"}
+                      bold={cell.bold}
+                    />
+                  </td>,
+                );
+              }
+              return <tr key={r}>{cellsJSX}</tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
