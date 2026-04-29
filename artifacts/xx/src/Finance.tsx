@@ -1727,64 +1727,104 @@ function ContractorBillEntries() {
     const es = (billData.billTo.state || "").trim().toLowerCase();
     const interState = !!cs && !!es && cs !== es;
 
-    type TaxRow = { label: string; pct: string; cumulative: string };
-    const r7Target: TaxRow = interState
-      ? {
-          label: "IGST",
-          pct: fmtPct(displayIgstPct),
-          cumulative: fmt(igstAmount),
-        }
-      : {
-          label: "CGST",
-          pct: fmtPct(displayCgstPct),
-          cumulative: fmt(cgstAmount),
-        };
-    const r8Target: TaxRow = interState
-      ? { label: "", pct: "", cumulative: "" }
-      : {
-          label: "SGST",
-          pct: fmtPct(displaySgstPct),
-          cumulative: fmt(sgstAmount),
-        };
-
-    // Cumulative-column formulas:
-    //   A (r1)  = totalTaxable
-    //   C (r3)  = A
-    //   E (r5)  = A
-    //   G (r7)  = tax row 1 (handled above via r7Target)
-    //   H (r8)  = tax row 2 (handled above via r8Target)
-    //   I (r9)  = G + H   (sub total D)
-    //   J (r10) = I + E   (sub total E = C + D)
-    const aValue = totalTaxable;
-    const gAmount = interState ? igstAmount : cgstAmount;
-    const hAmount = interState ? 0 : sgstAmount;
-    const iValue = gAmount + hAmount;
-    const jValue = iValue + aValue;
-    const cumulativeOverrides: Record<string, string> = {
-      r3: fmt(aValue),
-      r5: fmt(aValue),
-      r9: fmt(iValue),
-      r10: fmt(jValue),
-    };
-
     const parseIN = (s: string) => {
       const c = (s || "").replace(/,/g, "").trim();
       if (!c || c === "-") return 0;
       const n = parseFloat(c);
       return Number.isFinite(n) ? n : 0;
     };
+    const parsePctNum = (s: string) => {
+      const c = (s || "").replace(/[^0-9.\-]/g, "").trim();
+      if (!c) return 0;
+      const n = parseFloat(c);
+      return Number.isFinite(n) ? n : 0;
+    };
+
+    // Pull live values from the current PC config snapshot (so the formulas
+    // react to user edits in the Previous-bill cell of A and the % cell of M).
+    const r1Snap = paymentCertConfig.billLines.find((r) => r.id === "r1");
+    const r13Snap = paymentCertConfig.billLines.find((r) => r.id === "r13");
+    const previousA = parseIN(r1Snap?.previous ?? "");
+    const retentionPct = parsePctNum(r13Snap?.pct ?? "");
+
+    // Tax rows feed both columns:
+    //   cumulative ← bill-derived tax amount (existing)
+    //   current    ← same value (mirrors cumulative)
+    type TaxRow = {
+      label: string;
+      pct: string;
+      cumulative: string;
+      current: string;
+    };
+    const r7Target: TaxRow = interState
+      ? {
+          label: "IGST",
+          pct: fmtPct(displayIgstPct),
+          cumulative: fmt(igstAmount),
+          current: fmt(igstAmount),
+        }
+      : {
+          label: "CGST",
+          pct: fmtPct(displayCgstPct),
+          cumulative: fmt(cgstAmount),
+          current: fmt(cgstAmount),
+        };
+    const r8Target: TaxRow = interState
+      ? { label: "", pct: "", cumulative: "", current: "" }
+      : {
+          label: "SGST",
+          pct: fmtPct(displaySgstPct),
+          cumulative: fmt(sgstAmount),
+          current: fmt(sgstAmount),
+        };
+
+    // Cumulative-column formulas:
+    //   A (r1)  = totalTaxable
+    //   C (r3)  = A
+    //   E (r5)  = A
+    //   G (r7)  = tax row 1   (handled via r7Target)
+    //   H (r8)  = tax row 2   (handled via r8Target)
+    //   I (r9)  = G + H       (sub total D)
+    //   J (r10) = I + E       (sub total E = C + D)
+    //
+    // Current-bill column formulas:
+    //   A (r1)  = cumulative A − previous A
+    //   C (r3)  = A.current
+    //   E (r5)  = A.current
+    //   G/H     = bill-derived tax amount (mirrors cumulative)
+    //   I (r9)  = G.current + H.current
+    //   J (r10) = I.current + E.current
+    //   M (r13) = E.current × M.pct / 100
+    const aCumulative = totalTaxable;
+    const aCurrent = aCumulative - previousA;
+    const gAmount = interState ? igstAmount : cgstAmount;
+    const hAmount = interState ? 0 : sgstAmount;
+    const iCumulative = gAmount + hAmount;
+    const jCumulative = iCumulative + aCumulative;
+    const iCurrent = gAmount + hAmount;
+    const jCurrent = iCurrent + aCurrent;
+    const mCurrent = (aCurrent * retentionPct) / 100;
+
+    const cumulativeOverrides: Record<string, string> = {
+      r3: fmt(aCumulative),
+      r5: fmt(aCumulative),
+      r9: fmt(iCumulative),
+      r10: fmt(jCumulative),
+    };
+    const currentOverrides: Record<string, string> = {
+      r3: fmt(aCurrent),
+      r5: fmt(aCurrent),
+      r9: fmt(iCurrent),
+      r10: fmt(jCurrent),
+      r13: fmt(mCurrent),
+    };
 
     setPaymentCertConfig((prev) => {
       let changed = false;
       const billLines = prev.billLines.map((row) => {
-        if (
-          row.label.trim().toLowerCase() ===
-          "gross value of work done certified (a)"
-        ) {
-          // Row A cumulative = totalTaxable from bill items.
-          // Row A current   = cumulative A − previous A.
-          const cumulativeNext = fmt(totalTaxable);
-          const currentNext = fmt(totalTaxable - parseIN(row.previous));
+        if (row.id === "r1") {
+          const cumulativeNext = fmt(aCumulative);
+          const currentNext = fmt(aCumulative - parseIN(row.previous));
           if (
             row.cumulative === cumulativeNext &&
             row.current === currentNext
@@ -1794,11 +1834,12 @@ function ContractorBillEntries() {
           changed = true;
           return { ...row, cumulative: cumulativeNext, current: currentNext };
         }
-        const apply = (target: TaxRow) => {
+        const applyTax = (target: TaxRow) => {
           if (
             row.label === target.label &&
             row.pct === target.pct &&
-            row.cumulative === target.cumulative
+            row.cumulative === target.cumulative &&
+            row.current === target.current
           ) {
             return row;
           }
@@ -1808,18 +1849,23 @@ function ContractorBillEntries() {
             label: target.label,
             pct: target.pct,
             cumulative: target.cumulative,
+            current: target.current,
           };
         };
-        if (row.id === "r7") return apply(r7Target);
-        if (row.id === "r8") return apply(r8Target);
-        if (row.id in cumulativeOverrides) {
-          const next = cumulativeOverrides[row.id];
-          if (row.cumulative !== next) {
-            changed = true;
-            return { ...row, cumulative: next };
-          }
+        if (row.id === "r7") return applyTax(r7Target);
+        if (row.id === "r8") return applyTax(r8Target);
+        const cumulativeNext = cumulativeOverrides[row.id];
+        const currentNext = currentOverrides[row.id];
+        if (cumulativeNext === undefined && currentNext === undefined) {
+          return row;
         }
-        return row;
+        const nextCum = cumulativeNext ?? row.cumulative;
+        const nextCur = currentNext ?? row.current;
+        if (row.cumulative === nextCum && row.current === nextCur) {
+          return row;
+        }
+        changed = true;
+        return { ...row, cumulative: nextCum, current: nextCur };
       });
       return changed ? { ...prev, billLines } : prev;
     });
@@ -1829,6 +1875,7 @@ function ContractorBillEntries() {
     billData.billTo.state,
     contractors,
     draft.contractorId,
+    paymentCertConfig.billLines,
   ]);
 
   // Row M (r13, "Retention amount For Gross Amount") cumulative-bill cell:
