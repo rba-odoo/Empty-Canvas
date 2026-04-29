@@ -1683,6 +1683,38 @@ function ContractorBillEntries() {
     draft.activityName,
   ]);
 
+  // Auto-link Row A ("Gross Value of Work done Certified (A)") cumulative
+  // cell on the Payment Certificate to the bill's Total Amount before Tax.
+  useEffect(() => {
+    if (!newBillFor) return;
+    const totalBeforeTax = billData.items.reduce((s, it) => {
+      const qty = parseFloat(it.qty) || 0;
+      const rate = parseFloat(it.rate) || 0;
+      return s + qty * rate;
+    }, 0);
+    const formatted =
+      totalBeforeTax > 0
+        ? totalBeforeTax.toLocaleString("en-IN", {
+            maximumFractionDigits: 2,
+          })
+        : "";
+    setPaymentCertConfig((prev) => {
+      let changed = false;
+      const billLines = prev.billLines.map((row) => {
+        if (
+          row.label.trim().toLowerCase() ===
+            "gross value of work done certified (a)" &&
+          row.cumulative !== formatted
+        ) {
+          changed = true;
+          return { ...row, cumulative: formatted };
+        }
+        return row;
+      });
+      return changed ? { ...prev, billLines } : prev;
+    });
+  }, [newBillFor, billData.items]);
+
   function totalFor(projectId: string) {
     return bills
       .filter((b) => b.projectId === projectId)
