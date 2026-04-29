@@ -1767,6 +1767,13 @@ function ContractorBillEntries() {
       r10: fmt(jValue),
     };
 
+    const parseIN = (s: string) => {
+      const c = (s || "").replace(/,/g, "").trim();
+      if (!c || c === "-") return 0;
+      const n = parseFloat(c);
+      return Number.isFinite(n) ? n : 0;
+    };
+
     setPaymentCertConfig((prev) => {
       let changed = false;
       const billLines = prev.billLines.map((row) => {
@@ -1774,12 +1781,18 @@ function ContractorBillEntries() {
           row.label.trim().toLowerCase() ===
           "gross value of work done certified (a)"
         ) {
-          const next = fmt(totalTaxable);
-          if (row.cumulative !== next) {
-            changed = true;
-            return { ...row, cumulative: next };
+          // Row A cumulative = totalTaxable from bill items.
+          // Row A current   = cumulative A − previous A.
+          const cumulativeNext = fmt(totalTaxable);
+          const currentNext = fmt(totalTaxable - parseIN(row.previous));
+          if (
+            row.cumulative === cumulativeNext &&
+            row.current === currentNext
+          ) {
+            return row;
           }
-          return row;
+          changed = true;
+          return { ...row, cumulative: cumulativeNext, current: currentNext };
         }
         const apply = (target: TaxRow) => {
           if (
